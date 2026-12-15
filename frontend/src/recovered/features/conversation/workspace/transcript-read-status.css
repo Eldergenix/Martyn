@@ -1,0 +1,12 @@
+/* The native transcript retains cached rows and places read feedback in its footer. */
+.sand-chat-read-status { min-width: 0; width: 100%; margin-block: 0 12px; }
+.sand-chat-read-status > .sand-chat-connection-notice { margin: 0; }
+.sand-chat-read-status__loading {
+  position: absolute;
+  inset: calc(var(--conversation-header-inset, 0px) + 28px) 0 calc(var(--conversation-composer-inset, 0px) + 28px);
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  color: var(--cursor-text-secondary);
+  pointer-events: none;
+}

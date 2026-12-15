@@ -1,0 +1,173 @@
+/* Codex 26.930 browse geometry with Cursor 3.24.7 Glass presentation.
+   See REFERENCE.md for the source modules and the local service boundaries. */
+@property --cw-sidebar-region-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 52px;
+}
+.cw-shell {
+  --cw-sidebar-motion-duration: 0ms;
+  --cw-sidebar-content-delay: 0ms;
+  --cw-sidebar-motion-easing: var(--cursor-easing-out-quint, cubic-bezier(.16, 1, .3, 1));
+  --cw-fg: var(--codex-text);
+  --cw-muted: var(--codex-muted);
+  --cw-border: var(--codex-border);
+  --cw-surface: var(--codex-surface);
+  --cw-hover: var(--codex-hover);
+  --cw-accent: var(--cursor-accent);
+  --cw-secondary: var(--cursor-text-secondary);
+  --cw-page-surface-stroke: var(--cursor-stroke-tertiary);
+  /* Codex elevation-stroke-subtle and shadow-card frame the inner surface. */
+  --cw-page-frame-stroke: rgb(13 13 13 / .04);
+  --cw-page-frame-shadow: 0 4px 16px 0 #0000000d;
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-base);
+  line-height: var(--cursor-line-height-base);
+  letter-spacing: var(--cursor-letter-spacing-base);
+  /* One interpolated width keeps the page, both titlebars and panel edge aligned. */
+  transition: --cw-sidebar-region-width var(--cw-sidebar-motion-duration) var(--cw-sidebar-motion-easing);
+}
+html:is([data-theme="cursor-dark"], [data-theme="dark"]) .cw-shell { --cw-page-frame-stroke: rgb(255 255 255 / .06); }
+.cw-shell[data-sidebar-motion="true"] { --cw-sidebar-motion-duration: 200ms; }
+.cw-shell[data-sidebar-motion="true"][data-sidebar-open="true"] { --cw-sidebar-motion-duration: 240ms; --cw-sidebar-content-delay: 32ms; }
+/* App shell: reference _PageSurfaceLayout, XXo rail, and cQr header. */
+.cw-shell { --cw-titlebar-height: 44px; --cw-context-header-height: 52px; --cw-native-titlebar-inset: 0px; --cw-titlebar-safe-left: max(8px, calc(var(--cw-native-titlebar-inset) / var(--sand-zoom-factor, 1) + 6px)); --app-shell-main-content-top-offset: var(--cw-titlebar-height); }
+.cw-shell[data-runtime="electron"][data-platform="darwin"] { --cw-native-titlebar-inset: var(--cw-native-titlebar-windowed-inset, 92px); }
+.cw-shell[data-runtime="electron"][data-window-fullscreen="true"] { --cw-native-titlebar-inset: 0px; }
+.cw-shell.sand-shell { background: var(--codex-shell) !important; }
+.cw-shell .sand-cover-drag { height: var(--cw-titlebar-height); }
+.cw-workspace-grid { box-sizing: border-box; display: grid; grid-template-columns: 52px max(0px, calc(var(--cw-sidebar-region-width) - 52px)) minmax(0, 1fr); height: 100%; min-height: 0; width: 100%; padding: var(--cw-titlebar-height) 4px 4px 0; }
+/* One chrome fill surrounds the rounded workspace, including its corner
+   cutouts. Keep it outside the panes so translucent surfaces are tinted once. */
+.cw-workspace-grid::before { content: ""; position: absolute; z-index: 0; top: var(--cw-titlebar-height); right: 4px; bottom: 4px; left: 52px; border-radius: 12px; box-shadow: 0 0 0 .5px var(--cw-page-frame-stroke), var(--cw-page-frame-shadow), 0 0 0 100vmax var(--glass-sidebar-background, var(--codex-sidebar)); clip-path: inset(calc(-1 * var(--cw-titlebar-height)) -4px -4px -52px); pointer-events: none; }
+.cw-workspace-grid[hidden], .cw-titlebar-actions[hidden] { display: none; }
+.cw-navigation { grid-column: 1; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; padding: 8px 8px 4px; }
+.cw-navigation-destinations { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 8px; min-height: 0; margin: -2px; padding: 2px; scroll-padding-block: 2px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.cw-navigation-destinations::-webkit-scrollbar { display: none; }
+/* XXo's vertical-scroll-fade-mask follows the scroll position; an unscrollable
+   rail keeps both fade lengths at zero. Use shell-scoped property names. */
+@property --cw-navigation-top-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cw-navigation-bottom-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes cw-navigation-edge-fade {
+  0%, 1% { --cw-navigation-top-fade: 0px; --cw-navigation-bottom-fade: 16px; }
+  99%, 100% { --cw-navigation-top-fade: 16px; --cw-navigation-bottom-fade: 0px; }
+}
+@supports (animation-timeline: scroll(self y)) {
+  .cw-navigation-destinations {
+    mask: linear-gradient(to bottom in oklch, oklch(60% 0 0 / 0), oklch(85% 0 0) var(--cw-navigation-top-fade) calc(100% - var(--cw-navigation-bottom-fade)), oklch(60% 0 0 / 0));
+    animation-name: cw-navigation-edge-fade;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self y);
+  }
+}
+.cw-navigation-separator { flex-shrink: 0; width: 24px; border-top: 1px solid var(--cw-page-surface-stroke); }
+.cw-navigation button, .cw-sidebar-heading button, .cw-show-sidebar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border: 0; color: var(--codex-text); background: transparent; cursor: pointer; font: inherit; -webkit-app-region: no-drag; }
+.cw-navigation button { width: 36px; height: 36px; padding: 8px; border-radius: 8px; }
+.cw-navigation button:hover, .cw-navigation button[aria-current="page"], .cw-sidebar-heading button:hover, .cw-sidebar-heading button[aria-current="page"], .cw-show-sidebar:hover { background: var(--codex-hover); }
+/* XXo/DXo keeps the rail glyphs at 20px; oH sidebar rows use 16px slots. */
+.cw-shell .cw-navigation .cw-navigation-button > svg[data-workspace-icon] { width: 20px; height: 20px; flex: 0 0 20px; }
+.cw-shell .cw-sidebar-heading button.cw-sidebar-new > svg[data-workspace-icon] { width: 16px; height: 16px; flex: 0 0 16px; }
+.cw-navigation button:focus-visible, .cw-sidebar-heading button:focus-visible, .cw-titlebar-actions button:focus-visible, .cw-show-sidebar:focus-visible { outline: 2px solid var(--codex-focus); outline-offset: -2px; }
+.cw-sidebar { --cw-sidebar-font-size: var(--cursor-font-size-base, 13px); --cw-sidebar-line-height: var(--cursor-line-height-base, 18px); --cw-sidebar-font-weight: var(--cursor-font-weight-normal, 400); --codex-hover: var(--cursor-bg-quaternary); grid-column: 2; position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--glass-context-sidebar-background, var(--codex-sidebar)); border-radius: 12px 0 0 12px; box-shadow: none; }
+.cw-sidebar[hidden] { display: none; }
+.cw-sidebar-content { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+/* Clip a stable panel while its grid track retracts; labels never compress into
+   the legacy avatar rail. Closed content is inert immediately, hidden after exit. */
+.cw-sidebar { visibility: visible; transition: visibility 0s; }
+.cw-sidebar[aria-hidden="true"] { visibility: hidden; pointer-events: none; transition-delay: var(--cw-sidebar-motion-duration); }
+.cw-sidebar > .cw-sidebar-content { flex-shrink: 0; width: var(--cw-sidebar-expanded-width, 288px); }
+.cw-sidebar > .cw-sidebar-hidden { flex-shrink: 0; width: calc(var(--cw-sidebar-expanded-width, 288px) - 16px); }
+.cw-sidebar > :is(.cw-sidebar-content, .cw-sidebar-hidden) {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity calc(var(--cw-sidebar-motion-duration) * .55) ease-out var(--cw-sidebar-content-delay),
+    transform var(--cw-sidebar-motion-duration) var(--cw-sidebar-motion-easing);
+}
+.cw-sidebar[aria-hidden="true"] > :is(.cw-sidebar-content, .cw-sidebar-hidden) { opacity: 0; transform: translateX(-6px); }
+.cw-shell :is(.cw-main-workspace, .cw-main-surface) {
+  transition: border-top-left-radius var(--cw-sidebar-motion-duration) var(--cw-sidebar-motion-easing),
+    border-bottom-left-radius var(--cw-sidebar-motion-duration) var(--cw-sidebar-motion-easing);
+}
+html[data-praxa-reduce-motion="on"] .cw-shell[data-sidebar-motion] { --cw-sidebar-motion-duration: 0ms; --cw-sidebar-content-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-praxa-reduce-motion="off"]) .cw-shell[data-sidebar-motion] { --cw-sidebar-motion-duration: 0ms; --cw-sidebar-content-delay: 0ms; }
+}
+.cw-sidebar-hidden { display: flex; align-items: center; flex-shrink: 0; gap: 8px; min-height: 30px; margin: 4px 8px 8px; padding: 5px 8px; border: 0; border-radius: var(--cursor-radius-full, 9999px); color: var(--cursor-text-secondary); background: transparent; font-family: inherit; font-size: var(--cw-sidebar-font-size); font-weight: var(--cw-sidebar-font-weight); line-height: var(--cw-sidebar-line-height); text-align: left; cursor: pointer; -webkit-app-region: no-drag; }
+.cw-sidebar-hidden > .ui-icon { flex: 0 0 16px; }
+.cw-sidebar-hidden__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-sidebar-hidden__count { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: var(--cursor-radius-full, 9999px); background: var(--cursor-bg-tertiary); font-size: var(--cursor-font-size-sm, 12px); font-variant-numeric: tabular-nums; }
+.cw-sidebar-hidden:is(:focus-visible, [aria-expanded="true"]) { color: var(--cursor-text-primary); background: var(--codex-hover); }
+.cw-sidebar-hidden:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--cursor-stroke-secondary); }
+.cw-sidebar-hidden:active { background: var(--cursor-bg-tertiary); }
+@media (hover: hover) and (pointer: fine) { .cw-sidebar-hidden:hover { color: var(--cursor-text-primary); background: var(--codex-hover); } }
+/* GAr: 16px seam frame, outside hit area, and a 1px hover/focus indicator.
+   Mount it in the shared grid so the rounded sidebar keeps clipping its content. */
+.cw-sidebar-resize-handle { position: absolute; z-index: 20; top: var(--cw-titlebar-height); bottom: 4px; left: calc(var(--cw-sidebar-region-width) - 8px); display: flex; justify-content: center; width: 16px; pointer-events: none; touch-action: none; user-select: none; cursor: col-resize; outline: none; -webkit-app-region: no-drag; }
+.cw-sidebar-resize-handle::after { content: ""; position: absolute; inset: 0 0 0 50%; pointer-events: auto; }
+.cw-sidebar-resize-handle > span { width: 1px; height: 100%; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--cursor-base) 25%, transparent), transparent); opacity: 0; pointer-events: none; }
+.cw-sidebar-resize-handle:is(:hover, :focus-visible, [data-resizing="true"]) > span { opacity: 1; }
+.cw-sidebar-resize-handle:focus-visible { outline: 2px solid var(--codex-focus); outline-offset: -2px; }
+.cw-sidebar .sand-agents-sidebar { display: flex; flex: 1; flex-direction: column; min-width: 0; width: 100% !important; background: transparent !important; border: 0 !important; padding: 0 !important; }
+.cw-sidebar .sand-agent-item:hover { background: var(--codex-hover) !important; }
+.cw-sidebar .sand-agent-item:is([aria-current="page"], [data-selected="true"], [aria-pressed="true"]) { background: var(--cursor-bg-quaternary) !important; }
+.cw-sidebar .sand-agents-list { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; padding: 4px 8px 8px !important; }
+.cw-sidebar :is(.sand-agents-list__rows, .sand-agents-pinned, .sand-agents-section__rows) { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; }
+.cw-sidebar .sand-agents-section__header { height: 30px; padding: 5px 8px; color: var(--cw-secondary); font-size: var(--cursor-font-size-sm); font-weight: 500; }
+.cw-sidebar :is(.sand-agents-section__rows, .praxa-sidebar-heading + .sand-agents-list__rows) { padding-top: 4px; }
+.cw-sidebar-heading { position: relative; flex-shrink: 0; padding: 0 8px 8px; }
+.cw-sidebar-heading::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: .5px; background: color-mix(in srgb, var(--cursor-base) 10%, transparent); opacity: 0; pointer-events: none; }
+.cw-sidebar-heading[data-scrolled="true"]::after { opacity: 1; }
+.cw-sidebar-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--cw-context-header-height); padding-inline: 8px 4px; }
+/* cQr/uQr keeps the page title distinct from sidebar menu labels. */
+.cw-shell .cw-sidebar-heading-row > .cw-sidebar-heading-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--cursor-font-family-sans); font-size: var(--cursor-font-size-lg, 15px); line-height: var(--cursor-line-height-lg, 24px); font-weight: var(--cursor-font-weight-medium, 500); letter-spacing: var(--cursor-letter-spacing-lg, -.24px); }
+.cw-sidebar-heading-actions { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
+.cw-sidebar-heading-actions button { width: 28px; height: 28px; padding: 4px; border-radius: 6px; color: var(--codex-muted); }
+.cw-sidebar-heading button.cw-sidebar-new { justify-content: flex-start; width: 100%; height: 30px; padding: 5px 8px; gap: 8px; border-radius: var(--cursor-radius-lg, 8px); font-size: var(--cw-sidebar-font-size); line-height: var(--cw-sidebar-line-height); font-weight: var(--cw-sidebar-font-weight); }
+/* Sidebar.MenuButton has 8px corners; shared action buttons keep their own shape. */
+@layer praxa-sidebar-geometry {
+  .cw-sidebar :is(.cw-sidebar-new, .cw-sidebar-hidden, .praxa-sidebar-heading__toggle, .sand-agents-section__header, .cw-data-sidebar button, .codex-plugins-sidebar > button) { border-radius: var(--cursor-radius-lg, 8px) !important; }
+}
+.cw-sidebar-heading button.cw-sidebar-new > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-chats-label { display: flex; align-items: center; height: 36px; margin-top: 4px; padding-inline: 8px; color: var(--cw-secondary); font-size: var(--cursor-font-size-lg); line-height: 20px; font-weight: 500; }
+.cw-contextual-navigation { flex: 1; min-height: 0; overflow-y: auto; }
+.cw-sidebar :is(.cw-data-sidebar__nav, .cw-data-sidebar__section) { gap: 1px; }
+.cw-sidebar .cw-data-sidebar__section h2 { min-height: 30px; padding-block: 5px; }
+.cw-sidebar .cw-data-sidebar__section h2 + button { margin-top: 4px; }
+.cw-main-surface { grid-column: 3; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--codex-canvas); border-radius: 12px; }
+.cw-workspace-grid[data-context-sidebar] .cw-main-surface { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cw-show-sidebar { position: absolute; z-index: 10; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 6px; }
+.cw-page { box-sizing: border-box; overflow: auto; min-width: 0; height: 100%; width: 100%; margin: 0; padding: 0; color: var(--codex-text); background: var(--codex-canvas); }
+.cw-page > * { box-sizing: border-box; }
+.cw-page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.cw-page h1 { margin: 0; font-size: 24px; font-weight: 500; line-height: 1.2; letter-spacing: 0; }
+.cw-page h2 { font-size: 16px; font-weight: 500; }
+.cw-page h3 { font-size: var(--cursor-font-size-lg); font-weight: 500; }
+.cw-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 60px; }
+.cw-button, .cw-page button { cursor: pointer; font: inherit; }
+.cw-button { border: 1px solid var(--codex-border); border-radius: 8px; background: var(--codex-surface); color: var(--codex-text); min-height: 32px; padding: 6px 12px; }
+.cw-button:hover { background: var(--codex-hover); }
+.cw-page input, .cw-page textarea, .cw-page select { font: inherit; color: var(--codex-text); accent-color: var(--codex-text); }
+.cw-page input, .cw-page select, .cw-page textarea { background: var(--codex-surface); border: 1px solid var(--codex-border); border-radius: 8px; padding: 8px 10px; }
+.cw-page button:disabled { cursor: default; opacity: .45; }
+.cw-page :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--codex-focus); outline-offset: 2px; }
+.cw-empty { padding: 72px 20px; text-align: center; color: var(--codex-muted); }
+.cw-empty h2 { color: var(--codex-text); }
+.cw-page *, .codex-home *, .cw-navigation * { box-sizing: border-box; }
+.cw-data-search input { flex: 1; width: 0; }
+.cw-data-select { min-width: 100px; }
+.cw-plugins-page > [aria-live] { color: var(--codex-muted); line-height: 1.7; }
+.cw-plugins-page > [aria-live] button { margin-left: 12px; padding: 6px 12px; color: var(--codex-text); background: var(--codex-surface); border: 1px solid var(--codex-border); border-radius: 8px; }
+
+.cw-titlebar-actions { display: flex; position: absolute; z-index: 5001; top: calc((var(--cw-titlebar-height) - 28px) / 2); left: var(--cw-titlebar-safe-left); gap: 6px; -webkit-app-region: no-drag; }
+.cw-titlebar-actions button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 6px; border: 0; border-radius: 6px; color: var(--codex-muted); background: transparent; cursor: pointer; -webkit-app-region: no-drag; }
+.cw-titlebar-actions button:hover:not(:disabled) { background: var(--codex-hover); }
+.cw-titlebar-actions button:disabled { opacity: .35; cursor: default; }
+.cw-titlebar-actions button svg, .cw-sidebar-heading-actions button svg { width: 16px; height: 16px; }
+.cw-shell .cw-titlebar-actions button > svg[data-workspace-icon],
+.cw-shell .cw-sidebar-heading-actions button > svg[data-workspace-icon] { width: 16px; height: 16px; flex: 0 0 16px; }
+.cw-navigation .sand-agents-sidebar__account { flex-shrink: 0; width: 36px; margin: 0; padding: 0 !important; gap: 8px !important; }
+.cw-navigation .sand-agents-sidebar__account > button { width: 36px; min-height: 36px !important; height: 36px; padding: 6px; justify-content: center; gap: 0; }
+.cw-navigation .sand-agents-sidebar__account > button > span:first-child { width: 24px !important; height: 24px !important; flex: 0 0 24px; border-radius: 50%; }
+.cw-navigation .sand-agents-sidebar__account > button > span:nth-child(2) { display: none; }
+.cw-navigation .sand-agents-sidebar__account > button img { width: 24px; height: 24px; object-fit: cover; border-radius: 50%; }

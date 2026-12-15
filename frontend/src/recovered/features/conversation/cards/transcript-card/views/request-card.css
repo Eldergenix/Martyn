@@ -1,0 +1,6 @@
+.sand-request-card:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.sand-request-card__body > p { margin: 0; color: var(--cursor-text-secondary); overflow-wrap: anywhere; }
+.sand-request-card__body > .sand-approval-error { color: var(--cursor-danger); }
+.sand-request-card details > summary { max-width: 100%; gap: 6px; }
+.sand-request-card details > summary::before { opacity: .6; }
+.sand-request-card details[open] > summary::before, .sand-request-card details > summary:hover::before, .sand-request-card details > summary:focus-visible::before { opacity: 1; }

@@ -1,0 +1,21 @@
+.sand-message-prose .sand-markdown-list { line-height: inherit !important; }
+.sand-message-prose .sand-markdown-list > li + li { margin-block-start: var(--conversation-list-item-gap, 6px); }
+.sand-message-prose .sand-markdown-list li > .sand-markdown-list { margin-block: 8px; }
+.sand-message-prose .sand-markdown-list:not(ol):not([data-task-list]) { list-style-type: disc !important; }
+.sand-message-prose .sand-markdown-list .sand-markdown-list:not(ol):not([data-task-list]) { list-style-type: circle !important; }
+.sand-message-prose .sand-markdown-list .sand-markdown-list .sand-markdown-list:not(ol):not([data-task-list]) { list-style-type: square !important; }
+.sand-message-prose .sand-markdown-list[data-task-list] { list-style-type: none !important; padding-inline-start: 0 !important; }
+.sand-message-prose .sand-markdown-list > li[data-task] { display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; padding-inline-start: 0 !important; list-style-type: none !important; }
+.sand-message-prose .sand-markdown-list > li[data-task] > .sand-markdown-checkbox { align-items: center; justify-content: center; margin-inline-end: 0 !important; margin-block-start: calc(var(--conversation-font-size, 14px) / 4); }
+.sand-message-prose .sand-markdown-task-content { min-width: 0; }
+.sand-message-prose .sand-markdown-task-content > :first-child { margin-block-start: 0 !important; }
+.sand-message-prose .sand-markdown-task-content > :last-child { margin-block-end: 0 !important; }
+.sand-message-prose .sand-markdown-task-content > .sand-markdown-paragraph + .sand-markdown-paragraph { margin-block-start: var(--conversation-block-gap, 14px); }
+.sand-message-prose .sand-markdown-list[data-tight="false"] > li > .sand-markdown-paragraph + .sand-markdown-paragraph { margin-block-start: var(--conversation-block-gap, 14px); }
+.sand-message-prose .sand-markdown-blockquote > :first-child { margin-block-start: 0 !important; }
+.sand-message-prose .sand-markdown-blockquote > :last-child { margin-block-end: 0 !important; }
+.sand-message-prose .sand-markdown-code { min-width: 0; max-width: 100%; margin-block: var(--conversation-block-gap, 14px); }
+.sand-markdown-link-label.cw-context-chip { --cw-context-color: currentColor; color: inherit; cursor: inherit; }
+.sand-markdown-link { cursor: pointer; text-decoration: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.sand-markdown-link-label .cw-context-chip__label { overflow-wrap: anywhere; }
+.sand-message-prose .sand-markdown-heading { text-wrap: balance; }

@@ -1,0 +1,232 @@
+/* Installed Cursor Glass Pill.js: filled metadata pills and outlined action
+ * pills share full rounding, but keep their own sizing and materials. Scope to
+ * the theme root so body-portaled pickers and dialogs use the same primitives.
+ * Only semantic pill owners belong here; inline mentions and attachment cards
+ * keep their text flow and card geometry.
+ */
+html[data-theme] :is(
+  .sand-inserted-chip[data-shape="pill"],
+  .praxa-provider-settings__badge,
+  .cw-workspace-browser__selection-tag,
+  .cw-studio-asset-compare-tags > span,
+  .cw-studio-campaign-stage,
+  .cw-studio-canvas-status,
+  .cw-studio-canvas-stage-credit,
+  .cw-studio-featured-tool-kind,
+  .cw-studio-explore-media-kind,
+  .cw-studio-post-preview-state,
+  .cw-studio-kind,
+  .cw-studio-tabs button > span,
+  .cw-studio-canvas .cw-studio-canvas-tabs > button > small,
+  .sand-pdf-page__badge,
+  .sand-box-card__badge,
+  .sand-box-handoff-card__badge
+) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--cursor-height-xs, 20px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--cursor-radius-full, 9999px) !important;
+  font-family: var(--cursor-font-family-sans, inherit);
+  font-size: var(--cursor-font-size-sm, 12px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+  line-height: var(--cursor-line-height-sm, 16px);
+  white-space: nowrap;
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-sentiment="neutral"][data-variant="secondary"],
+html[data-theme] :is(
+  .praxa-provider-settings__badge,
+  .cw-workspace-browser__selection-tag,
+  .cw-studio-asset-compare-tags > span,
+  .cw-studio-post-preview-state
+) {
+  background: var(--cursor-bg-tertiary);
+  color: var(--cursor-text-secondary);
+}
+
+html[data-theme] :is(
+  .cw-studio-tabs button > span,
+  .cw-studio-canvas .cw-studio-canvas-tabs > button > small
+) {
+  justify-content: center;
+  background: var(--cursor-bg-tertiary);
+  color: var(--cursor-text-secondary);
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-size="md"] {
+  min-height: var(--cursor-height-sm, 24px);
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-variant="primary"][data-sentiment="neutral"] {
+  background: var(--cursor-bg-tertiary);
+  color: var(--cursor-text-primary);
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-variant="ghost"][data-sentiment="neutral"] {
+  background: transparent;
+  color: var(--cursor-text-secondary);
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-sentiment="accent"] {
+  background: var(--cursor-bg-green-secondary);
+  color: var(--cursor-text-green-primary, var(--cursor-success));
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-sentiment="danger"] {
+  background: var(--cursor-bg-red-secondary);
+  color: var(--cursor-text-red-primary, var(--cursor-danger));
+}
+
+html[data-theme] .sand-inserted-chip[data-shape="pill"][data-sentiment="neutral"][data-variant][aria-pressed="true"] {
+  background: var(--cursor-bg-tertiary);
+  color: var(--cursor-text-primary);
+}
+
+html[data-theme] .praxa-provider-settings__badge[data-ready="true"] {
+  color: var(--cursor-text-primary);
+}
+
+html[data-theme] .sand-box-handoff-card__badge > span:last-child {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* The selected element name is code, even when presented as a pill. */
+html[data-theme] .cw-workspace-browser__selection-tag {
+  font-family: var(--cursor-font-family-monospace, monospace);
+}
+
+/* Removable selections, attachment references and reactions are outlined
+ * action pills. Their semantic icons and truncation remain component-owned.
+ */
+html[data-theme] :is(
+  .cw-data-filter-tag,
+  .cw-studio-direction-chips > button,
+  .cw-studio-starters button,
+  .cw-studio-appearance-options button,
+  .sand-context-reference.cw-context-chip[data-layout="selection-pill"],
+  .sand-user-attachment--pill,
+  .sand-prompt-reply-pill,
+  .sand-reaction-pill
+) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  min-height: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--cursor-stroke-secondary);
+  border-radius: var(--cursor-radius-full, 9999px) !important;
+  background: transparent;
+  color: var(--cursor-text-secondary);
+  font-family: var(--cursor-font-family-sans, inherit);
+  font-size: var(--cursor-font-size-base, 13px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+  line-height: var(--cursor-line-height-sm, 16px);
+  transition: background-color var(--cursor-duration-fast), color var(--cursor-duration-fast), border-color var(--cursor-duration-fast);
+}
+
+html[data-theme] .sand-user-attachment--pill .sand-user-attachment__title {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+html[data-theme] .sand-context-reference.cw-context-chip[data-layout="selection-pill"] .cw-context-chip__label {
+  align-self: center;
+}
+
+html[data-theme] .sand-prompt-reply-pill__clear {
+  border-radius: var(--cursor-radius-full, 9999px) !important;
+}
+
+html[data-theme] :is(
+  .cw-data-filter-tag,
+  .cw-studio-direction-chips > button,
+  .cw-studio-starters button,
+  .cw-studio-appearance-options button,
+  .sand-user-attachment--pill,
+  .sand-reaction-pill
+):is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--cursor-bg-tertiary);
+  color: var(--cursor-text-primary);
+  border-color: var(--cursor-stroke-secondary);
+}
+
+@media (hover: hover) {
+  html[data-theme] :is(
+    .cw-data-filter-tag,
+    .cw-studio-direction-chips > button,
+    .cw-studio-starters button,
+    .cw-studio-appearance-options button,
+    .sand-user-attachment--pill,
+    .sand-reaction-pill,
+    .sand-context-reference.cw-context-chip[data-layout="selection-pill"][data-interactive]
+  ):hover:not(:disabled) {
+    background: var(--cursor-bg-tertiary);
+    color: var(--cursor-text-primary);
+  }
+}
+
+html[data-theme] :is(
+  .cw-data-filter-tag,
+  .cw-studio-direction-chips > button,
+  .cw-studio-starters button,
+  .cw-studio-appearance-options button,
+  .sand-user-attachment--pill,
+  .sand-reaction-pill,
+  .sand-context-reference.cw-context-chip[data-layout="selection-pill"][data-interactive],
+  .sand-prompt-reply-pill__clear
+):focus-visible {
+  outline: 2px solid var(--cursor-stroke-primary);
+  outline-offset: 1px;
+}
+
+html[data-theme] :is(
+  .cw-data-filter-tag,
+  .cw-studio-direction-chips > button,
+  .cw-studio-starters button,
+  .cw-studio-appearance-options button,
+  button.sand-user-attachment--pill,
+  .sand-reaction-pill
+):active:not(:disabled) {
+  transform: scale(var(--ui-press-scale, .98));
+}
+
+/* Voice controls keep their recording indicators and waveform dimensions. */
+html[data-theme] :is(.sand-recording-chip, .sand-prompt-voice-processing) {
+  border-radius: var(--cursor-radius-full, 9999px) !important;
+  background: var(--cursor-bg-tertiary) !important;
+  border: 0 !important;
+  padding-inline: 8px !important;
+  gap: 4px;
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+}
+
+html[data-theme] .sand-chat-drop-overlay__badge {
+  border-radius: var(--cursor-radius-full, 9999px);
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(
+    .cw-data-filter-tag,
+    .cw-studio-direction-chips > button,
+    .cw-studio-starters button,
+    .cw-studio-appearance-options button,
+    .sand-context-reference.cw-context-chip[data-layout="selection-pill"],
+    .sand-user-attachment--pill,
+    .sand-prompt-reply-pill,
+    .sand-reaction-pill
+  ) { transition-duration: 0ms; }
+}

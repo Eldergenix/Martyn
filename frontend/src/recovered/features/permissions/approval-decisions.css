@@ -1,0 +1,35 @@
+/* Native ACi/e5c joined composer buttons, with the scoped Codex Electron color aliases. */
+.sand-approval-decisions__split { display: inline-flex; flex: 0 1 auto; align-items: stretch; gap: 0; min-width: 0; max-width: 100%; overflow: hidden; border-radius: 999px; }
+.sand-approval-decisions__split > button:first-child { border-start-end-radius: 0; border-end-end-radius: 0; border-inline-end-width: 0; padding-inline-end: 4px; }
+.sand-approval-decisions__split > .sand-approval-decisions__toggle { flex: 0 0 auto; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start-width: 0; padding-inline: 2px 6px; }
+.sand-approval-decisions__toggle > svg { flex: 0 0 auto; opacity: .5; }
+.sand-approval-decisions__split > button:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--sand-approval-focus); outline-offset: -2px; }
+.sand-approval-decisions[data-menu-open="true"] .sand-approval-shortcut { display: none; }
+
+/* Native Oyi/Lvi: 4px gutter, 16px base corner, half-pixel surface ring. */
+.ui-menu__content.sand-approval-decisions__menu {
+  display: flex; flex-direction: column; min-width: 0; width: max-content; max-height: calc(100dvh - 16px); margin: 1px; padding: 4px;
+  overflow-y: auto; user-select: none; border: 0; border-radius: 16px;
+  background: var(--sand-approval-elevated); backdrop-filter: blur(4px);
+  box-shadow: 0 0 0 .5px var(--sand-approval-border), var(--cursor-box-shadow-lg);
+  font: 430 13px/calc(1.25 / .875) var(--sand-approval-font);
+}
+.sand-approval-decisions__menu .ui-menu__list { gap: 0; }
+.sand-approval-decisions__list { display: flex; flex-direction: column; gap: 2px; min-width: 160px; max-width: 100%; }
+.sand-approval-decisions__menu .sand-approval-decisions__option {
+  display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 0;
+  padding: 5px 8px; border: 0; border-radius: 12px; background: transparent; color: var(--sand-approval-text); text-align: start; font: inherit;
+}
+.sand-approval-decisions__option .sand-approval-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sand-approval-decisions__menu .sand-approval-decisions__option:is(:hover, :focus-visible, [data-focused="true"]):not(:disabled) { background: var(--sand-approval-hover); }
+.sand-approval-decisions__menu .sand-approval-decisions__option:disabled { cursor: default; opacity: .5; }
+.sand-approval-decisions__info { display: inline-flex; flex: 0 0 auto; margin-inline-start: auto; opacity: .75; }
+.sand-approval-decisions__option:is(:hover, :focus-visible) .sand-approval-decisions__info { opacity: 1; }
+@supports (corner-shape: superellipse(1.5)) {
+  .ui-menu__content.sand-approval-decisions__menu { border-radius: 20px; corner-shape: superellipse(1.5); }
+  .sand-approval-decisions__menu .sand-approval-decisions__option { border-radius: 15px; corner-shape: superellipse(1.5); }
+}
+@container (width < 28rem) {
+  .sand-approval-decisions__split { width: 100%; }
+  .sand-approval-decisions__split > button:first-child { flex: 1 1 auto; padding-inline-start: 24px; }
+}

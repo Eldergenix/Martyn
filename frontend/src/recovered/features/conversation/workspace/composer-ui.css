@@ -1,0 +1,188 @@
+/* Codex Work geometry with the installed Praxa Control draft material. */
+.cw-chat-composer {
+  --composer-text: #141414;
+  --composer-muted: #14141499;
+  --composer-icon: color-mix(in srgb, var(--composer-muted) 70%, transparent);
+  --composer-placeholder: color-mix(in srgb, var(--composer-muted) 35%, transparent);
+  --composer-surface-base: color-mix(in srgb, #fcfcfc 96%, #141414);
+  --composer-surface: color-mix(in srgb, var(--composer-surface-base) 92%, transparent);
+  --composer-context-surface: color-mix(in srgb, var(--composer-surface-base) 90%, var(--codex-canvas, #fff));
+  --composer-border: #1414141a;
+  --composer-highlight: #14141414;
+  --composer-primary: #005fb8;
+  --composer-shadow: inset 0 calc(-1 * var(--composer-edge-width)) #00000014, 0 18px 44px -26px #00000040;
+  --composer-border-width: 1px;
+  /* Control paints its 1px rim at .825 zoom; keep that weight at Codex's size. */
+  --composer-edge-width: .825px;
+  --composer-radius: 22px;
+  color: var(--composer-text);
+}
+:where([data-theme="cursor-dark"], [data-theme="dark"]) .cw-chat-composer {
+  --composer-text: #f0f0f0;
+  --composer-muted: #f0f0f099;
+  --composer-surface-base: #1c1c1c;
+  --composer-border: #f0f0f014;
+  --composer-highlight: #ffffff12;
+  --composer-primary: #0078d4;
+  --composer-shadow: inset 0 calc(-1 * var(--composer-edge-width)) #0000003d, 0 18px 44px -26px #000000d1;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 1px;
+  border: 0;
+  border-radius: var(--composer-radius);
+  background: transparent;
+  box-shadow: var(--composer-shadow);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::before,
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::before {
+  z-index: -1;
+  background: var(--composer-surface);
+  -webkit-backdrop-filter: blur(20px) saturate(1.08);
+  backdrop-filter: blur(20px) saturate(1.08);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::after {
+  z-index: 2;
+  border: var(--composer-edge-width) solid var(--composer-border);
+  box-shadow: inset 0 var(--composer-edge-width) var(--composer-highlight), inset 0 calc(-1 * var(--composer-edge-width)) #0000001f;
+}
+.cw-composer-glass { display: none; }
+.cw-shell .cw-chat-composer .cw-chat-composer__editor { min-width: 0; padding: 14px 12px 4px; }
+.cw-shell .cw-chat-composer .cw-chat-composer__surface:has(.cw-composer-attachments:not(:empty)) .cw-chat-composer__editor { padding-top: 0; }
+.cw-shell .cw-chat-composer .sand-prompt-field {
+  min-height: 44px;
+  max-height: 25dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--composer-text);
+  font-size: 14px;
+  line-height: 20px;
+  caret-color: var(--composer-text);
+  overflow-wrap: anywhere;
+}
+.cw-shell .cw-chat-composer .sand-prompt-field p { position: relative; margin: 0; font-size: inherit; line-height: inherit; }
+.cw-shell .cw-chat-composer .sand-prompt-field p + p { margin-top: 0; }
+.cw-shell .cw-chat-composer .sand-prompt-field .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--composer-placeholder);
+  opacity: 1;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 0;
+  padding: 0 8px 8px;
+  container-name: composer-footer;
+  container-type: inline-size;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__leading { display: inline-flex; flex: 1 1 auto; align-items: center; gap: 5px; min-width: 0; }
+.cw-shell .cw-chat-composer .sand-prompt-actions-trailing { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cw-chat-composer__leading .sand-permission-selector { min-width: 0; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--composer-text);
+  cursor: pointer;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__button > svg { width: 16px; height: 16px; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button:hover:not(:disabled) { background: color-mix(in srgb, var(--composer-text) 7%, transparent); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button:disabled { opacity: .5; cursor: default; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send,
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send:hover:not(:disabled) { color: #fff; background: color-mix(in srgb, var(--composer-primary) 90%, transparent); box-shadow: inset 0 1px #ffffff29, 0 1px 2px color-mix(in srgb, var(--composer-primary) 15%, transparent); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send:disabled {
+  color: #fff;
+  background: var(--composer-primary);
+  box-shadow: none;
+  opacity: .3;
+}
+.cw-chat-composer button:focus-visible { outline: 2px solid var(--composer-muted); outline-offset: 2px; }
+.cw-shell .cw-chat-composer .sand-prompt-attachments {
+  margin: 0; padding: 8px 8px 6px;
+}
+.cw-shell .cw-chat-composer .sand-prompt-attachment-notice { margin: 10px 14px 0; font-size: 12px; line-height: 18px; }
+.cw-shell .cw-chat-composer .sand-prompt-voice-error { margin: 0 14px 10px; font-size: 12px; }
+.cw-shell .cw-chat-composer .sand-prompt-voice-status { margin: 0 14px 8px; font-size: 12px; }
+.cw-shell .cw-chat-composer .codex-home__attachment-inset:empty { display: none; }
+.cw-shell .cw-chat-composer .codex-home__attachment-inset { padding: 8px 8px 6px; }
+.cw-composer-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 8px 8px;
+  padding: 12px;
+  color: var(--composer-text);
+  background: color-mix(in srgb, var(--composer-surface) 75%, transparent);
+  border: 1px solid var(--composer-border);
+  border-radius: 14px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.cw-composer-goal__icon { flex: 0 0 18px; padding-top: 1px; color: var(--composer-muted); }
+.cw-composer-goal__content { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; padding: 0; color: inherit; background: none; border: 0; text-align: left; font: inherit; cursor: text; }
+.cw-composer-goal__heading { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; line-height: 18px; }
+.cw-composer-goal__heading > span { color: var(--composer-muted); font-size: 11px; font-weight: 400; }
+.cw-composer-goal__objective { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 19px; }
+.cw-composer-goal__hint { color: var(--composer-muted); font-size: 11px; line-height: 16px; }
+.cw-composer-goal__remove { display: grid; place-items: center; flex: 0 0 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; color: var(--composer-muted); background: none; cursor: pointer; }
+.cw-composer-goal__remove:hover:not(:disabled) { color: var(--composer-text); background: color-mix(in srgb, var(--composer-text) 7%, transparent); }
+.cw-composer-goal button:disabled { cursor: default; opacity: .5; }
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-shell .cw-chat-composer :is(.cw-chat-composer__surface, .cw-composer-goal) { background: var(--composer-surface); border-color: var(--composer-border); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-high-contrast="true"] .cw-shell .cw-chat-composer :is(.cw-chat-composer__surface, .cw-composer-goal) { border-color: color-mix(in srgb, var(--composer-text) 60%, transparent); }
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-composer-glass { display: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cw-shell .cw-chat-composer .cw-chat-composer__surface, .cw-composer-goal { background: var(--composer-surface); border-color: var(--composer-border); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .cw-composer-glass { display: none; }
+}
+@media (prefers-contrast: more) {
+  .cw-shell .cw-chat-composer .cw-chat-composer__surface, .cw-composer-goal { border-color: color-mix(in srgb, var(--composer-text) 60%, transparent); }
+}
+
+/* File drops are scoped to the composer and never obscure other chat controls. */
+.cw-chat-composer__drop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 8px; border: var(--composer-border-width) dashed var(--composer-muted); border-radius: inherit; background: color-mix(in srgb, var(--composer-surface) 90%, transparent); color: var(--composer-text); font-size: 13px; line-height: 20px; pointer-events: none; }
+.codex-home__composer > .cw-composer-goal { margin-bottom: 8px; }
+
+/* Keep the material readable when translucency or contrast is restricted. */
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-shell .cw-chat-composer .cw-chat-composer__surface::before {
+  background: var(--composer-surface-base);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-high-contrast="true"] .cw-chat-composer {
+  --composer-placeholder: var(--composer-muted);
+  --composer-icon: var(--composer-text);
+  --composer-border: color-mix(in srgb, var(--composer-text) 60%, transparent);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cw-shell .cw-chat-composer .cw-chat-composer__surface::before { background: var(--composer-surface-base); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .cw-chat-composer { --composer-placeholder: var(--composer-muted); --composer-icon: var(--composer-text); --composer-border: color-mix(in srgb, var(--composer-text) 60%, transparent); }
+}

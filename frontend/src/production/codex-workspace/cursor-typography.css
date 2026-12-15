@@ -1,0 +1,259 @@
+/* Cursor 3.22.9 Glass typography.
+ * Source: workbench.glass.main.js Text.js/text.stylex.js, Sidebar.stylex.js,
+ * DialogTitle.js/DialogHeader.js, Markdown.stylex.js; workbench.glass.main.css.
+ * Cursor uses component Text sizes, not an application-wide HTML heading scale.
+ * Mapping: Home hero -> 3xl; browse/detail titles -> 2xl; section titles -> lg;
+ * dialog titles -> Dialog.Header's lg/regular default; transcript ->
+ * agent-transcript-row-markdown. Codex containers and Grok agent rows stay intact.
+ */
+
+:is(.cw-shell, .cw-data-dialog, .cw-project-picker-menu, .cw-data-menu-panel,
+  .codex-skill-dialog, .codex-plugins-filter [role="menu"]) {
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+}
+
+/* Text 3xl: 22/26, tracking -.26. The headline remains in its Codex hero. */
+.cw-shell .codex-home__hero h1 {
+  font-family: var(--cursor-font-family-sans);
+  font-size: 22px;
+  line-height: 26px;
+  letter-spacing: var(--cursor-letter-spacing-3xl, -.26px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+  margin: 0;
+}
+
+/* Text 2xl: 20/22, tracking -.46; medium is the title emphasis. */
+.cw-shell .cw-page h1,
+.cw-shell .cw-data-header__title h1,
+.cw-shell .codex-plugins-heading-row h1,
+.cw-shell .codex-plugin-detail-heading h1 {
+  font-family: var(--cursor-font-family-sans);
+  font-size: 20px;
+  line-height: 22px;
+  letter-spacing: var(--cursor-letter-spacing-2xl, -.46px);
+  font-weight: var(--cursor-font-weight-medium, 500);
+  margin: 0;
+  color: var(--cursor-text-primary);
+}
+
+.cw-shell .cw-page :is(h2, h3, h4),
+.cw-shell .cw-data-empty h2,
+.cw-shell .codex-plugin-detail-section-heading h2,
+.cw-shell .codex-plugin-detail section[aria-label="Accounts"] > h3 {
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-lg, 15px);
+  line-height: var(--cursor-line-height-lg, 24px);
+  letter-spacing: var(--cursor-letter-spacing-lg, -.24px);
+  font-weight: var(--cursor-font-weight-medium, 500);
+  margin-block: 0;
+  color: var(--cursor-text-primary);
+}
+
+/* Dialog.Header and Dialog.Title default to Text lg, regular. */
+.cw-data-dialog .cw-data-dialog__header h2,
+.codex-skill-dialog :is(h1, h2),
+.codex-plugin-detail .codex-plugin-inline-edit h2 {
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-lg, 15px);
+  line-height: var(--cursor-line-height-lg, 24px);
+  letter-spacing: var(--cursor-letter-spacing-lg, -.24px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+  margin: 0;
+  color: var(--cursor-text-primary);
+}
+
+/* Cursor Glass Sidebar.MenuButton uses regular 13/18 system text. */
+.cw-shell .cw-sidebar-heading-row > span,
+.cw-shell .cw-sidebar-new,
+.cw-shell .cw-sidebar-hidden,
+.cw-shell .praxa-sidebar-show-more,
+.cw-shell .praxa-sidebar-empty-action,
+.cw-shell .cw-data-sidebar button,
+.cw-shell .codex-plugins-sidebar button {
+  font-size: var(--cw-sidebar-font-size, var(--cursor-font-size-base, 13px));
+  line-height: var(--cw-sidebar-line-height, var(--cursor-line-height-base, 18px));
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  font-weight: var(--cw-sidebar-font-weight, var(--cursor-font-weight-normal, 400));
+}
+
+.cw-shell .cw-chats-label,
+.cw-shell .cw-data-sidebar__section h2,
+.cw-shell .codex-plugins-sidebar :is(h2, h3) {
+  font-size: var(--cursor-font-size-sm, 12px);
+  line-height: var(--cursor-line-height-sm, 16px);
+  letter-spacing: var(--cursor-letter-spacing-sm, 0px);
+  font-weight: var(--cursor-font-weight-medium, 500);
+}
+
+/* The icon box changes, not the rail button or the preserved avatar boxes. */
+.cw-shell .cw-navigation button svg,
+.cw-shell .cw-sidebar-new svg,
+.cw-shell .cw-data-sidebar button > svg,
+.cw-shell .codex-plugins-sidebar button .codex-plugin-icon {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
+
+/* MenuButton default state: text secondary74%, glyph secondary66%.
+ * Selection/keyboard highlight promotes both to primary; hover keeps the ink.
+ * Shared materials owns the sidebar hover/selected fill.
+ */
+.cw-shell .cw-navigation button,
+.cw-shell .cw-sidebar-heading button.cw-sidebar-new,
+.cw-shell .cw-data-sidebar button,
+.cw-shell .codex-plugins-sidebar button {
+  color: var(--cursor-text-secondary);
+}
+.cw-shell .cw-navigation button svg,
+.cw-shell .cw-sidebar-heading button.cw-sidebar-new svg,
+.cw-shell .cw-data-sidebar button svg,
+.cw-shell .codex-plugins-sidebar button .codex-plugin-icon {
+  color: var(--cursor-icon-secondary);
+}
+.cw-shell :is(.cw-navigation, .cw-data-sidebar, .codex-plugins-sidebar) button:is([aria-current="page"], [data-highlighted="true"]),
+.cw-shell .cw-sidebar-heading button.cw-sidebar-new:is([aria-current="page"], [data-highlighted="true"]) {
+  color: var(--cursor-text-primary);
+}
+.cw-shell :is(.cw-navigation, .cw-data-sidebar, .codex-plugins-sidebar) button:is([aria-current="page"], [data-highlighted="true"]) svg,
+.cw-shell .codex-plugins-sidebar button:is([aria-current="page"], [data-highlighted="true"]) .codex-plugin-icon,
+.cw-shell .cw-sidebar-heading button.cw-sidebar-new:is([aria-current="page"], [data-highlighted="true"]) svg {
+  color: var(--cursor-icon-primary);
+}
+.cw-shell .cw-data-sidebar button > span + svg,
+.cw-shell .codex-plugins-sidebar button > span + .codex-plugin-icon {
+  width: 13px;
+  height: 13px;
+  flex-basis: 13px;
+}
+
+/* Body paragraphs and descriptions use the Glass lg refresh: 15/24. */
+.cw-shell :is(.cw-data-subtitle, .codex-plugins-subtitle,
+  .codex-plugin-detail-heading p, .codex-plugin-detail-section > p,
+  .cw-data-form > p, .cw-data-empty p, .cw-plugins-page > [aria-live]),
+.cw-data-dialog .cw-data-form > p {
+  font-size: var(--cursor-font-size-lg, 15px);
+  line-height: var(--cursor-line-height-lg, 24px);
+  letter-spacing: var(--cursor-letter-spacing-lg, -.24px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+}
+
+.cw-shell :is(.cw-space-file__name, .cw-scheduled-row__title > span,
+  .cw-project-row__main strong, .cw-project-chat__content > strong,
+  .codex-plugin-card-copy > strong, .codex-plugin-tool-row strong) {
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  font-weight: var(--cursor-font-weight-medium, 500);
+}
+
+.cw-shell :is(.cw-space-file__chat, .cw-space-file__date,
+  .cw-scheduled-row__title small, .cw-scheduled-row__schedule,
+  .cw-project-row__updated, .cw-project-chat__content > small,
+  .codex-plugin-card-copy > span, .codex-plugin-tool-row p,
+  .codex-plugin-detail-section-heading > span),
+.cw-data-dialog :is(.cw-data-help, .cw-project-create-help > p) {
+  font-size: var(--cursor-font-size-sm, 12px);
+  line-height: var(--cursor-line-height-sm, 16px);
+  letter-spacing: var(--cursor-letter-spacing-sm, 0px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+}
+
+/* Button, input, and menu md typography; retain existing control dimensions. */
+.cw-shell :is(.cw-data-button, .cw-button, .cw-data-filter-tag,
+  .codex-home__action, .codex-home__model,
+  .codex-plugin-detail button, .codex-plugins-navigation [role="tab"],
+  .cw-data-search input, .codex-plugins-search input),
+.cw-data-dialog :is(button, input, textarea, select, label, legend),
+.codex-skill-dialog :is(button, input, textarea, select, label),
+.cw-project-picker-menu :is(button, input),
+.cw-data-menu-panel :is(button, input, .cw-data-menu-panel__label),
+.codex-plugins-filter [role="menu"] :is(button, input, label) {
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+}
+
+.cw-shell .codex-home textarea {
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-lg, 15px);
+  line-height: var(--cursor-line-height-lg, 24px);
+  letter-spacing: var(--cursor-letter-spacing-lg, -.24px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+}
+
+/* Glass transcript metrics, applied only to message prose (not avatars/tools).
+ * Recovered heading/list utility classes have repeated ID specificity, hence
+ * the narrow important declarations for actual prose typography and margins.
+ * Grok prose stays a flex column: one-sided sibling margins reproduce Cursor
+ * block flow's collapsed paragraph/heading spacing without changing containers.
+ */
+.cw-shell .sand-message-prose {
+  --conversation-font-size: var(--cursor-font-size-lg, 15px);
+  --conversation-line-height: var(--cursor-line-height-lg, 24px);
+  --conversation-block-gap: 16px;
+  --conversation-list-before-gap: 8px;
+  --conversation-list-after-gap: 18px;
+  --conversation-heading-after-gap: 4px;
+  --conversation-list-item-gap: 8px;
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--conversation-font-size);
+  line-height: var(--conversation-line-height);
+  letter-spacing: var(--cursor-letter-spacing-lg, -.24px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+  color: var(--cursor-text-primary);
+}
+
+.cw-shell .sand-message-prose :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--cursor-font-family-sans) !important;
+  font-weight: var(--cursor-font-weight-semibold, 590) !important;
+  line-height: 1.42 !important;
+  letter-spacing: inherit;
+  margin: calc(var(--conversation-font-size) * 22 / 15) 0 0 !important;
+  color: var(--cursor-text-primary);
+}
+.cw-shell .sand-message-prose h1 { font-size: 1.428em !important; }
+.cw-shell .sand-message-prose h2 { font-size: 1.318em !important; }
+.cw-shell .sand-message-prose h3 { font-size: 1.214em !important; }
+.cw-shell .sand-message-prose h4 { font-size: 1em !important; margin-top: 12px !important; }
+/* Codex's last two heading levels retain the surrounding prose metrics. */
+.cw-shell .sand-message-prose :is(h5, h6) { font-size: 1em !important; line-height: var(--conversation-line-height) !important; margin: 0 !important; }
+.cw-shell .sand-message-prose p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.cw-shell .sand-message-prose p + p { margin-top: var(--conversation-block-gap); }
+.cw-shell .sand-message-prose :is(h1, h2, h3, h4) + p { margin-top: var(--conversation-heading-after-gap); }
+.cw-shell .sand-message-prose :is(ul, ol) {
+  margin: var(--conversation-list-before-gap) 0 var(--conversation-list-after-gap) !important;
+  padding-left: 2em !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+/* Lists already supply their trailing18px; preserve collapsed heading gaps. */
+.cw-shell .sand-message-prose > :is(ul, ol) + :is(h1, h2, h3) { margin-top: max(0px, calc(var(--conversation-font-size) * 22 / 15 - 18px)) !important; }
+.cw-shell .sand-message-prose > :is(ul, ol) + h4 { margin-top: 0 !important; }
+.cw-shell .sand-message-prose li {
+  margin: 0 !important;
+  padding-block: 0 !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+.cw-shell .sand-message-prose li + li { margin-top: var(--conversation-list-item-gap) !important; }
+.cw-shell .sand-message-prose li > p { margin-block: 0; }
+.cw-shell .sand-message-prose :is(strong, b) { font-weight: var(--cursor-font-weight-semibold, 590); }
+.cw-shell .sand-message-prose > :first-child { margin-top: 0 !important; }
+.cw-shell .sand-message-prose > :last-child { margin-bottom: 0 !important; }
+.cw-shell .sand-message-prose :is(code, pre) {
+  font-family: var(--cursor-font-family-mono);
+  font-size: var(--cursor-font-size-sm, 12px);
+  line-height: var(--cursor-line-height-base, 18px);
+  letter-spacing: 0;
+}

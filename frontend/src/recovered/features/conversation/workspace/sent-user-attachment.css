@@ -1,0 +1,65 @@
+/* Native user-message-attachments ln/pn and shared Ejn/Ajn/qjn geometry. */
+.sand-message-attachments.sand-user-attachments {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; max-width: 100%; margin: 0;
+}
+.sand-user-attachments__scroll {
+  display: flex; flex-direction: row-reverse; align-self: flex-end; min-width: 0; max-width: 100%; overflow-x: auto;
+  overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.sand-user-attachments__scroll::-webkit-scrollbar { display: none; }
+.sand-user-attachments__strip { display: flex; align-items: flex-end; gap: 8px; width: max-content; min-width: 100%; }
+.sand-user-attachments__files { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+.sand-user-attachments__scroll[data-layout="pill"] { padding: 1px; }
+.sand-user-attachments__scroll[data-layout="pill"] .sand-user-attachments__strip { align-items: center; }
+.sand-user-attachment {
+  --user-attachment-text: var(--codex-text, var(--cursor-text-primary, #0d0d0d));
+  --user-attachment-secondary: var(--codex-muted, var(--cursor-text-secondary, #6d6d6d));
+  --user-attachment-border: var(--codex-border, var(--cursor-stroke-secondary, #0000001a));
+  box-sizing: border-box; position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; min-width: 0; max-width: 100%;
+  margin: 0; color: var(--user-attachment-text); font-family: var(--codex-font-sans, var(--cursor-font-family-sans, system-ui, sans-serif));
+  text-align: start; text-decoration: none; user-select: none;
+}
+button.sand-user-attachment { cursor: pointer; }
+button.sand-user-attachment:focus-visible { outline: 2px solid var(--cursor-stroke-focused, #0285ff); outline-offset: -2px; }
+button.sand-user-attachment:disabled { cursor: progress; }
+.sand-user-attachment--media {
+  justify-content: center; width: 80px; height: 80px; padding: 0; overflow: hidden; border: 1px solid var(--cursor-stroke-primary, #00000026);
+  border-radius: 10px; background: transparent; color: var(--user-attachment-secondary);
+}
+.sand-user-attachment__image { display: block; width: 100%; height: 100%; border-radius: 8px; object-fit: cover; }
+.sand-user-attachment__media-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.sand-user-attachment__loading-icon { animation: sand-user-attachment-spin 1s linear infinite; }
+@keyframes sand-user-attachment-spin { to { transform: rotate(360deg); } }
+.sand-user-attachment--media[data-preview-state="failed"] {
+  width: 64px; height: 64px; padding: 0 4px; border-color: color-mix(in srgb, var(--cursor-text-red-primary, #f24822) 20%, transparent);
+  background: color-mix(in srgb, var(--cursor-text-red-primary, #f24822) 4%, transparent); color: var(--cursor-text-red-primary, #f24822); font-size: 10px; line-height: 12px;
+}
+.sand-user-attachment__video-glyph { position: absolute; right: 5px; bottom: 5px; display: flex; padding: 3px; border-radius: 5px; color: #fff; background: #0009; }
+.sand-user-attachment-item { display: inline-flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+.sand-user-attachment--card {
+  gap: 10px; width: 200px; max-width: min(256px, 100%); min-height: 52px; padding: 6px; overflow: hidden;
+  border: 0; border-radius: 16px; background: var(--codex-secondary-surface, var(--cursor-bg-secondary, #f4f4f4));
+  box-shadow: inset 0 0 0 1px var(--user-attachment-border);
+}
+.sand-user-attachment--card .sand-user-attachment__file-icon {
+  display: flex; flex: 0 0 40px; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px;
+  background: color-mix(in srgb, var(--codex-background, var(--cursor-bg-tertiary, #fff)) 92%, transparent); color: var(--user-attachment-secondary);
+}
+.sand-user-attachment__file-label { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.sand-user-attachment__title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--codex-chat-font-size, 14px); font-weight: 500; line-height: 20px; }
+.sand-user-attachment--card .sand-user-attachment__title { max-width: 128px; }
+.sand-user-attachment__subtitle { display: block; min-width: 0; overflow: hidden; color: var(--user-attachment-secondary); text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--codex-chat-font-size, 14px) - 1px); font-weight: 400; line-height: 20px; }
+.sand-user-attachment__open-hint { display: none; }
+button.sand-user-attachment--card:is(:hover, :focus-visible) .sand-user-attachment__subtitle:has(.sand-user-attachment__open-hint) .sand-user-attachment__extension { display: none; }
+button.sand-user-attachment--card:is(:hover, :focus-visible) .sand-user-attachment__open-hint { display: inline; }
+.sand-user-attachment--pill { gap: 4px; max-width: 320px; padding: 6px 8px; border: 1px solid var(--user-attachment-border); border-radius: 9999px; background: var(--cursor-bg-tertiary, #f4f4f4); }
+.sand-user-attachment--pill .sand-user-attachment__file-icon { display: flex; flex: 0 0 auto; color: var(--cursor-icon-tertiary, var(--user-attachment-secondary)); }
+.sand-user-attachment--pill .sand-user-attachment__file-label { padding-inline-end: 4px; }
+.sand-user-attachment--pill .sand-user-attachment__title { font-size: 14px; line-height: 20px; }
+.sand-user-attachment__audio { display: block; max-width: min(280px, 100%); }
+.sand-user-attachment__sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  button.sand-user-attachment--card:hover:not(:disabled) { background: color-mix(in srgb, var(--cursor-bg-secondary, #f4f4f4) 95%, var(--user-attachment-text)); }
+  button.sand-user-attachment--pill:hover:not(:disabled) { background: var(--cursor-bg-elevated, var(--cursor-bg-secondary, #f4f4f4)); }
+}
+@media (prefers-reduced-motion: reduce) { .sand-user-attachment__loading-icon { animation: none; } }

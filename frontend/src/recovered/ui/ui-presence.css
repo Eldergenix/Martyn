@@ -1,0 +1,24 @@
+/* Shared desktop surfaces fade without moving their anchor or page geometry. */
+[data-sand-presence] {
+  opacity: 1;
+  transition: opacity 160ms cubic-bezier(.2, 0, 0, 1);
+}
+
+[data-sand-presence="closed"] {
+  opacity: 0;
+  pointer-events: none !important;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(.4, 0, 1, 1);
+}
+
+@starting-style {
+  [data-sand-presence="open"] { opacity: 0; }
+}
+
+[data-sand-presence][data-sand-reduced-motion="true"] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-praxa-reduce-motion="off"]) [data-sand-presence] { transition: none; }
+}

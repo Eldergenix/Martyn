@@ -1,0 +1,129 @@
+/* Settings-only Cursor @anysphere/ui controls. Portals inherit the scope via
+ * SandFloatingThemeContext; message/composer controls retain their own styles. */
+.sand-settings-dialog .sand-settings-panel__body :is(button:not(.sand-permission-selector__trigger), input, textarea, select),
+.sand-settings-discard-dialog button {
+  box-sizing: border-box; font-family: var(--cursor-font-family-sans); font-weight: 400;
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+}
+.sand-settings-dialog .sand-settings-panel__body button:not([role="switch"]):not(.sand-permission-selector__trigger),
+.sand-settings-discard-dialog button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 24px; padding: 3px 8px; border: 1px solid transparent; border-radius: 6px;
+  background: var(--cursor-bg-tertiary); color: var(--cursor-text-primary);
+  font-size: 12px; line-height: 16px; cursor: pointer; box-shadow: none;
+  transition: background-color 100ms ease, border-color 100ms ease, opacity 100ms ease;
+}
+.sand-settings-dialog .sand-settings-panel__body button:not([role="switch"]):not(.sand-permission-selector__trigger):hover:not(:disabled),
+.sand-settings-discard-dialog button:hover:not(:disabled) { background: var(--cursor-bg-secondary); filter: none; }
+.sand-settings-dialog .sand-settings-panel__body button:not([role="switch"]):not(.sand-permission-selector__trigger):active:not(:disabled) { background: var(--cursor-bg-active); transform: none; }
+.sand-settings-dialog .sand-settings-panel__body button > span:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sand-settings-dialog button svg { flex-shrink: 0; }
+.sand-settings-dialog .sand-settings-panel__body :is(button[data-variant="primary"], button.sand-settings-primary, button[type="submit"]),
+.sand-settings-discard-dialog .sand-settings-action-row button:last-child { background: var(--cursor-text-primary); color: var(--cursor-bg-editor); }
+.sand-settings-dialog .sand-settings-panel__body :is(button[data-variant="primary"], button.sand-settings-primary, button[type="submit"]):hover:not(:disabled),
+.sand-settings-discard-dialog .sand-settings-action-row button:last-child:hover { background: color-mix(in srgb, var(--cursor-text-primary) 88%, var(--cursor-bg-editor)); }
+.sand-settings-dialog .sand-settings-panel__body button:is([data-sentiment="danger"], .sand-browser-settings__destructive) { background: color-mix(in srgb, var(--cursor-danger) 8%, transparent); color: var(--cursor-danger); }
+.sand-settings-dialog .sand-settings-panel__body button:is([data-sentiment="danger"], .sand-browser-settings__destructive):hover:not(:disabled) { background: color-mix(in srgb, var(--cursor-danger) 16%, transparent); }
+.sand-settings-dialog :is(button, input, textarea, select):disabled { cursor: default; opacity: .4; }
+.sand-settings-dialog :is(button:not(.sand-permission-selector__trigger), a):focus-visible,
+.sand-settings-discard-dialog button:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-settings-dialog .sand-settings-panel__body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) {
+  min-width: 0; min-height: 28px; padding: 4px 8px; border: 1px solid var(--cursor-stroke-secondary);
+  border-radius: 6px; background: var(--cursor-bg-input-field); color: var(--cursor-text-primary);
+  font-size: 13px; line-height: 18px; outline: none; box-shadow: none;
+  transition: border-color 150ms ease;
+}
+.sand-settings-dialog .sand-settings-panel__body :is(input, textarea)::placeholder { color: var(--cursor-text-quaternary); }
+.sand-settings-dialog .sand-settings-panel__body :is(input, textarea, select):focus-visible { border-color: var(--cursor-stroke-primary); outline: none; box-shadow: none; }
+.sand-settings-dialog .sand-settings-panel__body [aria-invalid="true"] { border-color: var(--cursor-danger); }
+.sand-settings-dialog .sand-settings-panel__body textarea { resize: vertical; }
+.sand-settings-dialog .ui-input-group { background: transparent; border: 0; box-shadow: none; }
+.sand-settings-dialog [data-component="field"] { display: grid; min-width: 0; gap: 6px; }
+.sand-settings-dialog [data-component="field"] > label { color: var(--cursor-text-primary); font-size: 13px; line-height: 18px; font-weight: 400; }
+.sand-settings-dialog [data-component="field"] > div:last-child:not(.ui-input-group) { font-size: 12px; line-height: 16px; color: var(--cursor-text-tertiary); }
+.sand-settings-dialog .sand-settings-panel__body button[aria-haspopup="listbox"] {
+  flex-shrink: 0; min-height: 28px; max-width: 100%; gap: 4px; padding: 4px 5px 4px 7px;
+  border: 1px solid var(--cursor-stroke-secondary); border-radius: 6px; background: transparent;
+  text-align: left; justify-content: space-between;
+}
+.sand-settings-dialog .sand-settings-panel__body button[aria-haspopup="listbox"]:hover:not(:disabled) { background: var(--cursor-bg-tertiary); }
+.sand-settings-dialog button[aria-haspopup="listbox"] > svg { width: 10px; height: 5px; color: var(--cursor-icon-secondary); }
+.sand-settings-select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sand-settings-dialog .sand-settings-panel__body button[role="switch"] {
+  display: inline-flex; flex: 0 0 32px; width: 32px; height: 20px; min-height: 20px;
+  padding: 0; border: 0; border-radius: 999px; background: transparent; box-shadow: none; cursor: pointer;
+}
+/* Shared switch has a track and thumb; native/MCP switches contain only a thumb. */
+.sand-settings-dialog button[role="switch"] > [data-component="switch"],
+.sand-settings-dialog .sand-settings-panel__body button[role="switch"]:not(:has([data-component="switch"])) {
+  display: inline-flex; align-items: center; box-sizing: border-box; width: 32px; height: 20px;
+  padding: 2px; border: 0; border-radius: 999px; background: var(--cursor-bg-secondary) !important;
+  transition: background-color 100ms ease;
+}
+.sand-settings-dialog button[role="switch"][aria-checked="true"] > [data-component="switch"],
+.sand-settings-dialog .sand-settings-panel__body button[role="switch"][aria-checked="true"]:not(:has([data-component="switch"])) { background: #3fa266 !important; }
+.sand-settings-dialog button[role="switch"] > [data-component="switch"] > span,
+.sand-settings-dialog button[role="switch"]:not(:has([data-component="switch"])) > span {
+  display: block; flex: 0 0 16px; box-sizing: border-box; width: 16px; height: 16px; padding: 0;
+  border-radius: 50%; background: #fff; box-shadow: none; transform: translateX(0) !important;
+  transition: transform 200ms cubic-bezier(.77, 0, .175, 1);
+}
+.sand-settings-dialog button[role="switch"][aria-checked="true"] > [data-component="switch"] > span,
+.sand-settings-dialog button[role="switch"][aria-checked="true"]:not(:has([data-component="switch"])) > span { transform: translateX(12px) !important; }
+.sand-settings-dialog .ui-checkbox { width: 14px; height: 14px; flex-basis: 14px; }
+.sand-settings-dialog .ui-checkbox__box { border-radius: 3px; }
+.sand-settings-dialog :is(input[type="radio"], input[type="checkbox"], input[type="range"]) { accent-color: var(--cursor-accent); }
+.sand-settings-dialog .sand-settings-panel__body :is(code, kbd, .praxa-provider-settings__path) { font-family: var(--cursor-font-family-mono); font-size: 12px; line-height: 16px; letter-spacing: 0; }
+.sand-settings-dialog .sand-settings-panel__body :is(.sand-personalization, .sand-personalization__fields, .sand-browser-settings, .sand-hidden-settings, .sand-profile-settings, .praxa-provider-settings, .praxa-appearance) { max-width: none; gap: 28px; }
+.sand-settings-dialog .sand-settings-panel__body :is(.sand-personalization__description, .sand-browser-settings__muted, .sand-hidden-settings__description, .praxa-provider-settings__intro, .praxa-settings-integrations__intro) { max-width: none; margin: 0; padding-inline: 8px; color: var(--cursor-text-secondary); font-size: 13px; line-height: 18px; }
+.sand-settings-dialog .sand-personalization__row { padding: 12px 14px; border-radius: 12px; background: var(--cursor-bg-quinary); gap: 20px; }
+.sand-settings-dialog .sand-personalization__row strong { font-weight: 400; }
+.sand-settings-dialog :is(.sand-personalization__row small, .praxa-appearance small, .sand-browser-settings__row p) { font-size: 13px; line-height: 18px; color: var(--cursor-text-tertiary); }
+.sand-settings-dialog :is(.sand-personalization__copy, .praxa-appearance__copy) { gap: 4px; }
+.sand-settings-dialog :is(.sand-personalization__footer, .sand-auto-review-rule, .sand-hidden-settings__row, .sand-keyboard-settings dl > div, .praxa-appearance__row, .sand-browser-settings__row, .praxa-settings-integrations__section, .praxa-settings-integrations__tools > label + label) { border-color: var(--cursor-stroke-quaternary); }
+.sand-settings-dialog .sand-personalization__footer { padding-top: 12px; }
+.sand-settings-dialog :is(.sand-memory__item, .sand-memory__empty, .sand-personalization__notice, .praxa-provider-settings__card, .praxa-provider-settings__usage, .sand-browser-settings__confirmation, .praxa-settings-integrations__empty, .praxa-settings-integrations__confirmation) { padding: 14px; background: var(--cursor-bg-quinary); border: 0; border-radius: 12px; }
+.sand-settings-dialog .sand-memory__empty { padding-block: 28px; }
+.sand-settings-dialog .sand-memory__item[data-enabled="false"] { opacity: .65; }
+.sand-settings-dialog .praxa-provider-settings__field, .sand-settings-dialog .praxa-settings-integrations__field { font-size: 13px; line-height: 18px; gap: 6px; }
+.sand-settings-dialog .praxa-provider-settings__badge { font-size: 11px; line-height: 14px; padding: 2px 6px; background: var(--cursor-bg-quaternary); border-radius: 4px; }
+.sand-settings-dialog .praxa-provider-settings__card p { font-size: 13px; line-height: 18px; }
+.sand-settings-dialog .praxa-provider-settings__connection strong { font-weight: 500; }
+.sand-settings-dialog .praxa-appearance__row { padding: 12px 14px; min-height: 56px; }
+.sand-settings-dialog .praxa-appearance__font { width: 240px; }
+.sand-settings-dialog .praxa-appearance__font > div { gap: 6px; }
+.sand-settings-dialog .praxa-appearance__font-family { flex: 1; min-width: 0; }
+.sand-settings-dialog .praxa-appearance__font-style { flex: 0 0 auto; }
+.sand-settings-dialog .sand-settings-panel__body .praxa-appearance__segments button { min-height: 24px; padding: 3px 8px; background: transparent; }
+.sand-settings-dialog .sand-settings-panel__body .praxa-appearance__segments button[aria-pressed="true"] { background: var(--cursor-bg-elevated); color: var(--cursor-text-primary); box-shadow: 0 1px 2px #0001; }
+.sand-settings-dialog .praxa-appearance__segments { padding: 2px; border-radius: 8px; background: var(--cursor-bg-quaternary); }
+.sand-settings-dialog .sand-settings-panel__body button.praxa-settings-integrations__back { justify-content: flex-start; background: transparent; color: var(--cursor-text-secondary); }
+.sand-settings-dialog .sand-keyboard-recorder { padding: 20px; border-radius: 12px; background: var(--cursor-bg-elevated); border-color: var(--cursor-stroke-secondary); }
+.sand-settings-dialog .sand-keyboard-recorder h3 { padding: 0; font-size: 15px; line-height: 24px; color: var(--cursor-text-primary); }
+.sand-settings-dialog .sand-settings-panel__body .sand-keyboard-recorder input { min-height: 48px; padding: 12px; }
+.sand-settings-dialog .sand-settings-panel__body .sand-keyboard-settings__binding { background: transparent; border-color: var(--cursor-stroke-secondary); }
+.sand-settings-dialog .sand-settings-panel__body :is(.sand-settings-field-error, .sand-personalization__error, .praxa-provider-settings__error, .sand-profile-settings__error, .sand-browser-settings__error, .praxa-settings-integrations__error) { color: var(--cursor-danger); }
+[data-sand-floating-theme="cursor-settings"] {
+  font: 400 12px/16px var(--cursor-font-family-sans); letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  padding: 6px 0; color: var(--cursor-text-primary); background: var(--cursor-bg-elevated);
+  border: 1px solid var(--cursor-stroke-secondary); border-radius: 12px;
+  box-shadow: 0 3px 8px var(--cursor-shadow-secondary, #0002), 0 2px 5px var(--cursor-shadow-secondary, #0002), 0 1px 1px var(--cursor-shadow-secondary, #0002);
+}
+[data-sand-floating-theme="cursor-settings"] .ui-menu__row { box-sizing: border-box; min-height: 30px; padding: 4px 14px; gap: 10px; border-radius: 4px; color: var(--cursor-text-primary); font: inherit; }
+[data-sand-floating-theme="cursor-settings"] .ui-menu__row[aria-selected="true"] { background: transparent; }
+[data-sand-floating-theme="cursor-settings"] .ui-menu__row:is(:hover, :focus-visible):not([aria-disabled="true"]) { background: var(--cursor-bg-tertiary); }
+[data-sand-floating-theme="cursor-settings"] [data-component="select-item-indicator"] { display: inline-flex; margin-left: auto; color: var(--cursor-icon-primary); }
+@media (prefers-reduced-motion: reduce) {
+  .sand-settings-dialog .sand-settings-panel__body :is(button, input, textarea, select),
+  .sand-settings-dialog button[role="switch"] span { transition: none !important; }
+}
+.sand-settings-dialog .sand-settings-panel__body h3 { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--cursor-text-secondary); }
+.sand-settings-dialog .sand-settings-panel__body .sand-keyboard-recorder h3 { font-size: 15px; line-height: 24px; color: var(--cursor-text-primary); }
+.sand-settings-dialog .sand-settings-panel__body .sand-settings-icon-button,
+.sand-settings-toast .sand-settings-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; min-width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--cursor-icon-secondary); cursor: pointer; }
+.sand-settings-dialog .sand-settings-panel__body .sand-settings-icon-button:hover,
+.sand-settings-toast .sand-settings-icon-button:hover { background: var(--cursor-bg-tertiary); color: var(--cursor-icon-primary); }
+.sand-settings-toast { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--cursor-bg-elevated); color: var(--cursor-text-primary); border: 1px solid var(--cursor-stroke-secondary); border-radius: 12px; box-shadow: 0 3px 8px #0002; font: 400 12px/16px var(--cursor-font-family-sans); }
+.sand-settings-toast__icon { flex-shrink: 0; color: var(--cursor-success); }
+.sand-settings-toast[data-kind="error"] .sand-settings-toast__icon { color: var(--cursor-danger); }
+.sand-settings-toast__dismiss { margin-left: 8px; }

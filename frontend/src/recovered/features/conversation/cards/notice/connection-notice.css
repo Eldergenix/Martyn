@@ -1,0 +1,81 @@
+/* Centered unavailable-task presentation is opt-in; history reads use the native compact callout. */
+.sand-chat-connection-notice {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 24px 12px;
+  color: var(--cursor-text-primary);
+}
+.sand-chat-connection-notice__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 36rem;
+  text-align: center;
+}
+.sand-chat-connection-notice__text { display: flex; flex-direction: column; gap: 8px; }
+.sand-chat-connection-notice h3 { margin: 0; font: inherit; font-size: 16px; font-weight: 500; line-height: 24px; }
+.sand-chat-connection-notice p { margin: 0; color: var(--cursor-text-secondary); font-size: 13px; line-height: 20px; text-wrap: pretty; }
+.sand-chat-connection-notice__actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.sand-chat-connection-notice .sand-chat-connection-notice__button { background: transparent; border: 1px solid var(--cursor-stroke-secondary); }
+.sand-chat-connection-notice .sand-chat-connection-notice__button:hover:not(:disabled) { background: var(--cursor-button-secondary-background); }
+
+/* Installed Oj -> qR compact warningCallout; use the current Cursor surface and text tokens. */
+.sand-chat-connection-notice--compact {
+  display: block;
+  container: chat-connection / inline-size;
+  padding: 0;
+  margin-block: 0 12px;
+}
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__content {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex-direction: row;
+  align-items: center;
+  max-width: none;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 20px;
+  background: var(--cursor-bg-secondary);
+  box-shadow: 0 0 0 .5px var(--cursor-stroke-primary);
+  text-align: start;
+}
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__text { flex: 1; min-width: 0; }
+.sand-chat-connection-notice--compact p { color: var(--cursor-text-primary); font-size: 13px; line-height: 1.625; }
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__actions {
+  flex-shrink: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--cursor-stroke-primary);
+}
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__button {
+  min-height: 24px;
+  height: auto;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__button:hover:not(:disabled) { background: var(--cursor-button-secondary-hover-background); }
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__retry-error { flex-basis: 100%; }
+.sand-chat-connection-notice--compact .sand-chat-connection-notice__content:has(.sand-chat-connection-notice__retry-error) { flex-wrap: wrap; }
+@supports (corner-shape: superellipse(1.5)) {
+  .sand-chat-connection-notice--compact .sand-chat-connection-notice__content { corner-shape: superellipse(1.5); border-radius: 25px; }
+}
+@container chat-connection (max-width: 400px) {
+  .sand-chat-connection-notice--compact .sand-chat-connection-notice__content { flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .sand-chat-connection-notice--compact .sand-chat-connection-notice__actions {
+    width: 100%;
+    flex-shrink: 1;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--cursor-stroke-primary);
+    padding-inline-start: 0;
+    padding-block-start: 8px;
+  }
+}

@@ -1,0 +1,111 @@
+/* Surface-only adaptation. Existing layout/radius conditions, fills and button
+ * rules remain with their owners. The shared workspace frame already uses the
+ * Codex page elevation; its internal seams now use the same hairline system.
+ */
+html[data-theme] .cw-shell {
+  --cw-page-surface-stroke: var(--codex-surface-border);
+  --cw-page-frame-stroke: var(--codex-page-stroke);
+}
+
+html[data-theme] .cw-shell .cw-workspace-grid[data-context-sidebar] > .cw-main-workspace {
+  border-inline-start: var(--codex-surface-hairline) solid var(--codex-surface-border);
+}
+html[data-theme] .cw-shell :is(.cw-right-workspace, .cw-right-workspace__titlebar) {
+  border-left-width: var(--codex-surface-hairline);
+  border-left-color: var(--codex-surface-border);
+  border-inline-start-color: var(--codex-surface-border);
+}
+html[data-theme] .cw-shell :is(.cw-right-workspace, .cw-right-workspace__titlebar)[data-pane-side="left"] {
+  border-left-width: 0;
+  border-right-width: var(--codex-surface-hairline);
+  border-right-color: var(--codex-surface-border);
+}
+html[data-theme] .cw-shell :is(.cw-right-workspace, .cw-right-workspace__titlebar)[data-width-mode="full"] {
+  border-inline-width: 0;
+}
+html[data-theme] .cw-shell .cw-titlebar-content::before {
+  width: var(--codex-surface-hairline);
+}
+html[data-theme] .cw-navigation-separator {
+  border-top: var(--codex-surface-hairline) solid var(--codex-surface-border-subtle);
+}
+html[data-theme] .sand-settings-nav {
+  border-right: var(--codex-surface-hairline) solid var(--codex-surface-border);
+}
+
+/* Internal headers and pane boundaries, never tab/button outlines. */
+html[data-theme] :is(
+  .cw-right-workspace__toolbar,
+  .cw-panel-page-picker,
+  .cw-side-chat-toolbar,
+  .spaces-editor__panel,
+  .cw-workspace-page__header,
+  .cw-files-toolbar,
+  .cw-file-preview__header,
+  .cw-workspace-browser__toolbar,
+  .cw-workspace-browser__context-bar,
+  .cw-workspace-desktop__toolbar,
+  .sand-file-viewer__header,
+  .cw-calendar-editor-group,
+  .cw-calendar-editor-footer,
+  .cw-agent-setup__footer,
+  .cw-agent-create__footer,
+  .cw-studio-dialog > footer,
+  .cw-studio-dialog > header,
+  .sand-about-dialog > footer,
+  .sand-feedback-dialog > footer,
+  .sand-alert-dialog > footer,
+  .sand-command-palette > [role="tablist"]
+):not(:where(button, [role="button"], button *, [role="button"] *)) {
+  border-color: var(--codex-surface-border-subtle) !important;
+  border-width: var(--codex-surface-hairline) !important;
+}
+html[data-theme] .spaces-editor__panel {
+  box-shadow: none;
+}
+html[data-theme] .cw-conversation-summary-dock {
+  border-color: transparent;
+  box-shadow: var(--codex-shadow-sidebar);
+}
+
+/* Dialogs share Codex's restrained elevation; retain each original physical
+ * border width as transparent so form and scroll geometry does not move.
+ * Full-page Settings is deliberately absent: it is a layout, not a modal card.
+ */
+html[data-theme] :is(
+  .cw-agent-setup,
+  .cw-agent-create,
+  .cw-data-dialog,
+  .cw-studio-dialog,
+  .cw-calendar-editor,
+  .calendar-collection-dialog,
+  .sp-dialog,
+  .spaces-editor-dialog,
+  .praxa-chat-export,
+  .praxa-account-help-dialog,
+  .praxa-referral-dialog,
+  .sand-about-dialog,
+  .sand-feedback-dialog,
+  .sand-alert-dialog,
+  .sand-settings-discard-dialog,
+  .sand-deep-link-info,
+  .sand-hidden-chats-dialog,
+  .sand-channel-guide-dialog,
+  .sand-plugins-dialog,
+  .codex-skill-dialog,
+  .sand-command-palette,
+  .sand-file-viewer__panel
+):not(:where(button, [role="button"], button *, [role="button"] *)) {
+  border-color: transparent !important;
+  box-shadow: var(--codex-shadow-dialog) !important;
+}
+
+/* Spaces keeps the Codex composer elevation; chat owns its Control material. */
+html[data-theme] .spaces-editor__ask {
+  border-color: transparent;
+  box-shadow: var(--codex-shadow-composer);
+}
+html[data-high-contrast="true"] .spaces-editor__ask {
+  outline: 1px solid var(--codex-surface-border);
+  outline-offset: -1px;
+}

@@ -1,0 +1,37 @@
+.sand-agent-preview-anchor { min-width: 0; }
+
+.sand-agent-preview-popover {
+  position: fixed;
+  z-index: 4000;
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 12px;
+  color: var(--cursor-text-primary);
+  background: var(--cursor-bg-elevated);
+  border: 1px solid var(--cursor-stroke-secondary);
+  border-radius: var(--cursor-radius-lg, 8px);
+  box-shadow: var(--cursor-box-shadow-md);
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  -webkit-app-region: no-drag;
+}
+
+.sand-agent-preview-popover .sand-agent-hover-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.sand-agent-preview-popover .sand-agent-hover-card__header { min-width: 0; }
+.sand-agent-preview-popover .sand-agent-hover-card__identity { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.sand-agent-preview-popover .sand-agent-hover-card__identity > span:first-child:not(.sand-agent-hover-card__title) { position: relative; display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center; }
+.sand-agent-preview-popover .sand-agent-hover-card__title { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.sand-agent-preview-popover .sand-agent-hover-card__name { overflow: hidden; min-width: 0; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--cursor-font-weight-medium, 500); line-height: 20px; }
+.sand-agent-preview-popover .sand-agent-title-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cursor-text-secondary); font-size: 11px; }
+.sand-agent-preview-popover .sand-agent-hover-card__time { color: var(--cursor-text-secondary); font-size: 11px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sand-agent-preview-popover .sand-agent-hover-card__preview { display: -webkit-box; grid-column: 1 / -1; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; color: var(--cursor-text-secondary); line-height: 19px; }
+.sand-agent-preview-popover .sand-agent-hover-card__draft-label { color: var(--cursor-text-primary); font-weight: var(--cursor-font-weight-medium, 500); }

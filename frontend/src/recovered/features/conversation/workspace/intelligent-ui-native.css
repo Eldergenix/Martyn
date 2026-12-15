@@ -1,0 +1,83 @@
+/* Recorded provider surfaces share Cursor typography, pills and control tokens.
+ * The surrounding chat remains unframed; only map/data separators carry strokes. */
+.sand-native-ui {
+  display: grid; gap: 16px; min-width: 0; color: var(--cursor-text-primary);
+  font: 400 13px/18px var(--cursor-font-family-sans, system-ui, sans-serif);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px); overflow-wrap: anywhere;
+  border: 0; background: transparent; box-shadow: none; padding: 0;
+}
+.cw-shell .sand-virtual-transcript .sand-message-prose .sand-native-ui :is(h3, h4),
+.sand-native-ui :is(h3, h4) { margin: 0 !important; font: 500 14px/22px var(--cursor-font-family-sans, system-ui, sans-serif) !important; letter-spacing: -.15px; }
+.sand-native-ui h4 { font-size: 13px !important; line-height: 18px !important; }
+.sand-native-ui p { margin: 0; white-space: pre-wrap; }
+.sand-native-ui :is(small, .sand-native-ui__muted, .sand-native-ui__empty) { color: var(--cursor-text-secondary); font: 400 12px/16px var(--cursor-font-family-sans, system-ui, sans-serif); }
+.sand-native-ui small { display: block; }
+.sand-native-ui a { color: var(--cursor-text-primary); text-decoration: underline; text-decoration-color: var(--cursor-stroke-secondary); text-underline-offset: 3px; }
+.sand-native-ui a:hover { text-decoration-color: currentColor; }
+.sand-native-ui :is(a, summary):focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; border-radius: 4px; }
+.sand-native-ui__status, .sand-native-ui__inline-meta { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; row-gap: 4px; font-size: 12px; color: var(--cursor-text-secondary); }
+.sand-native-ui__status { margin-top: 4px; }
+.sand-native-ui__status[data-attention] { color: var(--cursor-text-primary); }
+.sand-native-ui__spinner { inline-size: 10px; block-size: 10px; border: 1px solid var(--cursor-stroke-tertiary); border-top-color: var(--cursor-text-secondary); border-radius: 9999px; animation: sand-native-ui-spin 1s linear infinite; }
+@keyframes sand-native-ui-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sand-native-ui__spinner { animation: none; } }
+.cw-shell .sand-virtual-transcript .sand-message-prose .sand-native-ui :is(ul, ol),
+.sand-native-ui :is(ul, ol) { margin: 0 !important; padding: 0 !important; list-style: none !important; }
+.sand-native-ui li { margin: 0 !important; padding: 0 !important; }
+.sand-native-ui__warnings { display: grid; gap: 4px; color: var(--cursor-text-secondary); padding-inline-start: 8px !important; border-inline-start: 2px solid var(--cursor-stroke-secondary); }
+.sand-native-ui__places { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(150px, 1fr); gap: 16px; align-items: start; }
+.sand-native-ui__map-column { display: grid; gap: 6px; }
+.sand-native-ui__map { position: relative; aspect-ratio: 480 / 260; min-height: 120px; isolation: isolate; background: var(--cursor-bg-quaternary); border-radius: 6px; overflow: hidden; }
+.sand-native-ui__map svg { display: block; width: 100%; height: 100%; }
+.sand-native-ui__map-grid { stroke: var(--cursor-stroke-tertiary); stroke-width: 1; fill: none; }
+.sand-native-ui__north { fill: var(--cursor-text-secondary); font: 12px var(--cursor-font-family-sans, system-ui, sans-serif); text-anchor: end; }
+.sand-native-ui button.sand-native-ui__marker { position: absolute; transform: translate(-50%, -50%); z-index: 1; min-width: 24px; width: 24px; height: 24px !important; min-height: 24px !important; padding: 0 !important; border: 1px solid var(--cursor-stroke-secondary) !important; border-radius: 9999px !important; background: var(--cursor-bg-tertiary) !important; color: var(--cursor-text-primary) !important; font: 400 12px/16px var(--cursor-font-family-sans) !important; box-shadow: none; }
+.sand-native-ui button.sand-native-ui__marker[aria-pressed="true"] { background: var(--cursor-text-primary) !important; color: var(--cursor-text-invert) !important; border-color: var(--cursor-text-primary) !important; z-index: 2; }
+.sand-native-ui button.sand-native-ui__marker:hover:not([aria-pressed="true"]) { background: var(--cursor-bg-secondary) !important; }
+.sand-native-ui button.sand-native-ui__marker:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-native-ui__place-list { display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+.sand-native-ui button.sand-native-ui__place-choice { display: flex; align-items: flex-start; justify-content: flex-start; gap: 8px; width: 100%; height: auto !important; min-height: 32px !important; padding: 6px 8px !important; border: 1px solid transparent !important; border-radius: 6px !important; background: transparent !important; color: var(--cursor-text-primary) !important; text-align: left; white-space: normal; font: 400 13px/18px var(--cursor-font-family-sans) !important; }
+.sand-native-ui button.sand-native-ui__place-choice[aria-pressed="true"], .sand-native-ui button.sand-native-ui__place-choice:hover { background: var(--cursor-bg-tertiary) !important; }
+.sand-native-ui button.sand-native-ui__place-choice:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.sand-native-ui__place-number { flex: 0 0 16px; text-align: center; color: var(--cursor-text-secondary); font-variant-numeric: tabular-nums; }
+.sand-native-ui__place-detail { display: grid; gap: 8px; }
+.sand-native-ui__research-section, .sand-native-ui__products > section { display: grid; gap: 8px; }
+.sand-native-ui__section-citations { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.sand-native-ui__tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Cursor Glass category Pill, identical to the workspace tab owner. */
+:is(html[data-theme] .sand-native-ui, .sand-native-ui) .sand-native-ui__tabs > button[role="tab"] { min-height: 30px !important; padding: 6px 10px !important; border: 1px solid var(--cursor-stroke-secondary) !important; border-radius: 9999px !important; background: transparent !important; color: var(--cursor-text-secondary) !important; font: 400 13px/16px var(--cursor-font-family-sans) !important; }
+:is(html[data-theme] .sand-native-ui, .sand-native-ui) .sand-native-ui__tabs > button[role="tab"]:hover, :is(html[data-theme] .sand-native-ui, .sand-native-ui) .sand-native-ui__tabs > button[role="tab"][aria-selected="true"] { color: var(--cursor-text-primary) !important; background: var(--cursor-bg-tertiary) !important; }
+:is(html[data-theme] .sand-native-ui, .sand-native-ui) .sand-native-ui__tabs > button[role="tab"][aria-selected="true"] { border-color: var(--cursor-stroke-secondary) !important; }
+:is(html[data-theme] .sand-native-ui, .sand-native-ui) .sand-native-ui__tabs > button[role="tab"]:focus-visible { outline: 2px solid var(--cursor-stroke-focused) !important; outline-offset: 1px !important; }
+.sand-native-ui__table { max-width: 100%; overflow-x: auto; }
+.cw-shell .sand-virtual-transcript .sand-message-prose .sand-native-ui__table table, .sand-native-ui__table table { width: 100%; margin: 0; border-collapse: collapse; font: inherit; }
+.cw-shell .sand-virtual-transcript .sand-message-prose .sand-native-ui__table :is(th, td), .sand-native-ui__table :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--cursor-stroke-tertiary); min-width: 100px; max-width: 300px; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
+.cw-shell .sand-virtual-transcript .sand-message-prose .sand-native-ui__table th, .sand-native-ui__table th { color: var(--cursor-text-secondary); background: transparent; font-weight: 500; font-size: 12px; }
+.cw-shell .sand-virtual-transcript .sand-message-prose .sand-native-ui__table tr:last-child td, .sand-native-ui__table tr:last-child td { border-bottom: 0; }
+.sand-native-ui__table:focus-visible, .sand-native-ui [role="tabpanel"]:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; border-radius: 4px; }
+.sand-native-ui__products { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 24px; }
+.sand-native-ui__products dl { display: grid; gap: 4px; margin: 0; }
+.sand-native-ui__products dl > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sand-native-ui__products dt { color: var(--cursor-text-secondary); }
+.sand-native-ui__products dd { margin: 0; }
+.sand-native-ui__fields { display: grid; gap: 10px; margin: 0; }
+.sand-native-ui__fields > div { display: grid; grid-template-columns: minmax(100px, 25%) minmax(0, 1fr); gap: 12px; }
+.sand-native-ui__fields dt { color: var(--cursor-text-secondary); font-size: 12px; }
+.sand-native-ui__fields dd { margin: 0; min-width: 0; white-space: pre-wrap; }
+.sand-native-ui__values { display: grid; gap: 16px; }
+.sand-native-ui__sources { font-size: 12px; color: var(--cursor-text-secondary); }
+.sand-native-ui__sources summary { cursor: pointer; width: fit-content; }
+.sand-native-ui__sources ul { display: grid; gap: 8px; margin-top: 8px !important; }
+.sand-native-ui__identity { font-family: var(--cursor-font-family-mono, monospace); overflow-wrap: anywhere; }
+.sand-native-ui__artifacts { display: grid; gap: 8px; }
+.sand-native-ui__artifacts ul { display: grid; gap: 8px; }
+.sand-native-ui__artifacts li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.sand-native-ui__artifacts li > div { flex: 1; min-width: 140px; }
+.sand-native-ui__artifacts button.sand-kit-button, .sand-native-ui__actions button.sand-kit-button { height: 24px !important; min-height: 24px !important; padding: 0 10px !important; border: 1px solid transparent !important; border-radius: 9999px !important; background: var(--cursor-bg-tertiary) !important; color: var(--cursor-text-primary) !important; font: 400 13px/18px var(--cursor-font-family-sans) !important; transition: background-color var(--cursor-duration-fast, 100ms), transform var(--cursor-duration-fast, 100ms); }
+.sand-native-ui__artifacts button.sand-kit-button:hover:not(:disabled), .sand-native-ui__actions button.sand-kit-button:hover:not(:disabled) { background: var(--cursor-bg-secondary) !important; }
+.sand-native-ui__artifacts button.sand-kit-button:focus-visible, .sand-native-ui__actions button.sand-kit-button:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-native-ui__artifacts button.sand-kit-button:active:not(:disabled), .sand-native-ui__actions button.sand-kit-button:active:not(:disabled) { transform: scale(var(--ui-press-scale, .98)) !important; }
+.sand-native-ui__artifacts button.sand-kit-button:disabled, .sand-native-ui__actions button.sand-kit-button:disabled { opacity: 1; background: var(--cursor-control-disabled-background, var(--cursor-bg-quaternary)) !important; color: var(--cursor-control-disabled-foreground, var(--cursor-text-tertiary)) !important; }
+.sand-native-ui__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sand-native-ui__actions [role="status"], .sand-native-ui__actions [role="alert"] { flex-basis: 100%; font-size: 12px; color: var(--cursor-text-secondary); }
+@media (max-width: 560px) { .sand-native-ui__places { grid-template-columns: 1fr; } .sand-native-ui__place-list { max-height: 180px; } .sand-native-ui__fields > div { grid-template-columns: 1fr; gap: 4px; } }

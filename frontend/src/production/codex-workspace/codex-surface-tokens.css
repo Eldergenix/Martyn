@@ -1,0 +1,49 @@
+/* Codex desktop surface paint, from the installed app's shared/initial CSS.
+ * Keep this palette separate from Cursor/Sand control tokens: buttons continue
+ * to resolve their existing borders, shadows, hover and focus treatments.
+ * A shadow ring follows rounded surfaces without adding layout thickness.
+ */
+:root {
+  --codex-surface-hairline: .5px;
+  --codex-surface-border: #0000001a;
+  --codex-surface-border-subtle: #0000000d;
+  --codex-surface-border-strong: #00000026;
+  --codex-page-stroke: rgb(13 13 13 / .04);
+  --codex-tooltip-border: color-mix(in srgb, var(--cursor-text-primary) 5%, transparent);
+  --codex-shadow-page: 0 0 0 .5px var(--codex-page-stroke), 0 4px 16px #0000000d;
+  --codex-shadow-card: 0 0 0 .5px var(--codex-surface-border-subtle), 0 4px 16px #0000000d;
+  --codex-shadow-prominent: 0 0 0 .5px var(--codex-surface-border-strong), 0 3px 7.5px #0000000a, 0 0 20px #0000000d;
+  --codex-shadow-sidebar: 0 0 0 .5px var(--codex-surface-border-strong), 0 3px 7.5px #00000008, 0 0 16px #00000005;
+  --codex-shadow-menu: 0 0 0 .5px var(--codex-surface-border), 0 8px 16px -4px #0000001f;
+  --codex-shadow-popover: 0 0 0 .5px var(--codex-surface-border), 0 4px 8px -2px #0000001a;
+  --codex-shadow-tooltip: 0 8px 18px #0f172a33;
+  --codex-shadow-composer: 0 0 0 1px #0000000a, 0 2px 8px #0000000a, 0 4px 80px 8px #00000006;
+  --codex-shadow-dialog: 0 8px 16px #00000012, 0 2px 6px #0000000d, 0 0 0 1px var(--codex-surface-border);
+}
+
+html:is([data-theme="cursor-dark"], [data-theme="dark"]) {
+  --codex-surface-border: #ffffff26;
+  --codex-surface-border-subtle: #ffffff0d;
+  --codex-surface-border-strong: #ffffff33;
+  --codex-page-stroke: rgb(255 255 255 / .06);
+  --codex-shadow-composer: inset 0 0 1px 0 #ffffff33;
+  --codex-shadow-dialog: 0 8px 16px #00000059, 0 2px 8px #00000033, inset 0 0 0 1px var(--codex-surface-border-subtle);
+}
+
+html[data-high-contrast="true"] {
+  --codex-surface-hairline: 1px;
+  --codex-surface-border: color-mix(in srgb, var(--cursor-text-primary) 60%, transparent);
+  --codex-surface-border-subtle: var(--codex-surface-border);
+  --codex-surface-border-strong: var(--codex-surface-border);
+  --codex-page-stroke: var(--codex-surface-border);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --codex-surface-hairline: 1px;
+    --codex-surface-border: CanvasText;
+    --codex-surface-border-subtle: CanvasText;
+    --codex-surface-border-strong: CanvasText;
+    --codex-page-stroke: CanvasText;
+  }
+}

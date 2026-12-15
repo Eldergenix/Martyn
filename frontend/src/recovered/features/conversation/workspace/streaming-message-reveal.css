@@ -1,0 +1,13 @@
+/* Text is readable on arrival; this brief fade adds no word-by-word queue. */
+.sand-message-reveal-segment { opacity: 1; animation: sand-message-reveal 80ms ease-out both; animation-delay: var(--fade-delay, 0ms); }
+.sand-message-reveal-block { opacity: 1; animation: sand-message-reveal-block 80ms ease-out both; }
+.sand-message-reveal-list-marker::marker { animation: sand-message-reveal-marker 80ms ease-out forwards; animation-delay: var(--fade-delay, 0ms); }
+@keyframes sand-message-reveal { from { opacity: .8; } to { opacity: 1; } }
+@keyframes sand-message-reveal-block { from { opacity: .9; } to { opacity: 1; } }
+@keyframes sand-message-reveal-marker { from { color: color-mix(in srgb, currentColor 80%, transparent); } }
+html[data-praxa-reduce-motion="on"] :is(.sand-message-reveal-segment, .sand-message-reveal-block),
+html[data-praxa-reduce-motion="on"] .sand-message-reveal-list-marker::marker { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-praxa-reduce-motion="off"]) :is(.sand-message-reveal-segment, .sand-message-reveal-block),
+  html:not([data-praxa-reduce-motion="off"]) .sand-message-reveal-list-marker::marker { animation: none; }
+}

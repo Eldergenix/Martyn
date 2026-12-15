@@ -1,0 +1,73 @@
+.cw-conversation-surface {
+  /* Screenshot: 768px frame with 16px side padding around a 736px composer. */
+  --conversation-content-width: 736px;
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+.cw-chat-top-chrome { flex: 0 0 auto; min-width: 0; }
+/* Rail navigation lands a prompt 16px below the floating header (Codex scroll-mt-4). */
+.cw-shell .cw-conversation-surface[data-floating] .sand-message-row[data-role="user"] { scroll-margin-top: calc(var(--conversation-header-inset) + 16px); }
+.cw-conversation-surface[data-floating] > .sand-chat-stage { position: absolute; inset: 0; }
+.cw-conversation-surface[data-floating] .cw-chat-top-chrome {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+}
+.cw-shell .cw-conversation-surface[data-floating] .sand-virtual-transcript {
+  padding-top: calc(var(--conversation-header-inset) + 32px);
+  padding-inline: max(16px, calc((100% - var(--conversation-content-width)) / 2));
+  padding-bottom: calc(var(--conversation-composer-inset) + 32px);
+  scroll-padding-top: calc(var(--conversation-header-inset) + var(--conversation-top-fade-height));
+  scroll-padding-bottom: calc(var(--conversation-composer-inset) + 16px);
+  --conversation-fade-top-inset: var(--conversation-header-inset);
+  --conversation-fade-bottom-inset: var(--conversation-composer-inset);
+}
+.cw-shell .cw-conversation-surface[data-floating] > .sand-chat-input-dock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: calc(100% - var(--conversation-header-inset) - 24px);
+  padding: 8px max(16px, calc((100% - var(--conversation-content-width)) / 2)) 16px;
+  overflow-y: auto;
+  pointer-events: none;
+}
+.cw-conversation-surface[data-floating] > .sand-chat-input-dock > * { pointer-events: auto; }
+
+/* The inverse of Codex's surface fades reveals the existing page material.
+ * Mask only scrolling content so glass, custom tints, and controls stay intact. */
+.cw-conversation-surface[data-floating] .sand-virtual-transcript,
+.cw-side-chat-transcript .sand-virtual-transcript {
+  --conversation-scroll-mask: linear-gradient(to bottom,
+    transparent var(--conversation-fade-top-inset, 0px),
+    rgb(0 0 0 / .18) calc(var(--conversation-fade-top-inset, 0px) + 4px),
+    rgb(0 0 0 / .52) calc(var(--conversation-fade-top-inset, 0px) + 12px),
+    rgb(0 0 0 / .88) calc(var(--conversation-fade-top-inset, 0px) + 24px),
+    #000 calc(var(--conversation-fade-top-inset, 0px) + var(--conversation-top-fade-height, 40px)),
+    #000 calc(100% - var(--conversation-fade-bottom-inset, 0px) - var(--conversation-bottom-fade-height, 32px)),
+    transparent calc(100% - var(--conversation-fade-bottom-inset, 0px)));
+  -webkit-mask-image: var(--conversation-scroll-mask);
+  mask-image: var(--conversation-scroll-mask);
+}
+.cw-shell .cw-side-chat-transcript .sand-virtual-transcript {
+  padding-block: 32px;
+  scroll-padding-top: 40px;
+  scroll-padding-bottom: 16px;
+}
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) :is(.cw-conversation-surface[data-floating], .cw-side-chat-transcript) .sand-virtual-transcript {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :is(.cw-conversation-surface[data-floating], .cw-side-chat-transcript) .sand-virtual-transcript {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

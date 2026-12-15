@@ -1,0 +1,61 @@
+.sand-message-action-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor:is(:hover, :focus-within, .sand-message-action-anchor--menu-open) { z-index: 5; }
+/* Shared native icon controls. User prompts place this track beside the bubble;
+ * assistant responses retain their footer. Visibility belongs to the owner. */
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor > .sand-message-hover-actions {
+  position: relative; inset: auto; transform: translateX(-4px);
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 2px;
+  width: fit-content; min-width: 0; max-width: 100%; min-height: 20px;
+  margin: 6px 0 0; padding: 0; border: 0; border-radius: 0;
+  color: var(--cursor-text-tertiary); background: transparent;
+  backdrop-filter: none; box-shadow: none; opacity: 0; pointer-events: none;
+}
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor:is([data-role="user"], :has(.sand-message[data-role="user"])) > .sand-message-hover-actions {
+  transform: none; justify-content: flex-end; margin: 4px 4px 0 auto;
+  max-width: calc(100% - 8px);
+}
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"]:has(> .sand-user-message-group) > .sand-message-hover-actions {
+  grid-column: 1; grid-row: 1; align-self: center;
+  width: max-content; max-width: none; margin: 0;
+}
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor > .sand-message-hover-actions > * { flex: 0 0 auto; }
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor:is(:hover, :focus-within, .sand-message-action-anchor--menu-open) > .sand-message-hover-actions,
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor > .sand-message-hover-actions[data-always-visible="true"] { opacity: 1; pointer-events: auto; }
+.cw-shell .sand-virtual-transcript .sand-message-hover-actions .sand-message-hover-actions__button {
+  box-sizing: border-box; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  width: auto; height: auto; min-width: 0; min-height: 0; margin: 0; padding: 4px;
+  border: 1px solid transparent; border-radius: 6px; color: var(--cursor-text-tertiary);
+  background: transparent !important; backdrop-filter: none; box-shadow: none; outline: none; cursor: pointer;
+  font: 13px/18px var(--cursor-font-family-sans, -apple-system, BlinkMacSystemFont, sans-serif);
+}
+/* Mt's Copy/Edit consumer: ME size=icon applies an 18px Electron glyph
+ * after the icon-xs request, with a 6px radius and 4px padding. */
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"] > .sand-message-hover-actions .sand-message-hover-actions__button:has(> svg:is([data-codex-icon="message-copy"], [data-codex-icon="message-copied"], [data-codex-icon="message-edit"])) { border-radius: 6px; }
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"] > .sand-message-hover-actions .sand-message-hover-actions__button > svg:is([data-codex-icon="message-copy"], [data-codex-icon="message-copied"], [data-codex-icon="message-edit"]) { flex: 0 0 18px; width: 18px; height: 18px; }
+@supports (corner-shape: superellipse(1.5)) {
+  .cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"] > .sand-message-hover-actions .sand-message-hover-actions__button:has(> svg:is([data-codex-icon="message-copy"], [data-codex-icon="message-copied"], [data-codex-icon="message-edit"])) { border-radius: calc(6px * var(--codex-corner-radius-scale, 1.25)); corner-shape: var(--codex-corner-shape, superellipse(1.5)); }
+}
+.cw-shell .sand-virtual-transcript .sand-message-hover-actions .sand-message-hover-actions__button[data-copy-status="copied"] { color: var(--cursor-text-primary); }
+.cw-shell .sand-virtual-transcript .sand-message-hover-actions .sand-message-hover-actions__button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--cursor-text-primary); background: var(--cursor-bg-quaternary) !important; }
+.cw-shell .sand-virtual-transcript .sand-message-hover-actions .sand-message-hover-actions__button:focus-visible,
+.sand-message-hover-actions__button:focus-visible { outline: 2px solid var(--cursor-stroke-focused, var(--cursor-focus)); outline-offset: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-hover-actions .sand-message-hover-actions__button:disabled { cursor: default; }
+.sand-message-action-popover {
+  position: fixed; z-index: 10000; box-sizing: border-box;
+  display: grid; min-width: 176px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
+  padding: 5px; border: 1px solid var(--cursor-stroke-secondary); border-radius: 12px;
+  color: var(--cursor-text-primary); background: var(--cursor-bg-elevated);
+  box-shadow: var(--cursor-box-shadow-md); font: 13px/18px var(--cursor-font-family-sans, -apple-system, BlinkMacSystemFont, sans-serif);
+}
+.sand-message-action-popover .sand-message-hover-actions__button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px;
+  margin: 0; padding: 6px 9px; border: 0; border-radius: 7px; font: inherit;
+  text-align: left; color: inherit; background: transparent !important; backdrop-filter: none; box-shadow: none; cursor: pointer;
+}
+.sand-message-action-popover .sand-message-hover-actions__button:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible),
+.sand-message-action-popover[role="menu"] .sand-message-hover-actions__button:not(:disabled):not([aria-disabled="true"]):focus { background: var(--cursor-bg-quaternary) !important; }
+.sand-message-action-popover .sand-message-hover-actions__button:is(:disabled, [aria-disabled="true"]) { color: var(--cursor-text-tertiary); cursor: default; }
+.sand-message-action-popover .sand-message-hover-actions__button:focus-visible { outline: 2px solid var(--cursor-stroke-focused, var(--cursor-focus)); outline-offset: 0; }
+@media (hover: none) {
+  .cw-shell .sand-virtual-transcript .sand-message-action-anchor > .sand-message-hover-actions { opacity: 1; pointer-events: auto; }
+}

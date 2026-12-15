@@ -1,0 +1,36 @@
+:where(.sand-agent-activity-label) { --loading-shimmer-foreground: initial; --loading-shimmer-base: initial; --loading-shimmer-highlight: initial; }
+.sand-agent-activity-label { --sand-agent-activity-base: var(--loading-shimmer-base, color-mix(in srgb, var(--loading-shimmer-foreground, var(--cursor-text-secondary)) 55%, transparent)); --sand-agent-activity-highlight: var(--loading-shimmer-highlight, var(--cursor-text-primary)); position: relative; display: inline-block; vertical-align: top; -webkit-text-fill-color: currentColor; }
+.sand-agent-activity-label, .sand-agent-activity-label * { color: var(--sand-agent-activity-base) !important; }
+.sand-agent-activity-label .sand-agent-activity-label__highlight, .sand-agent-activity-label .sand-agent-activity-label__highlight * { color: var(--sand-agent-activity-highlight) !important; }
+.sand-agent-activity-label__sweep { position: absolute; inset: 0 auto 0 0; width: 100%; overflow: hidden; pointer-events: none; text-overflow: inherit; transform: translateX(-50%); -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 20% 30%, transparent 50% 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 20% 30%, transparent 50% 100%); }
+.sand-agent-activity-label__highlight { display: block; width: 100%; overflow: hidden; color: var(--sand-agent-activity-highlight); -webkit-text-fill-color: currentColor; text-overflow: inherit; transform: translateX(50%); }
+.sand-agent-activity-label--sweeping .sand-agent-activity-label__sweep { animation: sand-agent-shimmer-sweep 1s steps(48, end) 1; }
+.sand-agent-activity-label--sweeping .sand-agent-activity-label__highlight { animation: sand-agent-shimmer-highlight 1s steps(48, end) 1; }
+@keyframes sand-agent-shimmer-sweep { from { transform: translateX(-50%); } to { transform: translateX(125%); } }
+@keyframes sand-agent-shimmer-highlight { from { transform: translateX(50%); } to { transform: translateX(-125%); } }
+/* Installed loading-shimmer-pure-text: a continuous clipped background, not the thinking sweep. */
+:where(.sand-agent-activity-label--continuous) { --loading-shimmer-foreground: initial; --loading-shimmer-base: initial; --loading-shimmer-highlight: initial; --loading-shimmer-duration: initial; }
+.sand-agent-activity-label--continuous {
+  --sand-continuous-foreground: var(--loading-shimmer-foreground, var(--cursor-text-tertiary, var(--codex-muted)));
+  --sand-continuous-base: var(--loading-shimmer-base, color-mix(in srgb, var(--sand-continuous-foreground) 45%, transparent));
+  --sand-continuous-contrast: var(--loading-shimmer-highlight, #0009);
+  display: inline-block;
+  background: var(--sand-continuous-base) linear-gradient(to right, transparent 0%, var(--sand-continuous-contrast) 40%, var(--sand-continuous-contrast) 60%, transparent 100%);
+  background-position: -100% 0;
+  background-repeat: no-repeat;
+  background-size: 50% 200%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sand-agent-continuous-shimmer var(--loading-shimmer-duration, 2s) steps(48, end) infinite;
+}
+:where([data-theme="light"], [data-theme="cursor-light"]) .sand-agent-activity-label--continuous {
+  --sand-continuous-base: var(--loading-shimmer-base, color-mix(in srgb, var(--sand-continuous-foreground) 55%, transparent));
+  --sand-continuous-contrast: var(--loading-shimmer-highlight, #ffffffbf);
+}
+@keyframes sand-agent-continuous-shimmer { from { background-position: -100% 0; } to { background-position: 250% 0; } }
+.sand-agent-activity-label--continuous[data-motion-reduced] { animation: none; }
+html[data-praxa-reduce-motion="on"] .sand-agent-activity-label--continuous { animation: none; }
+@media (prefers-reduced-motion: reduce) { html:not([data-praxa-reduce-motion="off"]) .sand-agent-activity-label--continuous { animation: none; } }
+html[data-praxa-reduce-motion="on"] :is(.sand-agent-activity-label__sweep, .sand-agent-activity-label__highlight) { animation: none; }
+@media (prefers-reduced-motion: reduce) { html:not([data-praxa-reduce-motion="off"]) :is(.sand-agent-activity-label__sweep, .sand-agent-activity-label__highlight) { animation: none; } }

@@ -1,0 +1,11 @@
+.praxa-local-bridge__permission { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; cursor: pointer; }
+.praxa-local-bridge__permission input { flex: 0 0 auto; margin-top: 3px; accent-color: var(--cursor-text-primary); }
+.praxa-local-bridge__permission > span { display: grid; gap: 4px; }
+.praxa-local-bridge__permission strong, .praxa-local-bridge__browser-sites strong { font-size: 13px; font-weight: 500; }
+.praxa-local-bridge__browser-sites { display: grid; gap: 10px; margin: 14px 0; }
+.praxa-local-bridge__browser-sites > label { display: grid; gap: 4px; }
+.praxa-local-bridge__browser-sites textarea { box-sizing: border-box; width: 100%; resize: vertical; min-height: 68px; padding: 8px 10px; border: 1px solid var(--cursor-stroke-secondary); border-radius: 6px; background: var(--cursor-bg-input-field); color: var(--cursor-text-primary); font: inherit; }
+.praxa-local-bridge__folders { list-style: none; margin: 12px 0; padding: 0; }
+.praxa-local-bridge__folders > li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--cursor-stroke-secondary); }
+.praxa-local-bridge__folders > li > span, .praxa-local-bridge__origin, .praxa-local-bridge__device { overflow-wrap: anywhere; }
+.praxa-local-bridge .sand-settings-action-row { flex-wrap: wrap; }

@@ -1,0 +1,80 @@
+{
+  "source": "https://open.higgsfield.ai/dashboard",
+  "retrievedAt": "2026-10-06T02:15:22.363660+00:00",
+  "usage": "Official Higgsfield showcase examples for Studio inspiration. These are not user-generated campaign assets. Original prompts, where provided, are from the matching model playground.",
+  "assets": [
+    {
+      "file": "seedance-2-5.webp",
+      "sourceUrl": "https://d28lhcrx5qdowv.cloudfront.net/media/explore/media/74c63b88a889cb7f0f4389b8ae945592ff66d7cbcf41b48f9132fa341803a090-thumbnail.webp",
+      "modelPage": "https://open.higgsfield.ai/models/bytedance/seedance-2.5/text-to-video/playground"
+    },
+    {
+      "file": "genjutsu.webp",
+      "sourceUrl": "https://d28lhcrx5qdowv.cloudfront.net/media/explore/media/e88805fcb31442389587a2953675fd723ee8d4cb5a317e6280b5d1cca979e152-thumbnail.webp",
+      "modelPage": "https://open.higgsfield.ai/models/higgsfield/genjutsu/restyle/v1.0/playground"
+    },
+    {
+      "file": "kling-3.webp",
+      "sourceUrl": "https://d28lhcrx5qdowv.cloudfront.net/media/explore/media/ec8cf7deb35cc4a6e34b0a5ffa1c4cfbc4d2fb5bcc013e4434c2bf2383a7adb2-thumbnail.webp",
+      "modelPage": "https://open.higgsfield.ai/models/kling-video/v3.0/pro/text-to-video/playground"
+    },
+    {
+      "file": "marketing-studio.webp",
+      "sourceUrl": "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd28lhcrx5qdowv.cloudfront.net%2Fmedia%2Fexplore%2Fmedia%2F7ff805cfc3c70a2ca923b1a9002b04e91f6d627dd4d302afe09797ae2e3ca44a-image.webp&w=828&q=75",
+      "modelPage": "https://open.higgsfield.ai/models/marketing-studio/image/playground"
+    },
+    {
+      "file": "ai-influencer.webp",
+      "sourceUrl": "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd28lhcrx5qdowv.cloudfront.net%2Fmedia%2Fexplore%2Fmedia%2Fd8e19f89b7439892efd5e0bab9d80eae40e851f908e2ee803d92702e11c7fca2-image.webp&w=828&q=75",
+      "modelPage": "https://open.higgsfield.ai/models/higgsfield/ai-influencer/playground"
+    },
+    {
+      "file": "ice-cube-hover.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shot/941ef07a-c2ab-5a0e-ac67-4e6c762c8ef2.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "brushed-tin.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shots-people/862de749-aa5c-4816-b028-7e254d969759.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "chilled-can.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shots-people/834bb6b2-3a9b-48dd-9889-6934c765ccc2.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "emerald-pajamas.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shots-people/51944329-8f88-4487-9a23-5dcf87711e48.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "sky-high-chili.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shots-people/987c5b31-e651-4c84-b93a-20106b0c9f93.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "golden-dew.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shots-people/711ecf09-1b4a-4441-adb5-b0856f756f7b.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "linen-lid-lift.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shot/36052145-6b41-51f2-95c1-7a0f0393a112.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    },
+    {
+      "file": "blue-sky-cap.avif",
+      "sourceUrl": "https://cdn.higgsfield.ai/cdn-cgi/image/width=1080,quality=80,format=auto/marketing-studio-v2-product-shots-people/6b5971ab-9719-4f86-b58f-f0558f00dfbf.webp",
+      "modelPage": "https://higgsfield.ai/marketing-studio",
+      "usage": "Template inspiration. Suggested directions in Praxa are adaptations, not the original preset prompt."
+    }
+  ]
+}

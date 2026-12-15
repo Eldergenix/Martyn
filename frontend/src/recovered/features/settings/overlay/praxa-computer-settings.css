@@ -1,0 +1,4 @@
+.praxa-computer-settings__fields { display: grid; gap: 16px; padding: 12px 14px; }
+.praxa-computer-settings__fields label { display: grid; justify-items: start; gap: 7px; }
+.praxa-computer-settings__fields input { width: min(100%, 560px); min-width: 0; box-sizing: border-box; }
+.praxa-computer-settings__fields p { margin: 0; }

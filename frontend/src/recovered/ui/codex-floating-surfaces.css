@@ -1,0 +1,86 @@
+/* Floating surfaces share Codex's shadow-drawn edge. Keep each owner's border
+ * width, placement, corners, and padding so changing paint cannot move content.
+ * This joins the desktop-control layer because that layer owns the existing
+ * important menu declarations. Button and menu-item styles remain untouched. */
+@layer praxa-desktop-controls {
+  html[data-theme] :is(
+    .ui-menu__content,
+    .cw-data-menu-panel,
+    .cw-project-picker-menu,
+    .cw-right-workspace-menu,
+    .cw-studio-model-menu,
+    .cw-mention-menu,
+    .sp-menu,
+    .spaces-editor__slash,
+    .sand-message-action-popover,
+    .codex-plugins-filter [role="menu"],
+    .sand-channel-row > span > div[role="menu"]
+  ):not(:is(button, [role="button"], button *, [role="button"] *)) {
+    border-color: transparent !important;
+    box-shadow: var(--codex-shadow-menu) !important;
+  }
+
+  html[data-theme] :is(
+    .ui-menu__content[role="dialog"],
+    .sand-message-action-popover[role="dialog"],
+    .sand-agent-preview-popover,
+    .cw-composer-link-popover--actions,
+    .cw-composer-link-popover--text,
+    .cw-composer-link-popover--url,
+    .sand-chat-summary-popover .cw-conversation-summary,
+    .praxa-theme-picker__popover,
+    .spaces-editor__formatting,
+    .sand-outline-panel:not([data-presentation="embedded"])
+  ):not(:is(button, [role="button"], button *, [role="button"] *)) {
+    border-color: transparent !important;
+    box-shadow: var(--codex-shadow-popover) !important;
+  }
+
+  /* These positioned frames contain an inner surface that owns the edge. */
+  html[data-theme] .ui-menu__content:has(> :is(.sand-chat-summary-popover, .praxa-theme-picker__popover)):not(:is(button, [role="button"], button *, [role="button"] *)) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* Duotone labels keep their band and content geometry, with Codex's subtle
+   * tooltip edge and single soft shadow instead of two outlined surfaces. */
+  html[data-theme] .duo-tooltip {
+    --duo-border: var(--codex-tooltip-border) !important;
+  }
+  html[data-theme] .duo-tooltip__band {
+    border-color: var(--codex-tooltip-border) !important;
+    box-shadow: none !important;
+  }
+  html[data-theme] .duo-tooltip__card {
+    border-color: var(--codex-tooltip-border) !important;
+    box-shadow: var(--codex-shadow-tooltip) !important;
+  }
+  html[data-theme] .ui-menu__tooltip:has(> .duo-tooltip) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  html[data-theme] :is(
+    .praxa-profile-menu__separator,
+    .praxa-sidebar-filter-menu__divider,
+    .sand-chat-header-menu__separator,
+    .cw-project-picker-separator,
+    .cw-right-workspace-menu__separator
+  ) {
+    background: var(--codex-surface-border-subtle) !important;
+  }
+  html[data-theme] :is(
+    .sand-permission-mode-menu__footer,
+    .cw-mention-menu__categories--scrolled
+  ) {
+    border-color: var(--codex-surface-border-subtle) !important;
+  }
+
+  /* Keep the existing invalid-input and accessibility edge cues. */
+  html[data-theme] .cw-composer-link-popover--url:has(input[aria-invalid="true"]):not(:is(button, [role="button"], button *, [role="button"] *)) {
+    border-color: var(--cursor-text-red-primary) !important;
+  }
+  html[data-theme][data-high-contrast="true"] .duo-tooltip :is(.duo-tooltip__band, .duo-tooltip__card) {
+    border-color: var(--cursor-text-primary) !important;
+  }
+}

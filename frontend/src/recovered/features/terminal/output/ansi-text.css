@@ -1,0 +1,18 @@
+/* Native named ANSI colors resolve through the current Cursor semantic theme.
+   Bright foregrounds share accents; native bright backgrounds have no rule. */
+.sand-terminal-ansi { font: inherit; color: inherit; }
+.sand-terminal-ansi > [data-ansi-foreground="black"] { color: var(--cursor-text-tertiary); }
+.sand-terminal-ansi > [data-ansi-foreground="bright-black"] { color: var(--cursor-text-secondary); }
+.sand-terminal-ansi > :is([data-ansi-foreground="white"], [data-ansi-foreground="bright-white"]) { color: var(--cursor-text-primary); }
+.sand-terminal-ansi > :is([data-ansi-foreground="red"], [data-ansi-foreground="bright-red"]) { color: var(--cursor-text-red-primary); }
+.sand-terminal-ansi > :is([data-ansi-foreground="green"], [data-ansi-foreground="bright-green"]) { color: var(--cursor-text-green-primary); }
+.sand-terminal-ansi > :is([data-ansi-foreground="yellow"], [data-ansi-foreground="bright-yellow"]) { color: var(--cursor-text-yellow-primary); }
+.sand-terminal-ansi > :is([data-ansi-foreground="blue"], [data-ansi-foreground="bright-blue"], [data-ansi-foreground="cyan"], [data-ansi-foreground="bright-cyan"]) { color: var(--cursor-text-blue-primary); }
+.sand-terminal-ansi > :is([data-ansi-foreground="magenta"], [data-ansi-foreground="bright-magenta"]) { color: var(--cursor-text-purple-primary); }
+.sand-terminal-ansi > [data-ansi-background="black"] { background-color: var(--cursor-text-tertiary); }
+.sand-terminal-ansi > [data-ansi-background="white"] { background-color: var(--cursor-text-primary); }
+.sand-terminal-ansi > [data-ansi-background="red"] { background-color: var(--cursor-text-red-primary); }
+.sand-terminal-ansi > [data-ansi-background="green"] { background-color: var(--cursor-text-green-primary); }
+.sand-terminal-ansi > [data-ansi-background="yellow"] { background-color: var(--cursor-text-yellow-primary); }
+.sand-terminal-ansi > :is([data-ansi-background="blue"], [data-ansi-background="cyan"]) { background-color: var(--cursor-text-blue-primary); }
+.sand-terminal-ansi > [data-ansi-background="magenta"] { background-color: var(--cursor-text-purple-primary); }

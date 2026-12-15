@@ -1,0 +1,6 @@
+{
+  "reference": "https://elevenlabs.io/",
+  "orbRenderer": "https://eleven-public-cdn.elevenlabs.io/marketing_website/_next/static/chunks/8261.63076827e123eb3b.js",
+  "orbTextures": "https://eleven-public-cdn.elevenlabs.io/marketing_website/_next/static/chunks/57551-19dced700de30737.js",
+  "note": "Circular GLSL branch and texture assets from the supplied ElevenLabs reference. Avatar hover uses the silent active orb uniforms; no audio means the original fluid simulation remains zero."
+}

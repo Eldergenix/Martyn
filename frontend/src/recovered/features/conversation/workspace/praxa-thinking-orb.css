@@ -1,0 +1,3 @@
+.praxa-thinking-orb { position: relative; display: inline-flex; flex-shrink: 0; overflow: visible; pointer-events: none; }
+.praxa-thinking-orb > canvas { position: absolute; left: 50%; top: 50%; max-width: none; transform: translate(-50%, -50%); pointer-events: none; }
+:where([data-theme="light"], [data-theme="cursor-light"]) .praxa-thinking-orb > canvas { filter: invert(1); }

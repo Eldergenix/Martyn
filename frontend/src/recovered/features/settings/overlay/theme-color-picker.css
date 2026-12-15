@@ -1,0 +1,285 @@
+.praxa-theme-picker {
+  width: 100%;
+  max-width: 310px;
+  min-width: 0;
+}
+.praxa-theme-picker__controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.praxa-theme-picker__field {
+  display: flex;
+  align-items: center;
+  width: 250px;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 32px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 4%);
+  cursor: pointer;
+}
+.praxa-theme-picker__field:focus-within {
+  outline: 2px solid var(--praxa-theme-accent, var(--cursor-accent, #599ce7));
+  outline-offset: 2px;
+}
+.praxa-theme-picker__field .praxa-theme-picker__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: text;
+}
+.praxa-theme-picker__field .praxa-theme-picker__input:disabled {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
+.praxa-theme-picker__field button {
+  display: grid;
+  flex: 0 0 31px;
+  place-items: center;
+  width: 31px;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+.praxa-theme-picker__field button:hover:not(:disabled) {
+  background: rgb(127 127 127 / 18%);
+}
+.praxa-theme-picker__field button:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -3px;
+}
+.praxa-theme-picker__field .praxa-theme-picker__format {
+  flex-basis: 24px;
+  width: 24px;
+}
+.praxa-theme-picker .praxa-theme-picker__reset {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cursor-text-secondary, var(--text-secondary, #9696a2));
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.praxa-theme-picker .praxa-theme-picker__reset:hover:not(:disabled) {
+  color: var(--cursor-text-primary, var(--text-primary, #ededf0));
+}
+.praxa-theme-picker .praxa-theme-picker__reset:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.praxa-theme-picker[data-disabled] .praxa-theme-picker__field {
+  opacity: .55;
+  cursor: default;
+}
+.praxa-theme-picker[data-disabled] .praxa-theme-picker__field button,
+.praxa-theme-picker[data-disabled] .praxa-theme-picker__input {
+  cursor: default;
+}
+.praxa-theme-picker__popover {
+  width: 244px;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 10px;
+  background: #27272e;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 35%), 0 2px 8px rgb(0 0 0 / 25%);
+  color: #eeeef2;
+  color-scheme: dark;
+  font-family: inherit;
+}
+.praxa-theme-picker__palette {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  height: 200px;
+}
+.praxa-theme-picker__square {
+  position: relative;
+  flex: 0 0 200px;
+  width: 200px;
+  height: 200px;
+  border-radius: 5px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.praxa-theme-picker__square canvas,
+.praxa-theme-picker__hue canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.praxa-theme-picker__marker {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 40%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.praxa-theme-picker__hue {
+  position: relative;
+  flex: 0 0 6px;
+  width: 6px;
+  height: 200px;
+  border-radius: 4px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.praxa-theme-picker__hue::before {
+  position: absolute;
+  inset: 0 -5px;
+  content: "";
+}
+.praxa-theme-picker__hue-marker {
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 6px;
+  box-sizing: border-box;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.praxa-theme-picker__square:focus-visible,
+.praxa-theme-picker__hue:focus-visible {
+  outline: 2px solid #a6b9fa;
+  outline-offset: 4px;
+}
+.praxa-theme-picker__popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 11px;
+  font-size: 11px;
+  line-height: 1;
+}
+.praxa-theme-picker__popover-footer span {
+  color: #b6b6c1;
+  font-variant-numeric: tabular-nums;
+}
+.praxa-theme-picker__popover-footer button {
+  padding: 4px 7px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 5%);
+  color: #eeeef2;
+  font: inherit;
+  cursor: pointer;
+}
+.praxa-theme-picker__popover-footer button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 10%);
+}
+.praxa-theme-picker__error {
+  display: block;
+  margin-top: 7px;
+  color: var(--cursor-text-danger, #ed9393);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.praxa-theme-picker__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Settings' global neutral-button rule must not override swatch contrast. */
+html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field button {
+  color: inherit !important;
+}
+
+/* Important declarations inside this narrowly scoped layer outrank the
+ * unlayered settings-input and full-rounding button policies. */
+@layer praxa-theme-picker-controls {
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field :is(input, button) {
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    font-family: inherit !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field input {
+    height: 100% !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    outline: 0 !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field button {
+    display: grid !important;
+    height: 30px !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field button:is(:hover, :active):not(:disabled) {
+    background: rgb(127 127 127 / 18%) !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field button:focus-visible {
+    outline: 1px solid currentColor !important;
+    outline-offset: -3px !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__reset {
+    min-height: 0 !important;
+    padding: 3px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--cursor-text-secondary, var(--text-secondary, #9696a2)) !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__reset:is(:hover, :active):not(:disabled) {
+    background: transparent !important;
+    color: var(--cursor-text-primary, var(--text-primary, #ededf0)) !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  html[data-theme] .sand-settings-dialog .sand-settings-panel__body .praxa-theme-picker .praxa-theme-picker__field :is(input, button):disabled {
+    opacity: 1 !important;
+  }
+}
+.praxa-theme-picker__popover[data-disabled] .praxa-theme-picker__palette {
+  opacity: .6;
+}

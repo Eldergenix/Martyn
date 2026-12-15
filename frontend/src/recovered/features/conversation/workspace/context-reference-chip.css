@@ -1,0 +1,179 @@
+.cw-context-icon { display: block; flex: none; width: 16px; height: 16px; object-fit: contain; color: inherit; }
+.cw-context-icon--logo { border-radius: 3px; }
+/* Codex _Mention_rqv78_2: the same atom in editor and sent content. */
+.cw-context-chip {
+  --cw-context-base-color: var(--color-text-info, var(--sand-fg-accent, #3784ec));
+  --cw-context-color: var(--cw-context-resolved-base-color, var(--cw-context-base-color));
+  display: inline;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--cw-context-color);
+  font: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  white-space: nowrap;
+  vertical-align: baseline;
+  cursor: default;
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .cw-context-chip { --cw-context-base-color: color-mix(in srgb, var(--color-text-info, var(--sand-fg-accent, #3784ec)) 80%, var(--cursor-text-primary, var(--codex-text)) 20%); }
+}
+.cw-shell[data-theme="cursor-dark"] .cw-context-chip[data-brand-color] { --cw-context-resolved-base-color: var(--cw-context-base-color); }
+@supports (color: color-mix(in lab, red, red)) {
+  .cw-shell[data-theme="cursor-dark"] .cw-context-chip[data-brand-color] { --cw-context-resolved-base-color: color-mix(in oklch, var(--cw-context-base-color) 50%, var(--cursor-text-primary, var(--codex-text)) 50%); }
+}
+.cw-context-chip[data-font-weight="inherit"], .cw-context-chip[data-appearance="underlined-text"] { font-weight: inherit; }
+.sand-context-reference.cw-context-chip[data-tone="neutral"] { --cw-context-color: var(--cursor-text-primary, var(--codex-text)); }
+.sand-context-reference.cw-context-chip[data-tone="file-reference"] { --cw-context-color: var(--cursor-text-secondary, var(--codex-text)); }
+.cw-context-chip__icon { position: relative; display: inline-block; width: 16px; height: 1lh; padding-inline-end: 3px; box-sizing: content-box; vertical-align: bottom; }
+.cw-context-chip__icon .cw-context-icon { position: absolute; inset-block-start: 50%; inset-inline-start: 0; transform: translateY(-50%); }
+.cw-context-chip__label { display: inline; min-width: 0; overflow-wrap: break-word; white-space: normal; font: inherit; }
+.cw-context-chip__label[data-plugin-label] { margin-inline-start: 1px; }
+/* Native zUc: only an app-backed mention with genuinely pending metadata. */
+.cw-context-chip__loading-app { display: inline-block; width: 3rem; height: .75rem; border-radius: .25rem; background: var(--cursor-text-primary, var(--codex-text)); vertical-align: middle; }
+@supports (color: color-mix(in oklab, black, transparent)) {
+  .cw-context-chip__loading-app { background: color-mix(in oklab, var(--cursor-text-primary, var(--codex-text)) 10%, transparent); }
+}
+@keyframes cw-plugin-metadata-pulse { 50% { opacity: .5; } }
+:root[data-reduced-motion="false"]:not([data-praxa-reduce-motion="on"]) .cw-context-chip__loading-app,
+:root[data-praxa-reduce-motion="off"]:not([data-reduced-motion="true"]) .cw-context-chip__loading-app { animation: cw-plugin-metadata-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion]):not([data-praxa-reduce-motion="on"]) .cw-context-chip__loading-app { animation: cw-plugin-metadata-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+}
+.cw-context-chip[data-layout="inline-flow"] { padding-inline: 0; }
+.sand-context-reference.cw-context-chip[data-layout="wrapped-label"] { display: inline-flex; max-width: 100%; gap: 3px; vertical-align: bottom; }
+.cw-context-chip[data-layout="wrapped-label"] .cw-context-chip__icon { flex-shrink: 0; padding: 0; }
+.sand-context-reference.cw-context-chip[data-layout="selection-pill"] { display: inline-flex; align-items: center; max-width: 100%; padding-inline: 4px; gap: 4px; font-weight: inherit; }
+.cw-context-chip[data-layout="selection-pill"] .cw-context-chip__icon { flex-shrink: 0; width: 20px; padding: 0; }
+.cw-context-chip[data-layout="selection-pill"] .cw-context-icon { width: 20px; height: 20px; }
+.cw-context-chip[data-layout="selection-pill"] .cw-context-chip__label { max-width: 256px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; align-self: baseline; }
+.cw-context-chip[data-breakable-url] { direction: ltr; unicode-bidi: isolate; display: inline; padding-inline: 0; }
+.cw-context-chip[data-breakable-url] .cw-context-chip__label { word-break: break-all; }
+.cw-context-chip[data-inline-url-icon] { padding-inline: 0; }
+.cw-context-chip[data-truncate-label] .cw-context-chip__label { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.cw-context-chip[data-appearance="underlined-text"] { display: inline; padding-inline: 0; vertical-align: baseline; white-space: normal; color: inherit; }
+.cw-context-chip[data-appearance="underlined-text"] .cw-context-chip__icon { display: none; }
+.cw-context-chip[data-hide-icon] .cw-context-chip__icon { display: none; }
+.cw-context-chip[data-appearance="underlined-text"] .cw-context-chip__label { color: inherit; text-decoration-line: underline; text-underline-offset: 2px; }
+.sand-context-reference.cw-context-chip[data-interactive] { cursor: pointer; -webkit-app-region: no-drag; }
+@media (hover: hover) {
+  .cw-context-chip[data-native-agent-mention]:hover { opacity: .9; }
+  .cw-context-chip[data-inline-mention-interactive][data-underline-on-hover]:hover .cw-context-chip__label,
+  [data-inline-mention-interactive]:hover .cw-context-chip[data-underline-on-hover] .cw-context-chip__label { text-decoration: underline dashed currentColor .5px; text-underline-offset: 2px; }
+}
+.sand-context-reference.cw-context-chip.ProseMirror-selectednode { outline: 1px solid currentColor; outline-offset: 2px; }
+/* Shared native InlineMentionFocusRing for both references and authored URLs. */
+.cw-inline-reference-focus { --cw-inline-reference-radius: 6px; }
+.cw-inline-reference-focus [data-layout], .cw-inline-reference-focus:not(:has([data-layout])) { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cw-inline-reference-focus:focus-visible { outline: none; }
+.cw-inline-reference-focus:focus-visible [data-layout], .cw-inline-reference-focus:focus-visible:not(:has([data-layout])) { border-radius: var(--radius-md, var(--cw-inline-reference-radius)); box-shadow: 0 0 0 2px var(--cursor-stroke-focused); }
+@supports (corner-shape: superellipse(1.5)) { .cw-inline-reference-focus { --cw-inline-reference-radius: 7.5px; } }
+.cw-context-chip[data-unresolved] { opacity: .6; }
+.sand-context-reference.cw-context-chip[data-native-unresolved] {
+  --cw-context-color: var(--cursor-text-secondary, var(--codex-text));
+  background-color: color-mix(in srgb, var(--cursor-text-primary, var(--codex-text)) 5%, transparent);
+}
+/* Native composer Bur: authored labels inherit weight; bare URLs can wrap. */
+.sand-prompt-field a.cw-composer-link { color: var(--cw-context-color); cursor: text; text-decoration: none; }
+.sand-prompt-field .cw-composer-link__url { direction: ltr; unicode-bidi: isolate; font-weight: 500; word-break: break-all; }
+
+/* Agent references use a flat inline chip; the provider logo keeps its colors. */
+html[data-theme] .sand-message[data-role="assistant"] {
+  --cw-message-reference-background: color-mix(in srgb, var(--cursor-bg-editor, #202020) 18%, #000);
+  --cw-message-reference-foreground: color-mix(in srgb, var(--cursor-text-primary, #eee) 84%, #000);
+}
+html[data-theme="light"] .sand-message[data-role="assistant"] {
+  --cw-message-reference-background: color-mix(in srgb, var(--cursor-bg-editor, #fff) 92%, #000);
+  --cw-message-reference-foreground: var(--cursor-text-primary, #242424);
+}
+html[data-theme] .sand-message[data-role="assistant"] :is(
+  .cw-context-chip[data-chip-style="filled-reference"],
+  .cw-context-chip.sand-markdown-link-label
+) {
+  --cw-context-color: var(--cw-message-reference-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: .38em;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 1.7em;
+  margin-block: .06em;
+  padding: .18em .55em;
+  border: 0;
+  border-radius: .5em;
+  background: var(--cw-message-reference-background);
+  color: var(--cw-context-color);
+  font-family: inherit;
+  font-size: .92em;
+  font-weight: 400;
+  line-height: 1.3;
+  vertical-align: baseline;
+  white-space: normal;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+html[data-theme] .sand-message[data-role="assistant"] :is(
+  .cw-context-chip[data-chip-style="filled-reference"],
+  .cw-context-chip.sand-markdown-link-label
+) .cw-context-chip__icon {
+  display: inline-flex;
+  flex: 0 0 1.15em;
+  align-items: center;
+  justify-content: center;
+  width: 1.15em;
+  height: 1.15em;
+  padding: 0;
+  border-radius: .22em;
+  vertical-align: middle;
+}
+html[data-theme] .sand-message[data-role="assistant"] :is(
+  .cw-context-chip[data-chip-style="filled-reference"],
+  .cw-context-chip.sand-markdown-link-label
+) .cw-context-icon {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform: none;
+}
+html[data-theme] .sand-message[data-role="assistant"] .cw-context-chip[data-chip-style="filled-reference"] .cw-context-chip__icon:has(> .cw-context-icon--logo) {
+  background: #fff;
+}
+html[data-theme] .sand-message[data-role="assistant"] :is(
+  .cw-context-chip[data-chip-style="filled-reference"],
+  .cw-context-chip.sand-markdown-link-label
+) .cw-context-chip__label {
+  align-self: center;
+  margin: 0;
+  color: inherit;
+}
+/* Composer references are text-colored, with room between logo and label. */
+html[data-theme] .sand-prompt-field .cw-context-chip {
+  --cw-context-color: var(--cursor-text-primary, #fff);
+  color: var(--cw-context-color);
+}
+html[data-theme] .sand-prompt-field .cw-context-chip[data-layout="inline-flow"] .cw-context-chip__icon {
+  padding-inline-end: 6px;
+}
+html[data-theme] .sand-prompt-field .cw-context-chip[data-layout="wrapped-label"] {
+  gap: 6px;
+}
+/* The native selection-pill rule has an important radius and hover fill.
+ * Scope the exception to the new agent reference treatment only. */
+@layer praxa-inline-reference-chips {
+  html[data-theme] .sand-message[data-role="assistant"] .cw-context-chip[data-chip-style="filled-reference"] {
+    border: 0 !important;
+    border-radius: .5em !important;
+    background: var(--cw-message-reference-background) !important;
+    color: var(--cw-message-reference-foreground) !important;
+  }
+  html[data-theme] .sand-prompt-field .cw-context-chip {
+    color: var(--cw-context-color) !important;
+  }
+  html[data-theme] .sand-prompt-field .cw-context-chip[data-layout="inline-flow"] .cw-context-chip__icon {
+    box-sizing: content-box !important;
+  }
+}

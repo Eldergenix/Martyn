@@ -1,0 +1,97 @@
+.cw-main-workspace { grid-column: 3; position: relative; display: flex; min-width: 0; min-height: 0; overflow: hidden; border-radius: 12px; }
+.cw-main-workspace > .cw-main-surface { flex: 1 1 0; width: 0; }
+.cw-main-workspace[data-right-open] > .cw-main-surface { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cw-main-workspace[data-right-open][data-pane-side="left"] { flex-direction: row-reverse; }
+.cw-main-workspace[data-right-open][data-pane-side="left"] > .cw-main-surface { border-radius: 0 12px 12px 0; }
+.cw-main-workspace[data-right-full] > .cw-main-surface { display: none; }
+.cw-shell .cw-right-workspace--hidden { display: none; }
+/* The shared frame owns the outer border; this pane owns only its divider. */
+.cw-shell .cw-main-workspace { box-sizing: border-box; border: 0; }
+/* The left divider retains 30% of the tertiary stroke's opacity; the right retains 60%. */
+.cw-shell .cw-workspace-grid[data-context-sidebar] > .cw-main-workspace { border-inline-start: 1px solid color-mix(in srgb, var(--cursor-stroke-tertiary, var(--codex-border)) 30%, transparent); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cw-shell .cw-right-workspace { border-inline-start-color: color-mix(in srgb, var(--cursor-stroke-tertiary, var(--codex-border)) 60%, transparent); }
+.cw-titlebar-actions.cw-titlebar-actions--right { left: auto; right: 12px; }
+.cw-titlebar-actions--right svg { width: 16px; height: 16px; }
+/* Conversation identity and panel tabs share Codex's native titlebar row. */
+.cw-titlebar-content {
+  position: absolute;
+  z-index: 5000;
+  inset-block-start: 0;
+  inset-inline-start: max(calc(var(--cw-sidebar-region-width, 52px) + 12px), calc(var(--cw-titlebar-safe-left) + 102px));
+  inset-inline-end: calc(var(--cw-right-header-width, 106px) + 12px);
+  height: var(--cw-titlebar-height);
+  min-width: 0;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+.cw-titlebar-content > * { pointer-events: auto; }
+.cw-shell:has(.cw-workspace-grid[data-context-sidebar]) .cw-titlebar-content::before {
+  content: "";
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: -12px;
+  width: 1px;
+  background: var(--cw-page-surface-stroke);
+  pointer-events: none;
+}
+.cw-titlebar-content[hidden], .cw-right-titlebar-host[hidden] { display: none; }
+.cw-right-titlebar-host {
+  position: absolute;
+  z-index: 5001;
+  inset-block-start: 0;
+  inset-inline-end: 5px;
+  display: flex;
+  justify-content: flex-end;
+  width: calc(100% - var(--cw-sidebar-region-width, 52px) - 6px);
+  height: var(--cw-titlebar-height);
+  pointer-events: none;
+}
+/* Moving content swaps the panes while preserving their mounted views. */
+.cw-shell[data-workspace-side="left"] { --cw-content-header-start: max(calc(var(--cw-sidebar-region-width, 52px) + 6px), calc(var(--cw-titlebar-safe-left) + 102px)); }
+.cw-shell[data-workspace-side="left"] .cw-right-titlebar-host {
+  inset-inline-start: var(--cw-content-header-start);
+  inset-inline-end: auto;
+  justify-content: flex-start;
+  width: max(0px, calc(var(--cw-sidebar-region-width, 52px) + var(--cw-right-header-width, 320px) - var(--cw-content-header-start)));
+  max-width: calc(100% - var(--cw-content-header-start) - 5px);
+}
+.cw-shell[data-workspace-side="left"] .cw-titlebar-content {
+  inset-inline-start: max(calc(var(--cw-sidebar-region-width, 52px) + var(--cw-right-header-width, 320px) + 12px), calc(var(--cw-titlebar-safe-left) + 102px));
+  inset-inline-end: 12px;
+}
+.cw-main-surface[data-summary-mode="shift"] { box-sizing: border-box; padding-inline-end: 308px; }
+.cw-conversation-summary-dock {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  width: 300px;
+  max-height: calc(100% - 16px);
+  overflow: hidden;
+  box-sizing: border-box;
+  border: .5px solid var(--codex-border);
+  border-radius: 24px;
+  background: var(--glass-surface-background);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--cursor-box-shadow-lg);
+}
+.cw-conversation-summary-dock .cw-conversation-summary { flex: 0 1 auto; }
+.cw-panel-computer { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: auto; }
+.cw-panel-computer > header { display: flex; align-items: center; gap: 8px; padding: 12px 16px; color: var(--cursor-text-primary); font-size: 13px; line-height: 18px; }
+.cw-panel-computer > header > span:last-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-panel-computer button, .cw-panel-page-picker button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--cursor-text-secondary); font: inherit; padding: 4px 6px; cursor: pointer; }
+.cw-panel-computer button:hover, .cw-panel-page-picker button:hover { background: var(--cursor-bg-quaternary); }
+.cw-panel-computer .sand-computer-preview { padding: 0 16px 16px; }
+.cw-panel-empty { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 24px; min-height: 240px; color: var(--cursor-text-tertiary); text-align: center; font-size: 13px; line-height: 18px; }
+.cw-panel-empty h2 { margin: 0; color: var(--cursor-text-primary); font-size: 15px; line-height: 24px; font-weight: 500; }
+.cw-panel-empty p { margin: 0; max-width: 280px; }
+.cw-panel-page-owner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cw-panel-page-picker { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--cursor-stroke-tertiary); }
+.cw-panel-page-picker select { flex: 1; min-width: 0; border: 0; border-radius: 6px; background: var(--cursor-bg-tertiary); color: var(--cursor-text-secondary); font: inherit; padding: 4px 8px; }
+.cw-panel-page-owner > .cw-workspace-page { flex: 1; min-height: 0; }
+.cw-group-message-author { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--cursor-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
+.cw-group-message-author .sand-agent-avatar { flex: 0 0 22px; }

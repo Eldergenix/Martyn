@@ -1,0 +1,32 @@
+/* Cursor Glass material: tinted surface, soft backdrop, and semantic theme colors. */
+:root {
+  --praxa-modal-material: color-mix(in srgb, var(--cursor-bg-elevated, #242424) 87.2%, transparent);
+  --praxa-modal-shadow: 0 16px 48px rgb(0 0 0 / .24), 0 2px 8px rgb(0 0 0 / .1);
+}
+:root :is(.cw-agent-setup, .cw-agent-create, .cw-data-dialog, .cw-studio-dialog, .praxa-chat-export, .sand-about-dialog, .sand-feedback-dialog, .sand-alert-dialog, .sand-settings-discard-dialog, .sand-deep-link-info, .sand-hidden-chats-dialog) {
+  background: var(--praxa-modal-material);
+  /* Keep the standard declaration last: the CSS optimizer folds these aliases. */
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-color: var(--cursor-stroke-secondary, var(--codex-border));
+  box-shadow: var(--praxa-modal-shadow);
+}
+:root :is(.cw-agent-setup, .cw-agent-create, .praxa-chat-export)::backdrop,
+:root :is(.cw-data-dialog-backdrop, .cw-studio-dialog-backdrop, .sand-hidden-chats-backdrop) {
+  background: rgb(0 0 0 / .24);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+[data-reduced-transparency="true"] :is(.cw-agent-setup, .cw-agent-create, .cw-data-dialog, .cw-studio-dialog, .praxa-chat-export, .sand-about-dialog, .sand-feedback-dialog, .sand-alert-dialog, .sand-settings-discard-dialog, .sand-deep-link-info, .sand-hidden-chats-dialog),
+[data-high-contrast="true"] :is(.cw-agent-setup, .cw-agent-create, .cw-data-dialog, .cw-studio-dialog, .praxa-chat-export, .sand-about-dialog, .sand-feedback-dialog, .sand-alert-dialog, .sand-settings-discard-dialog, .sand-deep-link-info, .sand-hidden-chats-dialog) {
+  background: var(--cursor-bg-elevated, #242424);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-reduced-transparency="true"] :is(.cw-agent-setup, .cw-agent-create, .praxa-chat-export)::backdrop,
+[data-high-contrast="true"] :is(.cw-agent-setup, .cw-agent-create, .praxa-chat-export)::backdrop,
+[data-reduced-transparency="true"] :is(.cw-data-dialog-backdrop, .cw-studio-dialog-backdrop, .sand-hidden-chats-backdrop),
+[data-high-contrast="true"] :is(.cw-data-dialog-backdrop, .cw-studio-dialog-backdrop, .sand-hidden-chats-backdrop) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

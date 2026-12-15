@@ -1,0 +1,5 @@
+/* Explicit anchors avoid the browser correcting the same resize/prepend twice. */
+.sand-virtual-transcript { overflow-anchor: none; }
+.sand-transcript-window { position: relative; min-width: 0; }
+/* Include row margins in measured height without clipping message actions. */
+.sand-transcript-item { display: flow-root; min-width: 0; }

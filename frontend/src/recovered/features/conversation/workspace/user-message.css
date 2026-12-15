@@ -1,0 +1,30 @@
+.sand-user-message-content { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; max-width: 100%; font: inherit; }
+.sand-user-message-content__text { position: relative; width: 100%; min-width: 0; font: inherit; }
+.sand-user-message-content__viewport, .sand-user-message-content__body { width: 100%; min-width: 0; max-width: 100%; }
+/* Native user-message URL mentions follow the user text tone over the legacy link utility. */
+.sand-user-message-content .sand-markdown-link { color: inherit !important; }
+.sand-user-message-content__viewport[data-collapsed] { overflow: hidden; }
+.sand-user-message-content__ellipsis { display: block; line-height: inherit; }
+.sand-user-message-content__toggle { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; margin: 6px 0 0; padding: 0; min-height: 17px; border: 0; border-radius: 3px; background: transparent; color: var(--cursor-text-secondary); font: inherit; cursor: pointer; }
+.sand-user-message-content__toggle:hover { color: var(--cursor-text-primary); }
+.sand-user-message-content__toggle:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 3px; }
+.sand-user-message-content .sand-user-message-markdown { --sand-user-code-block-gap: calc(var(--conversation-font-size, 13px) * 1.25); display: block; width: 100%; min-width: 0; }
+.sand-user-message-content .sand-user-message-markdown p { white-space: pre-wrap; margin: 0 !important; }
+.sand-user-message-content .sand-user-message-markdown p + p { margin-top: 20px !important; }
+.sand-user-message-content .sand-user-message-markdown :is(ul, ol) { margin: 16px 0 !important; padding-inline-start: 24px !important; }
+.sand-user-message-content .sand-user-message-markdown li { margin: 0 !important; }
+.sand-user-message-content .sand-user-message-markdown li > :is(p, ul, ol) { margin-block: 0 !important; }
+.sand-user-message-content .sand-user-message-markdown .sand-markdown-list[data-tight="false"] > li > p + p { margin-block-start: 17px !important; }
+.sand-user-message-content .sand-user-message-markdown .sand-markdown-code { margin-block: var(--sand-user-code-block-gap); }
+.sand-user-message-content .sand-user-message-markdown li > .sand-markdown-table { margin-block: 16px; }
+.sand-user-message-content .sand-user-message-markdown blockquote { margin-block: 16px !important; }
+.sand-user-message-content .sand-user-message-markdown > :first-child { margin-top: 0 !important; }
+.sand-user-message-content .sand-user-message-markdown > :last-child { margin-bottom: 0 !important; }
+.sand-user-message-content .sand-user-message-markdown > :is(p, ul, ol) + :is(ul, ol), .sand-user-message-content .sand-user-message-markdown > :is(ul, ol) + p { margin-top: 16px !important; }
+.sand-user-message-content .sand-user-message-markdown > :is(h4, h5, h6):not(:first-child) { margin-top: 16px !important; }
+.sand-user-message-content .sand-user-message-markdown > :is(h4, h5, h6):not(:last-child) { margin-bottom: 16px !important; }
+.sand-user-message-content .sand-user-message-block { width: 100%; min-width: 0; margin-block: 16px; }
+.sand-user-message-content .sand-user-message-block[data-block-kind="code"] { margin-block: var(--sand-user-code-block-gap); }
+.sand-user-message-content .sand-user-message-block:first-child { margin-top: 0; }
+.sand-user-message-content .sand-user-message-block:last-child { margin-bottom: 0; }
+.sand-message-link-error { display: block; margin-top: 4px; color: var(--cursor-text-red-primary); font: 11px/16px var(--cursor-font-family-sans); }

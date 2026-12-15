@@ -1,0 +1,74 @@
+.cw-titlebar-actions--right button[aria-pressed="true"] {
+  color: var(--cursor-text-primary);
+  background: var(--codex-hover);
+}
+
+.cw-chat-browser-mode { position: relative; overflow: hidden; }
+.cw-chat-browser-mode .cw-chat-browser-stage { background: transparent; }
+.cw-chat-browser-controls { display: inline-flex; align-items: center; gap: 2px; }
+.cw-chat-browser-controls > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--cursor-radius-base);
+  color: var(--cursor-icon-secondary);
+  background: transparent;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.cw-chat-browser-controls > button:hover:not(:disabled),
+.cw-chat-browser-controls > button[aria-pressed="true"] { color: var(--cursor-icon-primary); background: var(--codex-hover); }
+.cw-chat-browser-controls > button:disabled { color: var(--cursor-icon-quaternary); cursor: default; }
+.cw-chat-browser-controls > button:focus-visible { outline: 2px solid var(--cursor-focus); outline-offset: -2px; }
+.cw-chat-browser-mode .sand-chat-input-dock {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  padding: 12px max(16px, calc((100% - 700px) / 2)) 16px;
+  pointer-events: none;
+}
+.cw-chat-browser-mode .sand-chat-input-dock > * { pointer-events: auto; }
+.cw-browser-composer-context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--cursor-stroke-secondary);
+  border-radius: 8px;
+  color: var(--cursor-text-secondary);
+  background: var(--glass-main-background);
+  backdrop-filter: var(--glass-input-blur);
+  -webkit-backdrop-filter: var(--glass-input-blur);
+  font-size: 11px;
+}
+.cw-browser-composer-context span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-browser-composer-context svg { flex: 0 0 auto; }
+.cw-browser-composer-context button {
+  display: flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 3px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.cw-browser-composer-context button:hover { background: var(--codex-hover); }
+.cw-browser-conversation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.cw-browser-conversation .sand-transcript { min-width: 0; }

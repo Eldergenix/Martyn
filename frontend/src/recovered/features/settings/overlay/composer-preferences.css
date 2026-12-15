@@ -1,0 +1,11 @@
+.sand-composer-preferences { display: grid; gap: 8px; }
+.sand-composer-preferences > h3 { margin: 0 0 4px; }
+.sand-composer-preferences .sand-settings-row { align-items: center; }
+.sand-composer-preferences .sand-settings-row small { color: var(--cursor-text-secondary, #aaa); font-size: 12px; }
+.sand-composer-preferences .ui-select-trigger { max-width: 270px; white-space: normal; }
+.sand-keyboard-settings > p { margin: 0 0 22px; color: var(--cursor-text-secondary, #aaa); }
+.sand-keyboard-settings dl { display: grid; margin: 0; }
+.sand-keyboard-settings dl > div { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 12px 0; border-bottom: 1px solid var(--cursor-border-secondary, #393939); }
+.sand-keyboard-settings dd { margin: 0; text-align: right; color: var(--cursor-text-secondary, #aaa); }
+.sand-keyboard-settings kbd { font: inherit; font-size: 12px; }
+.sand-settings-field-error { color: var(--cursor-text-danger, #f87171); }

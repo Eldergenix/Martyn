@@ -1,0 +1,36 @@
+/* Installed desktop subagent overview/detail consumer: shared rows and header. */
+.praxa-subagent-panel { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; color: var(--cursor-text-primary); font: 13px/20px var(--cursor-font-family-sans); }
+.praxa-subagent-panel :is(button, [tabindex]):focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 0; }
+.praxa-subagent-panel__overview { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 12px; }
+.praxa-subagent-panel__overview-content { width: 100%; max-width: var(--thread-content-max-width, 768px); margin-inline: auto; }
+.praxa-subagent-panel__group--done { margin-top: 24px; }
+.praxa-subagent-panel__group h2 { display: flex; align-items: center; min-width: 0; gap: 12px; margin: 0 0 8px; padding: 0 8px; color: var(--cursor-text-tertiary); font: 400 13px/20px var(--cursor-font-family-sans); user-select: none; }
+.praxa-subagent-panel__list { display: flex; flex-direction: column; gap: 4px; }
+.praxa-subagent-panel__agent { display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box; width: 100%; min-height: 40px; min-width: 0; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--cursor-text-primary); font: inherit; text-align: start; user-select: none; cursor: pointer; }
+.praxa-subagent-panel__agent:not(:has(.praxa-subagent-panel__preview)) { align-items: center; }
+.praxa-subagent-panel__agent:is(:hover, :focus-visible) { background: var(--cursor-bg-secondary); }
+.praxa-subagent-panel__avatar { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; }
+.praxa-subagent-panel__avatar > .praxa-subagent-panel__identity-glyph { flex-basis: 24px; width: 24px; height: 24px; }
+.praxa-subagent-panel__agent-copy { display: block; flex: 1; min-width: 0; }
+.praxa-subagent-panel__agent-heading { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 24px; }
+.praxa-subagent-panel__agent-name { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.praxa-subagent-panel__preview { display: block; overflow: hidden; color: var(--cursor-text-secondary); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.praxa-subagent-panel__elapsed { flex: 0 0 auto; color: var(--cursor-text-tertiary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.praxa-subagent-panel__agent[data-stale] .praxa-subagent-panel__elapsed { opacity: .6; }
+.praxa-subagent-panel__more { min-height: 24px; margin: 8px 0 0 44px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--cursor-text-secondary); font: 12px/16px var(--cursor-font-family-sans); cursor: pointer; }
+.praxa-subagent-panel__more:hover { color: var(--cursor-text-primary); }
+.praxa-subagent-panel__empty { margin: 0; padding: 4px 8px; color: var(--cursor-text-tertiary); font-size: 13px; line-height: 20px; }
+.praxa-subagent-panel__detail-header { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 0 16px; }
+.praxa-subagent-panel__back { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--cursor-text-secondary); cursor: pointer; }
+.praxa-subagent-panel__back:is(:hover, :focus-visible) { background: var(--cursor-bg-secondary); color: var(--cursor-text-primary); }
+.praxa-subagent-panel__detail-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/20px var(--cursor-font-family-sans); }
+.praxa-subagent-conversation { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.praxa-subagent-conversation > .sand-virtual-transcript { flex: 1; min-width: 0; min-height: 0; }
+.praxa-subagent-panel__feedback { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px; color: var(--cursor-text-secondary); font-size: 12px; line-height: 18px; }
+.praxa-subagent-panel__feedback > span { flex: 1; min-width: 0; }
+.praxa-subagent-panel__feedback > svg { flex: 0 0 auto; }
+.praxa-subagent-panel__feedback button, .praxa-subagent-panel__approval-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cursor-text-secondary); font: inherit; cursor: pointer; }
+.praxa-subagent-panel__feedback button:hover, .praxa-subagent-panel__approval-actions button:hover { background: var(--cursor-bg-secondary); color: var(--cursor-text-primary); }
+.praxa-subagent-panel__approval-actions { flex: 0 0 auto; padding: 4px 12px; }
+.praxa-subagent-panel__loading { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; color: var(--cursor-text-secondary); }
+.praxa-subagent-panel__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

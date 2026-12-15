@@ -1,0 +1,136 @@
+/* Cached Codex Electron: ITc/e5c/BTc and c3i/w6i/D6i/T6i.
+ * Native aliases win; fallbacks are the default Electron theme, not Cursor ink.
+ * Dark controlOpaque is round(24 + (255 - 24) * .09) = 45; rounded-3xl
+ * remains 20px and composer controls 28px (the larger values are browser-only).
+ */
+:is(.sand-approval-card, .sand-approval-decisions__menu, .cw-praxa-approvals, .cw-praxa-approvals-dialog) {
+  --sand-approval-native-text: #dfdfdf;
+  --sand-approval-native-surface: #2d2d2d;
+  --sand-approval-native-elevated: rgb(54 54 54 / .96);
+  --sand-approval-native-outline: rgb(255 255 255 / .032);
+  --sand-approval-native-hover: rgb(255 255 255 / .078);
+  --sand-approval-native-active: rgb(255 255 255 / .12);
+  --sand-approval-native-description: rgb(255 255 255 / .498);
+  --sand-approval-native-border: rgb(255 255 255 / .084);
+  --sand-approval-native-focus: rgb(131 195 255 / .76);
+  --sand-approval-text: var(--color-text, var(--app-color-text-foreground, var(--sand-approval-native-text)));
+  --sand-approval-secondary: var(--color-text-secondary, color-mix(in srgb, var(--sand-approval-text) 65%, transparent));
+  --sand-approval-description: var(--color-codex-description, var(--app-color-text-foreground-tertiary, var(--sand-approval-native-description)));
+  --sand-approval-surface: var(--color-surface-elevated-secondary, var(--color-background-control-opaque, var(--sand-approval-native-surface)));
+  --sand-approval-elevated: var(--color-surface-elevated, var(--app-color-background-elevated-primary, var(--sand-approval-native-elevated)));
+  --sand-approval-outline: var(--color-background-primary-soft-alpha, var(--app-color-background-elevated-secondary, var(--sand-approval-native-outline)));
+  --sand-approval-hover: var(--color-background-primary-ghost-hover, var(--app-color-background-button-secondary-hover, var(--sand-approval-native-hover)));
+  --sand-approval-active: var(--app-color-background-button-secondary-active, var(--sand-approval-native-active));
+  --sand-approval-border: var(--color-border, var(--app-color-border, var(--sand-approval-native-border)));
+  --sand-approval-focus: var(--color-ring, var(--app-color-border-focus, var(--sand-approval-native-focus)));
+  --sand-approval-primary: var(--color-background-primary-solid, var(--sand-approval-text));
+  --sand-approval-on-primary: var(--color-text-primary-solid, var(--sand-approval-surface));
+  --sand-approval-font: var(--font-ui-family, var(--codex-font-sans, var(--cursor-font-family-sans, system-ui, sans-serif)));
+  --sand-approval-code-font: var(--font-code-family, var(--cursor-font-family-mono, ui-monospace, monospace));
+}
+html:is([data-theme="light"], [data-theme="cursor-light"]) :is(.sand-approval-card, .sand-approval-decisions__menu, .cw-praxa-approvals, .cw-praxa-approvals-dialog) {
+  --sand-approval-native-text: #1a1c1f;
+  --sand-approval-native-surface: #fff;
+  --sand-approval-native-elevated: rgb(255 255 255 / .96);
+  --sand-approval-native-outline: rgb(255 255 255 / .96);
+  --sand-approval-native-hover: rgb(26 28 31 / .0535);
+  --sand-approval-native-active: rgb(26 28 31 / .039);
+  --sand-approval-native-description: rgb(26 28 31 / .495);
+  --sand-approval-native-border: rgb(26 28 31 / .078);
+  --sand-approval-native-focus: #339cff;
+}
+.sand-approval-card {
+  --sand-approval-radius-scale: 1;
+  --sand-approval-corner-shape: round;
+  container-type: inline-size;
+  display: flex; flex-direction: column; gap: 0; box-sizing: border-box;
+  width: 100%; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--sand-approval-border);
+  border-radius: calc(20px * var(--sand-approval-radius-scale)); background: var(--sand-approval-surface); color: var(--sand-approval-text);
+  font: var(--codex-chat-font-size, 14px)/20px var(--sand-approval-font); letter-spacing: normal;
+}
+.sand-approval-card__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 16px 12px; }
+.sand-approval-card__body:last-child { padding-bottom: 16px; }
+.sand-approval-card__body > p { margin: 0; color: var(--sand-approval-secondary); overflow-wrap: anywhere; }
+.sand-approval-command-body { min-width: 0; padding-inline: 12px; }
+.sand-approval-card__body > .sand-approval-command-body { margin: 4px -4px 0; padding-inline: 0; }
+.sand-approval-card > :is(h3, strong) { margin: 0; font-size: 13px; line-height: 18px; font-weight: 500; }
+.sand-approval-card > :is(p, span) { margin: 0; color: var(--sand-approval-secondary); }
+.sand-approval-card details { min-width: 0; color: var(--sand-approval-secondary); }
+.sand-approval-card details > summary { display: flex; align-items: center; gap: 7px; width: fit-content; min-height: 26px; list-style: none; cursor: pointer; }
+.sand-approval-card details > summary::-webkit-details-marker { display: none; }
+.sand-approval-card details > summary::before { width: 5px; height: 5px; flex: 0 0 auto; border-right: 1.2px solid currentColor; border-bottom: 1.2px solid currentColor; content: ""; transform: rotate(-45deg); transition: transform 100ms ease; }
+.sand-approval-card details[open] > summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.sand-approval-card details > summary:hover { color: var(--sand-approval-text); }
+.sand-approval-card details p { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; font: 12px/18px var(--sand-approval-font); }
+.sand-approval-card .sand-approval-error { color: var(--cursor-danger); }
+.sand-approval-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.sand-approval-card > .sand-approval-actions { flex-wrap: nowrap; gap: 8px; margin: 0; padding: 8px 16px 16px; }
+.sand-approval-card > .sand-approval-actions:empty { display: none; }
+.sand-approval-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  box-sizing: border-box; min-width: 0; height: 28px; min-height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 999px;
+  background: var(--sand-approval-outline); color: var(--sand-approval-text);
+  font: 13px/18px var(--sand-approval-font); letter-spacing: normal;
+  cursor: pointer; box-shadow: none; transition: background-color 100ms ease, opacity 100ms ease;
+}
+.sand-approval-actions .sand-approval-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sand-approval-actions button:hover:not(:disabled) { background: var(--sand-approval-hover); }
+.sand-approval-actions button:active:not(:disabled) { background: var(--sand-approval-active); }
+.sand-approval-actions button[data-variant="primary"] { border-color: var(--sand-approval-border); background: var(--sand-approval-primary); color: var(--sand-approval-on-primary); }
+.sand-approval-actions button[data-variant="primary"]:hover:not(:disabled) { background: color-mix(in srgb, var(--sand-approval-text) 80%, transparent); }
+.sand-approval-actions button[data-variant="quiet"] { border-color: var(--sand-approval-border); background: var(--sand-approval-outline); color: var(--sand-approval-text); }
+.sand-approval-actions button:focus-visible { outline: 2px solid var(--sand-approval-focus); outline-offset: 2px; }
+.sand-approval-actions button:disabled { cursor: default; opacity: .4; }
+.sand-approval-actions button[aria-busy="true"] { opacity: .75; }
+.sand-approval-action-spinner { display: inline-block; width: 12px; height: 12px; flex: 0 0 auto; box-sizing: border-box; border: 1.3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sand-approval-spin 900ms linear infinite; }
+.sand-approval-heading { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.sand-approval-heading h3 { flex: 1; min-width: 0; margin: 1px 0 0; font: 500 13px/20px var(--sand-approval-font); overflow-wrap: anywhere; }
+.sand-approval-heading--identity { flex-direction: column; gap: 8px; }
+.sand-approval-heading--identity h3 { width: 100%; flex: none; margin: 0; font-size: var(--codex-chat-font-size, 14px); }
+.sand-approval-heading__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+.sand-approval-heading__subtitle { color: var(--sand-approval-description); font-size: calc(var(--codex-chat-font-size, 14px) - 1px); line-height: 20px; }
+.sand-approval-heading__subtitle > p { margin: 0; color: inherit; }
+.sand-approval-identity { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--sand-approval-secondary); font: 400 calc(var(--codex-chat-font-size, 14px) - 1px)/20px var(--sand-approval-font); }
+.sand-approval-identity > svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.sand-approval-icon { display: grid; flex: 0 0 auto; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--sand-approval-surface); color: var(--sand-approval-secondary); }
+.sand-approval-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; min-height: 22px; color: var(--sand-approval-secondary); font-size: 11px; white-space: nowrap; }
+.sand-approval-status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.sand-approval-status:is([data-state="pending"], [data-state="review"]) { color: var(--cursor-warning, #caa45e); }
+.sand-approval-status:is([data-state="always"], [data-state="approved"], [data-state="allow-once"], [data-state="completed"]) { color: var(--cursor-success, #82b88f); }
+.sand-approval-status[data-state="failed"] { color: var(--cursor-danger, #e58a8a); }
+.sand-approval-status[data-state="submitting"] .sand-approval-status-dot { width: 9px; height: 9px; box-sizing: border-box; border: 1px solid currentColor; border-right-color: transparent; background: none; animation: sand-approval-spin 900ms linear infinite; }
+.sand-approval-detail { min-width: 0; overflow: hidden; border: 1px solid var(--sand-approval-border); border-radius: 7px; background: var(--sand-approval-surface); }
+.sand-approval-detail-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 29px; padding: 3px 6px 0 10px; }
+.sand-approval-detail-label { min-width: 0; color: var(--sand-approval-description); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; }
+.sand-approval-copy { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; min-height: 24px; padding: 3px 5px; border: 0; border-radius: 4px; background: transparent; color: var(--sand-approval-secondary); font: 11px/16px var(--sand-approval-font); cursor: pointer; }
+.sand-approval-copy:hover:not(:disabled) { background: var(--sand-approval-outline); color: var(--sand-approval-text); }
+.sand-approval-copy:disabled { cursor: default; opacity: .5; }
+.sand-approval-copy:focus-visible { outline: 2px solid var(--sand-approval-focus); outline-offset: 1px; }
+.sand-approval-detail pre { margin: 0; padding: 2px 10px 10px; max-height: 320px; overflow: auto; overscroll-behavior: contain; color: var(--sand-approval-text); white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/19px var(--sand-approval-code-font); tab-size: 4; }
+.sand-approval-detail pre code { font: inherit; }
+.sand-approval-command-preview { display: flex; flex-direction: column; width: auto; min-width: 0; max-height: 320px; overflow: hidden; border-radius: calc(8px * var(--sand-approval-radius-scale, 1)); background: var(--sand-approval-outline); color: var(--sand-approval-description); font: 500 var(--codex-chat-code-font-size, 12px)/1.5 var(--sand-approval-code-font); }
+.sand-approval-command-preview__scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+.sand-approval-command-preview__text { display: block; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; }
+.sand-approval-command-preview__text[data-collapsed="true"] { display: -webkit-box; max-height: 3lh; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sand-approval-command-preview__footer { display: flex; flex: 0 0 auto; justify-content: flex-end; padding: 4px; }
+.sand-approval-command-preview__footer > button { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; padding: 2px 8px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--sand-approval-description); font: 13px/18px var(--sand-approval-font); cursor: pointer; }
+.sand-approval-command-preview__footer > button:hover { background: var(--sand-approval-hover); }
+.sand-approval-command-preview__footer > button:focus-visible { outline: 2px solid var(--sand-approval-focus); outline-offset: -2px; }
+.sand-approval-detail pre:focus-visible, .sand-approval-command-preview__scroll:focus-visible, .sand-approval-card summary:focus-visible { outline: 2px solid var(--sand-approval-focus); outline-offset: -2px; border-radius: 3px; }
+.sand-approval-card .sand-approval-scope { color: var(--sand-approval-description); font: 12px/18px var(--sand-approval-font); }
+.sand-approval-rule, .sand-approval-history { border-top: 1px solid var(--sand-approval-border); padding-top: 5px; }
+.sand-approval-rule summary, .sand-approval-history summary { width: fit-content; font-size: 12px; }
+.sand-approval-rule p:not(.sand-approval-scope) { font-family: var(--sand-approval-code-font); }
+.sand-approval-history .sand-approval-detail { margin-top: 7px; }
+.sand-approval-shortcut { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; height: 16px; min-width: 16px; padding: 0 6px; border: 0; border-radius: 6px; background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; font: 12px/16px var(--sand-approval-font); }
+.sand-approval-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.sand-approval-card[data-state="expired"] { opacity: .7; }
+@keyframes sand-approval-spin { to { transform: rotate(360deg); } }
+@supports (corner-shape: superellipse(1.5)) {
+  .sand-approval-card { --sand-approval-radius-scale: 1.25; --sand-approval-corner-shape: superellipse(1.5); corner-shape: var(--sand-approval-corner-shape); }
+  .sand-approval-command-preview { corner-shape: var(--sand-approval-corner-shape, round); }
+}
+@media (prefers-reduced-motion: reduce) { .sand-approval-status[data-state="submitting"] .sand-approval-status-dot, .sand-approval-action-spinner { animation: none; } .sand-approval-card details > summary::before { transition: none; } }
+@media (pointer: coarse) { .sand-approval-actions button { min-height: 36px; } .sand-approval-copy { min-height: 32px; padding-inline: 7px; } }
+@container (width < 28rem) { .sand-approval-actions { flex-direction: column; align-items: stretch; } .sand-approval-actions > button { width: 100%; } .sand-approval-shortcut { display: none; } }
+@container (width < 24rem) { .sand-approval-heading:not(.sand-approval-heading--identity) { flex-wrap: wrap; row-gap: 2px; } .sand-approval-heading:not(.sand-approval-heading--identity) h3 { flex-basis: calc(100% - 30px); } .sand-approval-status { margin-left: 30px; white-space: normal; } }

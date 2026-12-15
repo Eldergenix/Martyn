@@ -1,0 +1,32 @@
+/* Codex qT reasoning row: shimmer label at text/30 (text on hover), no glyph; body text/60 with
+ * text/50 descendants in an 8.75rem flush preview that follows the stream (flex-col-reverse). */
+.sand-thinking-row .sand-outline-item__row { gap: 4px; }
+.cw-shell .sand-virtual-transcript .sand-thinking-row__label { --loading-shimmer-base: color-mix(in srgb, var(--cursor-text-primary) 30%, transparent); --loading-shimmer-highlight: var(--cursor-text-primary); color: color-mix(in srgb, var(--cursor-text-primary) 30%, transparent); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans); }
+.sand-thinking-row .sand-activity-disclosure__body.sand-activity-disclosure__body { display: block; padding: 8px 0 0; }
+.sand-thinking-row__viewport { --edge-fade-distance: 1rem; max-height: 8.75rem; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.sand-thinking-row__viewport[data-streaming] { display: flex; flex-direction: column-reverse; }
+.sand-thinking-row__content { display: flex; flex: 0 0 auto; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 4px; }
+/* Installed Gw/oT: a 1rem edge fade follows this viewport's own scroll range.
+ * An inactive (unscrollable) timeline leaves both registered fades at zero. */
+@property --sand-thinking-top-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sand-thinking-bottom-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sand-thinking-edge-fade {
+  0%, 1% { --sand-thinking-top-fade: 0px; --sand-thinking-bottom-fade: var(--edge-fade-distance, 1rem); }
+  99%, 100% { --sand-thinking-top-fade: var(--edge-fade-distance, 1rem); --sand-thinking-bottom-fade: 0px; }
+}
+@supports (animation-timeline: --scroll-fade) {
+  .sand-thinking-row__viewport {
+    -webkit-mask: linear-gradient(to bottom in oklch, oklch(60% 0 0 / 0), oklch(85% 0 0) var(--sand-thinking-top-fade) calc(100% - var(--sand-thinking-bottom-fade)), oklch(60% 0 0 / 0));
+    mask: linear-gradient(to bottom in oklch, oklch(60% 0 0 / 0), oklch(85% 0 0) var(--sand-thinking-top-fade) calc(100% - var(--sand-thinking-bottom-fade)), oklch(60% 0 0 / 0));
+    animation-name: sand-thinking-edge-fade; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(self y);
+  }
+}
+.sand-thinking-row__viewport:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text .sand-message-prose { --conversation-block-gap: 4px; --conversation-list-before-gap: 0px; --conversation-list-after-gap: 0px; --conversation-list-item-gap: 0px; color: color-mix(in srgb, var(--cursor-text-primary) 60%, transparent); font-size: var(--codex-chat-font-size, 14px); }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text .sand-message-prose * { color: color-mix(in srgb, var(--cursor-text-primary) 50%, transparent); }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text .sand-assistant-message-parts { gap: 0; }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text :is(h1, h2, h3) { margin-block: 8px 0 !important; font-size: var(--codex-chat-font-size, 14px); font-weight: 600; }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text :is(h1, h2, h3) + * { margin-block-start: 4px !important; }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text ul { padding-inline-start: 16px; list-style: disc; }
+.cw-shell .sand-virtual-transcript .sand-thinking-row .sand-outline-item__thinking-text li { margin: 0; }
+.sand-thinking-row .sand-activity-disclosure__summary { overflow: visible; }

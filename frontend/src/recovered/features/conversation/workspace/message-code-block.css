@@ -1,0 +1,61 @@
+.sand-message-code-block.sand-code-figure[data-markdown-copy="code-block"] {
+  --sand-code-foreground: var(--cursor-text-primary, #ededed);
+  --sand-code-background: var(--cursor-bg-quinary, var(--cursor-bg-tertiary, #1c1c1c));
+  --sand-code-comment: #b9b9b9; --sand-code-keyword: #f8a6c8; --sand-code-literal: #f1a275;
+  --sand-code-string: #83d197; --sand-code-variable: #b897f4; --sand-code-attribute: #f9dc78; --sand-code-name: #63a8f8;
+  --sand-code-error: var(--cursor-text-red-primary, #fca5a5);
+  position: relative; width: 100%; min-width: 0; max-width: 100%; margin: 0; overflow: hidden;
+  border: 1px solid var(--cursor-stroke-tertiary, #ffffff14); border-radius: 24px;
+  color: var(--sand-code-foreground); background: var(--sand-code-background); corner-shape: superellipse(1.1);
+}
+:where([data-theme="cursor-light"], [data-theme="light"]) .sand-message-code-block.sand-code-figure {
+  --sand-code-comment: #4f4f4f; --sand-code-keyword: #ab4f7a; --sand-code-literal: #ac4f23;
+  --sand-code-string: #3a843f; --sand-code-variable: #643cae; --sand-code-attribute: #b8802b; --sand-code-name: #1f4e94;
+}
+.sand-message-code-block.sand-code-figure .sand-message-code-header.sand-code-header {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 6px 6px 16px;
+  border: 0; color: var(--cursor-text-primary, inherit); font: 500 13px/20px var(--cursor-font-family-sans, system-ui, sans-serif); user-select: none;
+}
+.sand-message-code-block.sand-code-figure .sand-message-code-language-icon { flex: 0 0 auto; color: var(--cursor-icon-secondary, currentColor); }
+.sand-message-code-block.sand-code-figure .sand-message-code-language { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sand-message-code-block.sand-code-figure .sand-message-code-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 1px; margin-inline-start: auto; }
+.sand-message-code-block.sand-code-figure .sand-message-code-header .sand-message-code-action {
+  position: static; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 32px; min-width: 32px; height: 32px; min-height: 32px; margin: 0; padding: 8px; border: 0; border-radius: 8px;
+  color: var(--cursor-icon-secondary, currentColor); background: transparent; cursor: pointer;
+}
+.sand-message-code-block.sand-code-figure .sand-message-code-header .sand-message-code-action:is(:hover, [aria-pressed="true"]) { color: var(--cursor-text-primary, inherit); background: var(--cursor-bg-tertiary, #ffffff0a); }
+.sand-message-code-block.sand-code-figure .sand-message-code-header .sand-message-code-action:disabled { opacity: .4; cursor: default; }
+.sand-message-code-block.sand-code-figure .sand-message-code-header .sand-message-code-action svg { width: 16px; height: 16px; }
+.sand-message-code-block.sand-code-figure .sand-message-code-header .sand-message-code-action:focus-visible,
+.sand-message-code-block.sand-code-figure .sand-message-code-scroll:focus-visible { outline: 2px solid var(--cursor-stroke-focused, #63a8f8); outline-offset: -2px; }
+.sand-message-code-block.sand-code-figure .sand-message-code-scroll { min-width: 0; max-width: 100%; overflow: auto; overscroll-behavior-x: contain; }
+.sand-message-code-block.sand-code-figure .sand-message-code-pre.sand-code-block {
+  min-width: 0; margin: 0 !important; padding: 0 16px 12px !important; border: 0; border-radius: 0; background: transparent;
+  color: var(--sand-code-foreground); font: 13px/20px var(--cursor-font-family-mono, ui-monospace, monospace); tab-size: 4; white-space: pre !important;
+}
+.sand-message-code-block.sand-code-figure .sand-message-code-pre > code { display: block; padding: 0; background: transparent; font: inherit; white-space: inherit; overflow-wrap: normal; word-break: normal; }
+.sand-message-code-block.sand-code-figure .sand-message-code-pre[data-wrap] { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+.sand-message-code-block.sand-code-figure .sand-message-code-pre[data-wrap] > code { overflow-wrap: anywhere; }
+.sand-message-code-block .sand-message-code-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (min-width: 768px) {
+  .sand-message-code-block.sand-code-figure .sand-message-code-header.sand-code-header { padding-inline-start: 20px; }
+  .sand-message-code-block.sand-code-figure .sand-message-code-pre.sand-code-block { padding-inline: 20px !important; }
+}
+@media print { .sand-message-code-block .sand-message-code-actions { display: none; } }
+
+html[data-praxa-code-theme] .sand-message-code-block.sand-code-figure[data-markdown-copy="code-block"] {
+  --sand-code-foreground: var(--praxa-code-foreground); --sand-code-background: var(--praxa-code-background);
+  --sand-code-comment: var(--praxa-code-comment); --sand-code-keyword: var(--praxa-code-keyword); --sand-code-literal: var(--praxa-code-literal);
+  --sand-code-string: var(--praxa-code-string); --sand-code-variable: var(--praxa-code-variable); --sand-code-attribute: var(--praxa-code-attribute);
+  --sand-code-name: var(--praxa-code-name); --sand-code-error: var(--praxa-code-error);
+}
+html[data-praxa-code-theme] .sand-message-code-block.sand-code-figure .sand-message-code-header.sand-code-header {
+  color: var(--praxa-code-foreground);
+}
+html[data-praxa-code-theme] .sand-message-code-block.sand-code-figure :is(.sand-message-code-language-icon, .sand-message-code-header .sand-message-code-action) {
+  color: color-mix(in srgb, var(--praxa-code-foreground) 65%, transparent);
+}
+html[data-praxa-code-theme] .sand-message-code-block.sand-code-figure .sand-message-code-header .sand-message-code-action:is(:hover, [aria-pressed="true"]) {
+  color: var(--praxa-code-foreground); background: color-mix(in srgb, var(--praxa-code-foreground) 12%, transparent);
+}

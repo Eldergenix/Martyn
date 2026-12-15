@@ -1,0 +1,25 @@
+.sand-activity-disclosure.sand-activity-disclosure { position: relative; display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; width: fit-content; min-width: 0; max-width: 100%; min-height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; text-align: start; cursor: default; }
+.sand-activity-disclosure.sand-activity-disclosure:not([data-disclosure]):hover { background: transparent; }
+.sand-activity-disclosure__summary { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sand-activity-disclosure__accessory { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; min-width: 0; }
+.sand-activity-disclosure[data-disclosure] > :not(.sand-activity-disclosure__toggle) { position: relative; pointer-events: none; }
+.sand-activity-disclosure[data-disclosure] :is(a, button):not(.sand-activity-disclosure__toggle) { pointer-events: auto; }
+.sand-activity-disclosure > .sand-activity-disclosure__toggle { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; color: inherit; cursor: pointer; }
+.sand-activity-disclosure > .sand-activity-disclosure__toggle:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.sand-activity-disclosure__visibility { min-width: 0; overflow: hidden; transition: height 300ms cubic-bezier(.19, 1, .22, 1), opacity 300ms cubic-bezier(.19, 1, .22, 1); }
+.sand-activity-disclosure__visibility[data-visible] { overflow: visible; }
+.sand-activity-disclosure__visibility[data-reduced-motion] { transition: none; }
+.sand-activity-disclosure__body.sand-activity-disclosure__body { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 8px 0 4px 24px; border: 0; }
+/* Codex FJe: 14px chevron at text/60, hidden until hover/focus, rotating over the relaxed 300ms. */
+.sand-activity-disclosure__chevron { display: inline-flex; align-items: center; flex: 0 0 auto; color: color-mix(in srgb, var(--cursor-text-primary) 60%, transparent); opacity: 0; transition: opacity .1s ease 80ms, transform var(--cursor-motion-duration-relaxed, 300ms) var(--cursor-easing-out-quint, cubic-bezier(.16, 1, .3, 1)); }
+.sand-activity-disclosure[data-expanded] .sand-activity-disclosure__chevron { opacity: 1; transform: rotate(90deg); }
+.sand-activity-disclosure:has(:focus-visible) .sand-activity-disclosure__chevron { color: var(--cursor-text-primary); opacity: 1; }
+/* Native activity emphasis belongs to the summary, independent of status accessories. */
+.sand-activity-disclosure.sand-activity-disclosure[data-disclosure]:has(> .sand-activity-disclosure__toggle:focus-visible) > .sand-activity-disclosure__summary :is(.sand-outline-item__label, .sand-outline-item__preview) { --loading-shimmer-base: var(--cursor-text-primary); --loading-shimmer-highlight: var(--cursor-text-primary); color: var(--cursor-text-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .sand-activity-disclosure[data-disclosure]:hover:not(:has(a:hover)) .sand-activity-disclosure__chevron { opacity: 1; }
+  .sand-activity-disclosure.sand-activity-disclosure[data-disclosure]:hover:not(:has(a:hover)) > .sand-activity-disclosure__summary :is(.sand-outline-item__label, .sand-outline-item__preview) { --loading-shimmer-base: var(--cursor-text-primary); --loading-shimmer-highlight: var(--cursor-text-primary); color: var(--cursor-text-primary); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sand-activity-disclosure__chevron { transition: none; }
+}

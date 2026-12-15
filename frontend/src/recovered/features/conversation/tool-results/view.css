@@ -1,0 +1,52 @@
+/* Codex Yt/sn embedded result geometry, using the current Cursor palette. */
+.sand-tool-result { --sand-tool-result-radius-scale: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cursor-stroke-secondary); border-radius: calc(8px * var(--sand-tool-result-radius-scale)); background: var(--cursor-bg-quaternary); color: var(--cursor-text-secondary); font-size: var(--codex-chat-font-size, var(--font-ui-size, var(--cursor-font-size-base, 13px))); }
+.sand-tool-result__heading { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; font-family: var(--cursor-font-family-sans); font-size: var(--cursor-font-size-base, 13px); overflow-wrap: anywhere; user-select: none; }
+.sand-tool-result__command { padding: 8px 8px 0; }
+.sand-tool-result__command-inner { position: relative; padding-inline-end: 24px; }
+.sand-tool-result__command-line { border-radius: 6px; font-family: var(--cursor-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: calc(1em - 1px); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: pointer; }
+.sand-tool-result__command-line:not([data-expanded]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sand-tool-result__command-line code { font: inherit; }
+.sand-tool-result__prompt { margin-inline-end: 1ch; color: var(--cursor-text-tertiary); }
+.sand-tool-result__summary { min-width: 0; margin: 0; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; user-select: text; }
+.sand-tool-result__output { position: relative; min-height: 20px; }
+.sand-tool-result__viewport { display: flex; flex-direction: column-reverse; box-sizing: border-box; max-height: 144px; overflow: auto; font-family: var(--cursor-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: calc(1em - 1px); font-weight: 500; white-space: pre; }
+.sand-tool-result__output-text { box-sizing: border-box; width: max-content; min-width: 100%; margin: 0; padding: 8px; font: inherit; white-space: inherit; user-select: text; }
+.sand-tool-result__output-text code, .sand-tool-result__diff-text code { font: inherit; }
+.sand-tool-result__diff { position: relative; min-width: 0; }
+.sand-tool-result__diff-text { max-height: 360px; margin: 0; padding: 8px; overflow: auto; font-family: var(--cursor-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: calc(1em - 1px); white-space: pre; user-select: text; }
+html[data-praxa-code-theme] .sand-tool-result__diff-text { color: var(--praxa-code-foreground); background: var(--praxa-code-background); }
+.sand-tool-result .sand-tool-result__copy { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--cursor-icon-secondary); cursor: pointer; opacity: 0; transition: opacity var(--cursor-motion-duration-basic, 150ms); }
+.sand-tool-result__output > .sand-tool-result__copy, .sand-tool-result__diff > .sand-tool-result__copy { right: 10px; }
+.sand-tool-result .sand-tool-result__copy[aria-disabled] { cursor: default; }
+.sand-tool-result .sand-tool-result__copy:hover { background: var(--cursor-bg-tertiary); }
+.sand-tool-result .sand-tool-result__copy > svg { flex: 0 0 14px; width: 14px; height: 14px; }
+.sand-tool-result__footer { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 2px 10px 4px; color: var(--cursor-text-tertiary); }
+.sand-tool-result__footer[data-tool-result-state="error"], .sand-tool-result__footer[data-tool-result-state="denied"] { color: var(--cursor-text-red-primary); }
+.sand-tool-result__announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sand-tool-result__command-line:focus-visible, .sand-tool-result__viewport:focus-visible, .sand-tool-result__diff-text:focus-visible, .sand-tool-result .sand-tool-result__copy:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.sand-tool-result__command-inner:focus-within > .sand-tool-result__copy, .sand-tool-result__output:focus-within > .sand-tool-result__copy, .sand-tool-result__diff:focus-within > .sand-tool-result__copy { opacity: 1; }
+.sand-tool-result-disclosure { min-width: 0; }
+.sand-tool-result-disclosure > summary { cursor: pointer; white-space: pre-wrap; overflow-wrap: anywhere; }
+@supports (corner-shape: superellipse(1.5)) { .sand-tool-result { --sand-tool-result-radius-scale: 1.25; corner-shape: superellipse(1.5); } }
+@property --sand-tool-output-top-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sand-tool-output-bottom-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sand-tool-output-edge-fade {
+  0%, 1% { --sand-tool-output-top-fade: 0px; --sand-tool-output-bottom-fade: 2rem; }
+  99%, 100% { --sand-tool-output-top-fade: 2rem; --sand-tool-output-bottom-fade: 0px; }
+}
+@supports (animation-timeline: --scroll-fade) {
+  .sand-tool-result__viewport {
+    -webkit-mask: linear-gradient(to bottom in oklch, oklch(60% 0 0 / 0), oklch(85% 0 0) var(--sand-tool-output-top-fade) calc(100% - var(--sand-tool-output-bottom-fade)), oklch(60% 0 0 / 0));
+    mask: linear-gradient(to bottom in oklch, oklch(60% 0 0 / 0), oklch(85% 0 0) var(--sand-tool-output-top-fade) calc(100% - var(--sand-tool-output-bottom-fade)), oklch(60% 0 0 / 0));
+    animation-name: sand-tool-output-edge-fade;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-direction: reverse;
+    animation-timeline: scroll(self y);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .sand-tool-result__command-inner:hover > .sand-tool-result__copy, .sand-tool-result__output:hover > .sand-tool-result__copy, .sand-tool-result__diff:hover > .sand-tool-result__copy { opacity: 1; }
+}
+@media (hover: none) { .sand-tool-result .sand-tool-result__copy { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sand-tool-result .sand-tool-result__copy { transition: none; } }

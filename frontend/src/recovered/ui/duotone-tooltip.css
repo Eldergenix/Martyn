@@ -1,0 +1,72 @@
+/* Notra duotone tooltip (apps/ui/src/components/duotone-tooltip.astro) on
+ * Cursor Glass materials. The band sits behind the card by 20px. */
+.duo-tooltip {
+  --duo-band: color-mix(in srgb, var(--cursor-base) 6%, var(--cursor-bg-elevated));
+  --duo-card: var(--glass-surface-background, var(--cursor-bg-elevated));
+  --duo-border: var(--cursor-stroke-secondary);
+  --duo-radius: 16px;
+  --duo-overlap: 20px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  color: var(--cursor-text-primary);
+  font-family: var(--cursor-font-family-sans);
+  letter-spacing: var(--cursor-letter-spacing-sm, 0);
+  text-align: start;
+  -webkit-font-smoothing: antialiased;
+}
+.duo-tooltip[data-variant="rich"] { width: 288px; max-width: calc(100vw - 16px); }
+.duo-tooltip__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: calc(6px + var(--duo-overlap));
+  padding: 0 12px var(--duo-overlap);
+  border: 1px solid var(--duo-border);
+  border-bottom: 0;
+  border-radius: var(--duo-radius) var(--duo-radius) 0 0;
+  background: var(--duo-band);
+}
+.duo-tooltip[data-variant="rich"] .duo-tooltip__band { padding-top: 8px; padding-bottom: calc(8px + var(--duo-overlap)); }
+.duo-tooltip[data-variant="compact"] .duo-tooltip__band:has(.duo-tooltip__aside) { justify-content: flex-end; padding-top: 4px; padding-bottom: calc(4px + var(--duo-overlap)); }
+.duo-tooltip__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cursor-text-primary); font-size: 12px; line-height: 16px; font-weight: var(--cursor-font-weight-semibold, 590); }
+.duo-tooltip__aside { flex-shrink: 0; color: var(--cursor-text-tertiary); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.duo-tooltip__card {
+  position: relative;
+  box-sizing: border-box;
+  margin-top: calc(-1 * var(--duo-overlap));
+  padding: 10px 12px;
+  border: 1px solid var(--duo-border);
+  border-radius: var(--duo-radius);
+  background: var(--duo-card);
+  -webkit-backdrop-filter: var(--glass-blur, blur(8px));
+  backdrop-filter: var(--glass-blur, blur(8px));
+  box-shadow: var(--cursor-box-shadow-md, var(--cursor-box-shadow-base));
+  color: var(--cursor-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.duo-tooltip[data-variant="compact"] .duo-tooltip__card { padding: 6px 10px; color: var(--cursor-text-primary); white-space: normal; }
+/* The floating popup is only a positioned frame; the surface paints itself. */
+.ui-menu__tooltip:has(> .duo-tooltip) { padding: 0; border: 0; border-radius: var(--duo-radius); background: transparent; box-shadow: none; max-width: none; }
+/* Entry: 150ms ease-out, 4px toward the anchor (Notra translate-y-1 -> 0). */
+[data-sand-presence="open"]:has(> .duo-tooltip) { transition: opacity 150ms ease-out, transform 150ms ease-out; transform: translate(0, 0); }
+[data-sand-presence="closed"]:has(> .duo-tooltip) { transform: translate(0, 0); }
+@starting-style {
+  [data-sand-presence="open"][data-side="top"]:has(> .duo-tooltip) { transform: translateY(4px); }
+  [data-sand-presence="open"][data-side="bottom"]:has(> .duo-tooltip) { transform: translateY(-4px); }
+  [data-sand-presence="open"][data-side="left"]:has(> .duo-tooltip) { transform: translateX(4px); }
+  [data-sand-presence="open"][data-side="right"]:has(> .duo-tooltip) { transform: translateX(-4px); }
+}
+html[data-praxa-reduce-motion="on"] [data-sand-presence]:has(> .duo-tooltip) { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-praxa-reduce-motion="off"]) [data-sand-presence]:has(> .duo-tooltip) { transition: none; transform: none; }
+}
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .duo-tooltip__card { background: var(--cursor-bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-high-contrast="true"] .duo-tooltip :is(.duo-tooltip__band, .duo-tooltip__card) { border-color: var(--cursor-text-primary); }

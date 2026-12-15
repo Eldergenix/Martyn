@@ -1,0 +1,100 @@
+.sand-message-reaction-action {
+  display: inline-flex;
+}
+
+.sand-reaction-picker {
+  width: 264px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.sand-reaction-picker__quick,
+.sand-reaction-picker__expanded {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.sand-reaction-picker__expanded {
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--cursor-stroke-secondary, #3c3c3e);
+}
+
+.sand-reaction-picker .sand-emoji-cell,
+.sand-reaction-picker__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cursor-text-primary, #f5f5f7);
+  cursor: pointer;
+  font: 22px/1 "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+
+.sand-reaction-picker__more {
+  color: var(--cursor-text-secondary, #b1b1b6);
+}
+
+.sand-reaction-picker .sand-emoji-cell:hover,
+.sand-reaction-picker__more:hover,
+.sand-reaction-picker__more[aria-expanded="true"] {
+  background: var(--cursor-bg-tertiary, #3c3c3e);
+}
+
+.sand-reaction-picker .sand-emoji-cell[aria-pressed="true"] {
+  background: color-mix(in srgb, #0a84ff 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #0a84ff 55%, transparent);
+}
+
+.sand-reaction-picker :is(.sand-emoji-cell, .sand-reaction-picker__more):focus-visible,
+.sand-reaction-pill:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 1px;
+}
+
+.sand-reaction-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 2px 0;
+}
+
+.sand-reaction-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid var(--cursor-stroke-secondary, #3c3c3e);
+  border-radius: 999px;
+  background: var(--cursor-bg-elevated, #29292c);
+  color: var(--cursor-text-secondary, #b1b1b6);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.sand-reaction-pill > span {
+  font: 15px/18px "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+
+.sand-reaction-pill:hover {
+  background: var(--cursor-bg-tertiary, #3c3c3e);
+}
+
+.sand-reaction-pill[aria-pressed="true"] {
+  border-color: color-mix(in srgb, #0a84ff 60%, transparent);
+  background: color-mix(in srgb, #0a84ff 18%, var(--cursor-bg-elevated, #29292c));
+  color: var(--cursor-text-primary, #f5f5f7);
+}

@@ -1,0 +1,21 @@
+.sand-browser-settings { display: grid; gap: 24px; }
+.sand-browser-settings__section { display: grid; gap: 12px; min-width: 0; }
+.sand-browser-settings h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.sand-browser-settings p { margin: 0; }
+.sand-browser-settings__muted, .sand-browser-settings__row p { color: var(--cursor-text-secondary, #aaa); line-height: 1.5; }
+.sand-browser-settings__section form { display: grid; gap: 8px; }
+.sand-browser-settings__input-row { display: flex; gap: 8px; }
+.sand-browser-settings__input-row input { flex: 1; min-width: 0; padding: 8px 10px; color: inherit; font: inherit; border: 1px solid var(--cursor-stroke-tertiary, #494949); border-radius: 7px; background: var(--cursor-bg-secondary, #292929); }
+.sand-browser-settings__input-row input:focus-visible { outline: 2px solid var(--cursor-stroke-focused, #459ffe); outline-offset: 1px; }
+.sand-browser-settings__row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 14px; border-bottom: 1px solid var(--cursor-border-secondary, #393939); }
+.sand-browser-settings__row > div { display: grid; gap: 5px; min-width: 0; }
+.sand-browser-settings__row strong { font-weight: 500; }
+.sand-browser-settings__row p { font-size: 12px; }
+.sand-browser-settings__row > button { flex-shrink: 0; }
+.sand-browser-settings__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sand-browser-settings__confirmation { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--cursor-border-secondary, #494949); background: var(--cursor-bg-secondary, #292929); border-radius: 10px; }
+.sand-browser-settings__error, .sand-settings-dialog button.sand-browser-settings__destructive { color: var(--cursor-text-error, #f87171); }
+.sand-browser-settings__permission-status { color: var(--cursor-text-tertiary, #999); font-size: 12px; }
+.sand-browser-settings__permission-status[data-status="granted"] { color: var(--cursor-text-success, #76bf8a); }
+.sand-browser-settings button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 620px) { .sand-browser-settings__row { flex-wrap: wrap; gap: 10px; } }

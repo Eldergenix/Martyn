@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { balanceStudioShots, composeStudioShotPlan, readStudioShotPlan, composeVisualDirection, readVisualDirection } from "../frontend/src/production/codex-workspace/studio-visual-direction.ts";
+
+test("scene plans preserve the brief, retain exact duration, and cooperate with visual direction", () => {
+  const original = "A glass bottle near the ocean.\nKeep the embossed label.  ";
+  const shots = balanceStudioShots([{ id: "a", seconds: 1, direction: "Reveal the bottle." }, { id: "b", seconds: 1, direction: "Move closer and hold." }], 5);
+  assert.deepEqual(shots.map(shot => shot.seconds), [3, 2]);
+  const directed = composeVisualDirection(original, { lighting: "soft" }, 8000).prompt;
+  const first = composeStudioShotPlan(directed, shots, 5, 8000);
+  assert.deepEqual(first.errors, []);
+  assert.equal(first.total, 5);
+  assert.equal(readStudioShotPlan(first.prompt).basePrompt, directed);
+  assert.deepEqual(readVisualDirection(first.prompt).selection, { lighting: "soft" });
+  const changed = composeVisualDirection(first.prompt, { lighting: "window", movement: "dolly" }, 8000);
+  assert.equal((changed.prompt.match(/Visual direction:/g) ?? []).length, 1);
+  assert.equal((changed.prompt.match(/Scene plan \(/g) ?? []).length, 1);
+  assert.equal(readStudioShotPlan(changed.prompt).duration, 5);
+  assert.deepEqual(readStudioShotPlan(changed.prompt).shots.map(({ seconds, direction }) => ({ seconds, direction })), shots.map(({ seconds, direction }) => ({ seconds, direction })));
+  assert.equal(composeVisualDirection(changed.prompt, {}, 8000).prompt, composeStudioShotPlan(original, shots, 5, 8000).prompt);
+  assert.equal(composeStudioShotPlan(original, shots, 6, 8000).errors.some(value => value.includes("5s of 6s")), true);
+  assert.equal(composeStudioShotPlan(original, [{ ...shots[0], direction: "" }], 3, 8000).errors.some(value => value.includes("every scene")), true);
+  const short = composeStudioShotPlan(original, shots, 5, 20);
+  assert.equal(short.errors.some(value => value.includes("over the model")), true);
+  assert.equal(short.prompt.startsWith(original), true);
+  const custom = `${first.prompt}\nA final custom note.`;
+  assert.equal(readStudioShotPlan(custom).basePrompt, custom);
+  assert.deepEqual(readStudioShotPlan(custom).shots, []);
+  const invalid = "Scene plan (5 seconds):\nShot 1 [0–3s]: Reveal.\nShot 2 [2–5s]: Hold.";
+  assert.equal(readStudioShotPlan(invalid).basePrompt, invalid);
+});

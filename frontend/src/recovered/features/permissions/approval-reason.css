@@ -1,0 +1,20 @@
+dl.sand-approval-reason {
+  container: sand-approval-reason / inline-size;
+  display: block; width: 100%; min-width: 0; margin: 0; padding: 0; border-radius: 0; background: transparent;
+  color: var(--cursor-text-primary); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans);
+}
+.sand-approval-reason > .sand-approval-reason__row {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; column-gap: 12px; row-gap: 2px;
+  box-sizing: border-box; min-height: var(--height-token-row, 30px); padding-block: var(--padding-row-y, 5px);
+}
+.sand-approval-reason .sand-approval-reason__label {
+  display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--cursor-text-secondary); font: inherit; overflow-wrap: anywhere;
+}
+.sand-approval-reason .sand-approval-reason__detail {
+  display: flex; align-items: center; min-width: 0; margin: 0; color: var(--cursor-text-primary); font: inherit; overflow-wrap: anywhere;
+}
+.sand-approval-reason__detail > span { min-width: 0; white-space: pre-wrap; }
+.sand-approval-reason .sand-message-link-error { display: block; margin-top: 4px; color: var(--cursor-text-red-primary); font: 11px/16px var(--cursor-font-family-sans); }
+@container sand-approval-reason (min-width: 384px) {
+  .sand-approval-reason > .sand-approval-reason__row { grid-template-columns: 120px minmax(0, 1fr); align-items: center; }
+}

@@ -1,0 +1,46 @@
+.sand-permission-selector, .sand-permission-mode-menu, .sand-permission-full-access { --sand-permission-warning: #ff8549; }
+[data-theme="cursor-light"] :is(.sand-permission-selector, .sand-permission-mode-menu, .sand-permission-full-access) { --sand-permission-warning: #e25507; }
+.sand-permission-selector { display: inline-flex; min-width: 0; max-width: 100%; }
+.sand-permission-selector__trigger { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; max-width: 100%; min-height: 28px; padding: 0 6px; border: 0; border-radius: 9999px; background: transparent; color: var(--cursor-text-tertiary, var(--cursor-text-secondary)); font: 430 13px/18px var(--cursor-font-family-sans); cursor: pointer; }
+.sand-permission-selector__trigger:hover:not(:disabled), .sand-permission-selector__trigger[aria-expanded="true"] { background: var(--cursor-bg-hover); }
+.sand-permission-selector[data-permission="always"] .sand-permission-selector__trigger { color: var(--sand-permission-warning); }
+.sand-permission-selector__trigger:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 1px; }
+.sand-permission-selector__trigger:disabled { cursor: default; opacity: .4; }
+.sand-permission-selector__trigger > svg { flex: 0 0 auto; }
+.sand-permission-selector__label { display: inline-block; min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Native un keeps the optical glyph and applies loading-shimmer to its label. */
+.sand-permission-selector__label[data-loading="true"] { background: color-mix(in srgb, currentColor 55%, transparent) linear-gradient(to right, transparent 0%, var(--cursor-text-primary) 40%, var(--cursor-text-primary) 60%, transparent 100%); background-position: -100% 0; background-repeat: no-repeat; background-size: 50% 200%; background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: sand-permission-policy-shimmer 2s steps(48, end) infinite; }
+.sand-permission-selector__trigger:hover .sand-permission-selector__label[data-loading="true"] { background: none; -webkit-text-fill-color: currentColor; animation: none; }
+.sand-permission-selector__pending { color: var(--cursor-warning); font-size: 10px; }
+.sand-permission-selector__error { display: grid; place-items: center; width: 12px; height: 12px; flex: 0 0 auto; border: 1px solid currentColor; border-radius: 50%; color: var(--cursor-danger); font-size: 9px; line-height: 10px; }
+.sand-permission-selector__status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.sand-permission-mode-menu { --sand-permission-radius-scale: 1; width: max-content; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; border-width: .5px; border-radius: calc(16px * var(--sand-permission-radius-scale)); font: 430 13px/1.42857143 var(--cursor-font-family-sans); }
+.sand-permission-mode-menu__heading { display: flex; align-items: flex-start; gap: 16px; min-width: 0; padding: 5px 8px; color: var(--cursor-text-secondary); font: 430 13px/16px var(--cursor-font-family-sans); }
+.sand-permission-mode-menu__heading > span { flex: 1; min-width: 0; white-space: normal; }
+.sand-permission-mode-menu__help { flex-shrink: 0; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sand-permission-mode-menu__help:hover { color: var(--cursor-text-tertiary, var(--cursor-text-secondary)); }
+.sand-permission-mode-menu__help:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; border-radius: 2px; }
+.sand-permission-mode-option { display: flex; width: 100%; align-items: center; gap: 6px; min-height: 0; padding: 5px 8px; border: 0; border-radius: calc(12px * var(--sand-permission-radius-scale)); background: transparent; text-align: left; font: inherit; }
+.sand-permission-mode-option > svg { flex: 0 0 auto; }
+.sand-permission-mode-option > svg, .sand-permission-mode-option__check > svg { opacity: .75; }
+.sand-permission-mode-option:is(:hover, :focus, [data-focused="true"]):not([aria-disabled="true"]) > svg, .sand-permission-mode-option:is(:hover, :focus, [data-focused="true"]):not([aria-disabled="true"]) .sand-permission-mode-option__check > svg { opacity: 1; }
+.sand-permission-mode-option__copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.sand-permission-mode-option__copy > small { color: var(--cursor-text-tertiary, var(--cursor-text-secondary)); font: 430 12px/1.16666667 var(--cursor-font-family-sans); white-space: normal; }
+.sand-permission-mode-option__check { display: grid; place-items: center; width: 16px; flex: 0 0 auto; }
+.sand-permission-mode-option--full-access, .sand-permission-mode-option--full-access:hover:not([aria-disabled="true"]), .sand-permission-mode-option--full-access:focus-visible:not([aria-disabled="true"]), .sand-permission-mode-option--full-access .sand-permission-mode-option__copy > small { color: var(--sand-permission-warning); }
+.sand-permission-mode-option[aria-disabled="true"] { opacity: .5; }
+/* Native menu width comes from its heading/options; status details wrap within that width. */
+.sand-permission-mode-menu__footer { display: flex; flex-direction: column; gap: 6px; min-width: 0; contain: inline-size; margin: 5px 3px 0; padding: 9px 5px 5px; border-top: 1px solid var(--cursor-stroke-secondary); }
+.sand-permission-mode-menu__footer p { margin: 0; overflow-wrap: anywhere; color: var(--cursor-text-tertiary, var(--cursor-text-secondary)); font: 11px/16px var(--cursor-font-family-sans); }
+.sand-permission-mode-menu__footer .sand-permission-mode-menu__error { color: var(--cursor-danger); }
+.sand-permission-mode-menu__retry { justify-content: center; width: 100%; min-height: 26px; padding: 3px 7px; border: 1px solid var(--cursor-stroke-secondary); border-radius: 5px; background: var(--cursor-bg-tertiary); color: var(--cursor-text-primary); font: 11px/18px var(--cursor-font-family-sans); }
+@keyframes sand-permission-policy-shimmer { from { background-position: -100% 0; } to { background-position: 250% 0; } }
+/* Installed Electron footer collapse: preserve the icon and exact accessible label. */
+@container composer-footer (width <= 475px) { .sand-permission-selector__label { display: none; } }
+/* Installed native radii grow only when the window supports its corner shape. */
+@supports (corner-shape: superellipse(1.5)) {
+  .sand-permission-mode-menu { --sand-permission-radius-scale: 1.25; corner-shape: superellipse(1.5); }
+  .sand-permission-mode-option { corner-shape: superellipse(1.5); }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) { .sand-permission-selector__label[data-loading="true"] { background: none; -webkit-text-fill-color: currentColor; animation: none; } }
+@media (pointer: coarse) { .sand-permission-selector__trigger { min-height: 36px; } .sand-permission-mode-menu__retry { min-height: 32px; } }

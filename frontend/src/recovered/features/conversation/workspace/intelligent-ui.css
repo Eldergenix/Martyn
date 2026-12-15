@@ -1,0 +1,150 @@
+/* Unframed inline output with Cursor controls. Scope type/list rules to beat
+ * transcript prose without changing Markdown or the surrounding app shell. */
+.sand-intelligent-ui-stream {
+  display: grid;
+  gap: var(--cursor-spacing-6, 24px);
+  min-width: 0;
+  container-type: inline-size;
+  font: 400 var(--cursor-font-size-base, 13px)/var(--cursor-line-height-base, 18px) var(--cursor-font-family-sans, system-ui, sans-serif);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  color: var(--cursor-text-primary, inherit);
+}
+.sand-intelligent-ui-stream .sand-intelligent-ui {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] h3 {
+  margin: 0 0 var(--cursor-spacing-3, 12px) !important;
+  font-size: var(--cursor-font-size-lg, 14px) !important;
+  line-height: var(--cursor-line-height-lg, 22px) !important;
+  font-weight: 500 !important;
+  letter-spacing: var(--cursor-letter-spacing-lg, -.15px);
+}
+.sand-intelligent-ui-stream .sand-intelligent-ui p { margin: 0 0 var(--cursor-spacing-3, 12px); white-space: pre-wrap; }
+.sand-intelligent-ui-stream .sand-intelligent-ui p:last-child { margin-bottom: 0; }
+.sand-intelligent-ui-stream .sand-intelligent-ui small,
+.sand-intelligent-ui-stream .sand-intelligent-ui__detail {
+  color: var(--cursor-text-secondary, inherit);
+  font-size: var(--cursor-font-size-sm, 12px);
+  line-height: var(--cursor-line-height-sm, 16px);
+}
+.sand-intelligent-ui-stream .sand-intelligent-ui small { display: block; margin-top: var(--cursor-spacing-1, 4px); }
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] ul,
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] ol {
+  margin: var(--cursor-spacing-2, 8px) 0 0 !important;
+  padding: 0 0 0 20px !important;
+}
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] li + li { margin-top: var(--cursor-spacing-1, 4px) !important; }
+.sand-intelligent-ui__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: var(--cursor-spacing-4, 16px);
+  margin: 0;
+}
+.sand-intelligent-ui__metrics dt { color: var(--cursor-text-secondary, inherit); font-size: var(--cursor-font-size-sm, 12px); line-height: var(--cursor-line-height-sm, 16px); }
+.sand-intelligent-ui__metrics dd { margin: var(--cursor-spacing-1, 4px) 0 0; font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -.46px; font-variant-numeric: tabular-nums; }
+.sand-intelligent-ui__inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: var(--cursor-spacing-3, 12px); }
+.sand-intelligent-ui__inputs [data-component="field"] { display: grid; align-content: start; gap: var(--cursor-spacing-1, 4px); min-width: 0; }
+.sand-intelligent-ui__inputs [data-component="field"] > label { color: var(--cursor-text-secondary, inherit); font-size: var(--cursor-font-size-sm, 12px); line-height: var(--cursor-line-height-sm, 16px); }
+/* Cursor InputGroup owns the frame; the native input adds no second inset. */
+.sand-intelligent-ui__inputs .ui-input-group { height: 24px; min-height: 24px; align-items: center; padding: 4px 5px; border: 1px solid var(--cursor-stroke-secondary, #8884); border-radius: 6px; background: var(--cursor-bg-input-field, var(--cursor-bg-input)); transition: border-color var(--cursor-duration-normal, 150ms), background-color var(--cursor-duration-normal, 150ms); }
+.sand-intelligent-ui__inputs .ui-input-group:focus-within { border-color: var(--cursor-stroke-primary, #888); box-shadow: none; }
+.sand-intelligent-ui__inputs .ui-input-group__input { flex: 1; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; font: 400 13px/18px var(--cursor-font-family-sans, system-ui, sans-serif); letter-spacing: 0; font-variant-numeric: tabular-nums; outline: none; box-shadow: none; }
+.sand-intelligent-ui__inputs .ui-input-group__input:focus-visible { border: 0; outline: none; box-shadow: none; }
+.sand-intelligent-ui__results { display: flex; align-items: center; flex-wrap: wrap; gap: var(--cursor-spacing-3, 12px); margin-top: var(--cursor-spacing-4, 16px); padding-top: var(--cursor-spacing-3, 12px); border-top: 1px solid var(--cursor-stroke-tertiary, #8883); }
+.sand-intelligent-ui__results .sand-intelligent-ui__metrics { flex: 1; min-width: min(140px, 100%); }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__reset { flex-shrink: 0; height: 20px !important; min-height: 20px !important; padding: 0 8px !important; gap: 4px; border: 1px solid transparent !important; border-radius: 9999px !important; background: var(--cursor-bg-tertiary) !important; color: var(--cursor-text-primary) !important; font: 400 13px/18px var(--cursor-font-family-sans, system-ui, sans-serif) !important; box-shadow: none; transition: background-color var(--cursor-duration-fast, 100ms), color var(--cursor-duration-fast, 100ms), transform var(--cursor-duration-fast, 100ms); }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__reset:hover:not(:disabled) { background: var(--cursor-bg-secondary) !important; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__reset:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; box-shadow: none; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__reset:active:not(:disabled) { transform: scale(var(--ui-press-scale, .98)) !important; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__reset:disabled { opacity: 1; background: var(--cursor-control-disabled-background, var(--cursor-bg-quaternary)) !important; color: var(--cursor-control-disabled-foreground, var(--cursor-text-tertiary)) !important; }
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] .sand-intelligent-ui__checklist,
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] .sand-intelligent-ui__timeline { list-style: none; padding: 0 !important; }
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] .sand-intelligent-ui__checklist li + li { margin-top: 0 !important; }
+.sand-intelligent-ui__checklist label { display: flex; align-items: flex-start; width: 100%; box-sizing: border-box; padding: 8px; gap: var(--cursor-spacing-2, 8px); border-radius: var(--cursor-radius-base, 8px); }
+.sand-intelligent-ui__checklist label:hover { background: var(--cursor-bg-quaternary, #8881); }
+.sand-intelligent-ui__checklist label > span:last-child { flex: 1; min-width: 0; }
+.sand-intelligent-ui__checklist li[data-checked="true"] label > span:last-child { color: var(--cursor-text-secondary, inherit); }
+.sand-intelligent-ui__checklist .ui-checkbox { block-size: 14px; inline-size: 14px; flex: 0 0 14px; margin-top: 2px; }
+.sand-intelligent-ui__checklist .ui-checkbox__box { border-radius: 4px; color: var(--cursor-text-invert); }
+.sand-intelligent-ui__checklist .ui-checkbox:not([data-checked]):not([data-indeterminate]) .ui-checkbox__box { background: var(--cursor-bg-tertiary) !important; border-color: var(--cursor-stroke-primary) !important; }
+.sand-intelligent-ui__checklist label:has(input:focus-visible) .ui-checkbox__box { outline: 2px solid var(--cursor-stroke-focused, #888); outline-offset: 2px; }
+.sand-intelligent-ui__table { overflow-x: auto; max-width: 100%; border: 0; border-radius: 0; background: transparent; }
+/* Match chat specificity while also working outside the transcript. */
+:is(.cw-shell .sand-virtual-transcript .sand-message-prose, .sand-intelligent-ui-stream) .sand-intelligent-ui__table table {
+  width: 100%; margin: 0; border-collapse: collapse; text-align: left; font-size: var(--cursor-font-size-base, 13px); line-height: var(--cursor-line-height-base, 18px);
+}
+:is(.cw-shell .sand-virtual-transcript .sand-message-prose, .sand-intelligent-ui-stream) .sand-intelligent-ui__table :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--cursor-stroke-tertiary, #8883); min-width: 80px; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
+:is(.cw-shell .sand-virtual-transcript .sand-message-prose, .sand-intelligent-ui-stream) .sand-intelligent-ui__table th { color: var(--cursor-text-secondary, inherit); background: transparent; font-weight: 500; font-size: var(--cursor-font-size-sm, 12px); }
+:is(.cw-shell .sand-virtual-transcript .sand-message-prose, .sand-intelligent-ui-stream) .sand-intelligent-ui__table tbody tr:last-child td { border-bottom: 0; }
+.sand-intelligent-ui__table:focus-visible { outline: 2px solid var(--cursor-stroke-focused, #888); outline-offset: 2px; }
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] .sand-intelligent-ui__timeline li { display: grid; grid-template-columns: minmax(70px, 20%) minmax(0, 1fr); gap: var(--cursor-spacing-3, 12px); padding: 10px 0 !important; }
+.sand-intelligent-ui-stream .sand-intelligent-ui[data-ui-type] .sand-intelligent-ui__timeline li + li { margin-top: 0 !important; border-top: 1px solid var(--cursor-stroke-tertiary, #8883); }
+.sand-intelligent-ui__time { color: var(--cursor-text-secondary, inherit); font-size: var(--cursor-font-size-sm, 12px); font-variant-numeric: tabular-nums; }
+.sand-intelligent-ui__chart { display: grid; gap: var(--cursor-spacing-3, 12px); }
+.sand-intelligent-ui__chart-row { display: grid; grid-template-columns: minmax(55px, 25%) minmax(25px, 1fr) minmax(45px, auto); gap: var(--cursor-spacing-2, 8px); align-items: center; font-size: var(--cursor-font-size-sm, 12px); }
+.sand-intelligent-ui__chart-track { position: relative; height: 12px; border-radius: var(--cursor-radius-sm, 4px); background: var(--cursor-bg-quaternary, #8881); }
+.sand-intelligent-ui__chart-bar { position: absolute; top: 0; bottom: 0; min-width: 0; border-radius: var(--cursor-radius-sm, 4px); background: var(--cursor-accent, #888); }
+.sand-intelligent-ui__chart-bar[data-negative] { opacity: .6; }
+.sand-intelligent-ui__chart-zero { position: absolute; height: 100%; border-left: 1px solid var(--cursor-stroke-secondary, #8884); }
+.sand-intelligent-ui__chart-value { text-align: right; font-variant-numeric: tabular-nums; }
+.sand-intelligent-ui__pending { padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--cursor-text-secondary, inherit); font-size: var(--cursor-font-size-sm, 12px); }
+.sand-intelligent-ui__group, .sand-intelligent-ui__panel { display: grid; gap: 24px; min-width: 0; }
+.sand-intelligent-ui__panel[hidden] { display: none !important; }
+.sand-intelligent-ui__grid { display: grid; gap: 24px; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sand-intelligent-ui__grid[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 520px) { .sand-intelligent-ui__grid, .sand-intelligent-ui__grid[data-columns="3"] { grid-template-columns: minmax(0, 1fr); } }
+.sand-intelligent-ui__tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+/* Cursor Glass Pill. The theme owner otherwise changes selected tab strokes. */
+html[data-theme] .sand-intelligent-ui-stream button.sand-intelligent-ui__tab,
+.sand-intelligent-ui-stream button.sand-intelligent-ui__tab {
+  height: 30px !important; min-height: 30px !important; padding: 6px 10px !important;
+  border: 1px solid var(--cursor-stroke-secondary) !important; border-radius: 9999px !important;
+  background: transparent !important; color: var(--cursor-text-secondary) !important;
+  font: 400 13px/16px var(--cursor-font-family-sans, system-ui, sans-serif) !important; box-shadow: none !important;
+}
+html[data-theme] .sand-intelligent-ui-stream button.sand-intelligent-ui__tab:is(:hover, [aria-selected="true"]),
+.sand-intelligent-ui-stream button.sand-intelligent-ui__tab:is(:hover, [aria-selected="true"]) { background: var(--cursor-bg-tertiary) !important; color: var(--cursor-text-primary) !important; border-color: var(--cursor-stroke-secondary) !important; }
+html[data-theme] .sand-intelligent-ui-stream button.sand-intelligent-ui__tab:focus-visible,
+.sand-intelligent-ui-stream button.sand-intelligent-ui__tab:focus-visible { outline: 2px solid var(--cursor-stroke-focused) !important; outline-offset: 1px !important; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__action {
+  height: 24px !important; min-height: 24px !important; padding: 0 10px !important; gap: 4px;
+  border: 1px solid transparent !important; border-radius: 9999px !important;
+  background: var(--cursor-bg-tertiary) !important; color: var(--cursor-text-primary) !important;
+  font: 400 13px/18px var(--cursor-font-family-sans, system-ui, sans-serif) !important; box-shadow: none;
+  transition: background-color 100ms, transform 100ms;
+}
+.sand-intelligent-ui-stream button.sand-intelligent-ui__action:hover:not(:disabled) { background: var(--cursor-bg-secondary) !important; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__action:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; box-shadow: none; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__action:active:not(:disabled) { transform: scale(var(--ui-press-scale, .98)) !important; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__action:disabled { opacity: 1; background: var(--cursor-control-disabled-background, var(--cursor-bg-quaternary)) !important; color: var(--cursor-control-disabled-foreground, var(--cursor-text-tertiary)) !important; }
+.sand-intelligent-ui__feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.sand-intelligent-ui__feedback [role="alert"] { flex-basis: 100%; }
+.sand-intelligent-ui__input { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.sand-intelligent-ui-stream input.sand-intelligent-ui__slider { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 16px; min-height: 16px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; box-shadow: none; }
+.sand-intelligent-ui__slider::-webkit-slider-runnable-track { height: 6px; border-radius: 2px; background: var(--cursor-stroke-tertiary); }
+.sand-intelligent-ui__slider::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4px; border: 1px solid var(--cursor-stroke-primary); border-radius: 9999px; background: var(--cursor-text-primary); transition: transform var(--cursor-duration-fast, 100ms) ease-out; }
+.sand-intelligent-ui__slider::-moz-range-track { height: 6px; border-radius: 2px; background: var(--cursor-stroke-tertiary); }
+.sand-intelligent-ui__slider::-moz-range-thumb { width: 14px; height: 14px; box-sizing: border-box; border: 1px solid var(--cursor-stroke-primary); border-radius: 9999px; background: var(--cursor-text-primary); }
+.sand-intelligent-ui-stream input.sand-intelligent-ui__slider:focus-visible { outline: none; }
+.sand-intelligent-ui__slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-intelligent-ui__slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-intelligent-ui__slider:active::-webkit-slider-thumb { transform: scale(1.05); }
+.sand-intelligent-ui__slider:disabled { opacity: .5; cursor: default; }
+.sand-intelligent-ui__inputs .ui-input-group[data-invalid] { border-color: var(--cursor-stroke-red-primary, #c65858); }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__disclosure { justify-content: flex-start; height: 24px !important; min-height: 24px !important; width: max-content; max-width: 100%; padding: 4px 5px !important; border: 1px solid transparent !important; border-radius: 6px !important; background: transparent !important; color: var(--cursor-text-primary) !important; font: 400 13px/18px var(--cursor-font-family-sans, system-ui, sans-serif) !important; box-shadow: none; }
+.sand-intelligent-ui__disclosure > span { display: flex; align-items: center; gap: 6px; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__disclosure:hover { background: var(--cursor-bg-tertiary) !important; }
+.sand-intelligent-ui-stream button.sand-intelligent-ui__disclosure:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-intelligent-ui__disclosure + .sand-intelligent-ui__panel:not([hidden]) { margin-top: 12px; }
+.sand-intelligent-ui__data-label { display: block; margin: -4px 0 12px; color: var(--cursor-text-secondary); font: 400 12px/16px var(--cursor-font-family-sans, system-ui, sans-serif); }
+.sand-intelligent-ui__pending { display: flex; align-items: center; gap: 8px; line-height: 16px; }
+.sand-intelligent-ui__skeleton { flex: 0 0 64px; height: 4px; border-radius: 2px; background: var(--cursor-bg-tertiary); }
+.sand-intelligent-ui__error { color: var(--cursor-text-secondary); font: 400 12px/16px var(--cursor-font-family-sans, system-ui, sans-serif); }
+.sand-intelligent-ui__sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

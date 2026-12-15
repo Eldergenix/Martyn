@@ -1,0 +1,91 @@
+.sand-hidden-chats-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+.sand-hidden-chats-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  max-height: min(680px, calc(100dvh - 32px));
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--cursor-text-primary);
+  background: var(--cursor-bg-elevated);
+  border: 1px solid var(--cursor-stroke-secondary);
+  border-radius: var(--cursor-radius-xl, 12px);
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--cursor-font-size-base, 13px);
+  line-height: var(--cursor-line-height-base, 18px);
+  letter-spacing: var(--cursor-letter-spacing-base, -.08px);
+  outline: none;
+}
+
+.sand-hidden-chats-dialog,
+.sand-hidden-chats-dialog * { box-sizing: border-box; }
+
+.sand-hidden-chats__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 1px solid var(--cursor-stroke-tertiary);
+}
+
+.sand-hidden-chats__heading { min-width: 0; }
+.sand-hidden-chats__heading h2 {
+  margin: 0;
+  font-size: var(--cursor-font-size-lg, 15px);
+  line-height: var(--cursor-line-height-lg, 24px);
+  letter-spacing: var(--cursor-letter-spacing-lg, -.24px);
+  font-weight: var(--cursor-font-weight-normal, 400);
+}
+.sand-hidden-chats__heading p { margin: 6px 0 0; color: var(--cursor-text-secondary); text-wrap: pretty; }
+
+.sand-hidden-chats__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+.sand-hidden-chats__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sand-hidden-chats__row { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; border-radius: 8px; }
+
+.sand-hidden-chats__open,
+.sand-hidden-chats__unhide,
+.sand-hidden-chats__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--cursor-radius-full, 9999px);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.sand-hidden-chats__open { flex: 1; justify-content: flex-start; gap: 10px; min-width: 0; min-height: 44px; padding: 8px 12px; text-align: left; }
+.sand-hidden-chats__avatar { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; font-size: var(--cursor-font-size-xs, 11px); font-weight: 500; }
+.sand-hidden-chats__avatar[data-fallback] { color: var(--cursor-text-secondary); background: var(--cursor-bg-tertiary); border-radius: 8px; }
+.sand-hidden-chats__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sand-hidden-chats__unhide { flex-shrink: 0; min-height: 28px; padding: 4px 12px; color: var(--cursor-text-secondary); background: var(--cursor-bg-tertiary); font-size: var(--cursor-font-size-sm, 12px); }
+.sand-hidden-chats__close { flex-shrink: 0; width: 28px; height: 28px; margin: -2px -4px 0 0; padding: 0; color: var(--cursor-text-secondary); }
+.sand-hidden-chats__unhide,
+.sand-hidden-chats__close { transition: transform 120ms cubic-bezier(.23, 1, .32, 1); }
+.sand-hidden-chats__unhide:active,
+.sand-hidden-chats__close:active { transform: scale(.97); }
+.sand-hidden-chats-dialog button:focus-visible { outline: none; color: var(--cursor-text-primary); background: var(--cursor-bg-tertiary); box-shadow: inset 0 0 0 1px var(--cursor-stroke-secondary); }
+
+.sand-hidden-chats__empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 180px; padding: 32px 16px; color: var(--cursor-text-secondary); text-align: center; }
+@media (hover: hover) and (pointer: fine) {
+  .sand-hidden-chats__row:hover { background: var(--cursor-bg-tertiary); }
+  .sand-hidden-chats__unhide:hover { color: var(--cursor-text-primary); background: var(--cursor-bg-secondary); }
+  .sand-hidden-chats__close:hover { color: var(--cursor-text-primary); background: var(--cursor-bg-tertiary); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sand-hidden-chats__unhide,
+  .sand-hidden-chats__close { transition: none; transform: none; }
+}

@@ -1,0 +1,14 @@
+# Build/cache output — excluded from Cursor indexing (added 2026-10-19 storage cleanup)
+.cache/
+.build/
+.artifacts/
+dist/
+node_modules/
+Pods/
+DerivedData/
+target/
+.next/
+.turbo/
+*.xcarchive/
+*.tar.gz
+*.dSYM/

@@ -1,0 +1,3 @@
+/* khc/Ahc: shared 14px identity; the side panel explicitly expands it to 24px. */
+.praxa-subagent-panel__identity-glyph { display: block; flex: 0 0 14px; width: 14px; height: 14px; background: var(--praxa-subagent-glyph-dark) center / contain no-repeat; }
+:where([data-theme="light"], [data-theme="cursor-light"]) .praxa-subagent-panel__identity-glyph { background-image: var(--praxa-subagent-glyph-light); }

@@ -1,0 +1,39 @@
+/* Installed Jt/dxi/mxi/fxi confirmation geometry with the current Cursor material. */
+.sand-permission-full-access.sand-permission-full-access { --sand-permission-radius-scale: 1; overflow-y: auto; padding: 0; border-radius: calc(20px * var(--sand-permission-radius-scale)); color: var(--cursor-text-primary); font-family: var(--cursor-font-family-sans); }
+/* Jt's default dialog has a .5px outer ring; retain the shared Cursor shadow. */
+.sand-permission-full-access.sand-permission-full-access.sand-alert-dialog { border: 0; box-shadow: 0 0 0 .5px var(--cursor-stroke-secondary), var(--praxa-modal-shadow, 0 16px 48px rgb(0 0 0 / .24), 0 2px 8px rgb(0 0 0 / .1)); }
+.sand-permission-full-access__body { display: flex; flex-direction: column; width: 100%; padding: 20px; margin: 0; }
+.sand-permission-full-access__section { display: flex; flex-direction: column; width: 100%; }
+.sand-permission-full-access__section:not(:first-child) { padding-top: 12px; }
+.sand-permission-full-access .sand-permission-full-access__section h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--cursor-text-primary); font: 590 20px/28px var(--cursor-font-family-sans); letter-spacing: normal; }
+.sand-permission-full-access h2 > svg { flex-shrink: 0; }
+.sand-permission-full-access .sand-permission-full-access__description p { margin: 0; color: var(--cursor-text-tertiary, var(--cursor-text-secondary)); font: 400 14px/21px var(--cursor-font-family-sans); letter-spacing: normal; text-wrap: pretty; }
+.sand-permission-full-access .sand-permission-full-access__description p + p { margin-top: 8px; }
+.sand-permission-full-access__capabilities { padding: 12px 16px; border-radius: calc(16px * var(--sand-permission-radius-scale)); background: color-mix(in srgb, var(--cursor-text-primary) 5%, transparent); }
+.sand-permission-full-access__capability { display: flex; align-items: center; gap: 12px; padding-block: 8px; border-bottom: 1px solid color-mix(in srgb, var(--cursor-stroke-secondary) 70%, transparent); }
+.sand-permission-full-access__capability:first-child { padding-top: 0; }
+.sand-permission-full-access__capability:last-child { padding-bottom: 0; border-bottom: 0; }
+.sand-permission-full-access__capability > svg { flex-shrink: 0; }
+.sand-permission-full-access [data-permission-icon="terminal"] > path:first-child { fill: #bebebe; }
+[data-theme="cursor-light"] .sand-permission-full-access [data-permission-icon="terminal"] > path:first-child { fill: #4d4d4d; }
+.sand-permission-full-access__capability > div { min-width: 0; }
+.sand-permission-full-access .sand-permission-full-access__capability h3 { margin: 0; font: 590 12px/1.42857143 var(--cursor-font-family-sans); }
+.sand-permission-full-access .sand-permission-full-access__capability p { margin: 0; color: var(--cursor-text-tertiary, var(--cursor-text-secondary)); font: 11px/1.33333333 var(--cursor-font-family-sans); text-wrap: pretty; }
+.sand-permission-full-access .sand-permission-full-access__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; padding: 0; border: 0; }
+.sand-permission-full-access__actions .sand-permission-full-access__action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; height: auto; padding: 8px 20px; border: 1px solid transparent; border-radius: 9999px; font: 400 14px/18px var(--cursor-font-family-sans); cursor: pointer; }
+.sand-permission-full-access__action > span { display: inline-flex; align-items: center; gap: 4px; }
+.sand-permission-full-access .sand-permission-full-access__action[data-variant="secondary"] { background: color-mix(in srgb, var(--cursor-text-primary) 5%, transparent); color: var(--cursor-text-primary); }
+.sand-permission-full-access .sand-permission-full-access__action[data-variant="secondary"]:hover:not(:disabled) { background: color-mix(in srgb, var(--cursor-text-primary) 10%, transparent); }
+.sand-permission-full-access .sand-permission-full-access__action[data-sentiment="danger"] { background: color-mix(in srgb, var(--cursor-danger) 10%, transparent); color: var(--cursor-danger); }
+.sand-permission-full-access .sand-permission-full-access__action[data-sentiment="danger"]:hover:not(:disabled) { background: color-mix(in srgb, var(--cursor-danger) 20%, transparent); }
+.sand-permission-full-access__action:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.sand-permission-full-access__action:disabled { cursor: default; opacity: .4; }
+.sand-permission-full-access .sand-permission-full-access__feedback { margin: 12px 0 0; color: var(--cursor-danger); font: 12px/18px var(--cursor-font-family-sans); }
+.sand-permission-full-access .sand-permission-full-access__feedback[role="status"] { color: var(--cursor-text-secondary); }
+.sand-permission-full-access__help { margin: 0; padding: 0; border: 0; background: transparent; color: var(--cursor-accent); font: inherit; cursor: pointer; }
+.sand-permission-full-access__help:hover { text-decoration: underline; text-underline-offset: 2px; }
+.sand-permission-full-access__help:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; border-radius: 2px; }
+@supports (corner-shape: superellipse(1.5)) {
+  .sand-permission-full-access.sand-permission-full-access { --sand-permission-radius-scale: 1.25; corner-shape: superellipse(1.5); }
+  .sand-permission-full-access__capabilities { corner-shape: superellipse(1.5); }
+}

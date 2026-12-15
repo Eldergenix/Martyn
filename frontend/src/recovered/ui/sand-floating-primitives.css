@@ -1,0 +1,117 @@
+/*
+ * Shared floating styling is intentionally limited to immutable component
+ * markers. Placement and collision are computed by the leaf; tokens are
+ * supplied by runtime-theme-token-installer.ts.
+ * @evidence src/app/dist/renderer/assets/index-UbX-y3il.js#byteOffset=424809
+ * @evidence src/app/dist/renderer/assets/index-UbX-y3il.js#byteOffset=401471
+ * @evidence src/app/dist/renderer/assets/index-UbX-y3il.js#byteOffset=580465
+ * @evidence src/app/dist/renderer/assets/index-lCyB53CO.css#byteOffset=54293
+ */
+
+.ui-menu__content,
+.ui-menu__tooltip {
+  box-sizing: border-box;
+  color: var(--cursor-text-primary);
+  font-family: inherit;
+  font-size: var(--cursor-font-size-base);
+  line-height: var(--cursor-line-height-base);
+  outline: none;
+}
+
+.ui-menu__content {
+  background: var(--cursor-bg-elevated);
+  border: 1px solid var(--cursor-stroke-secondary);
+  border-radius: var(--cursor-radius-lg);
+  box-shadow: var(--cursor-box-shadow-lg);
+  min-width: 160px;
+  padding: var(--cursor-spacing-1);
+}
+
+/* The tooltip frame is transparent; duotone-tooltip.css paints the surface. */
+.ui-menu__tooltip {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  pointer-events: none;
+}
+
+.ui-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-menu__row {
+  align-items: center;
+  border-radius: var(--cursor-radius-base);
+  cursor: pointer;
+  display: flex;
+  gap: var(--cursor-spacing-2);
+  min-height: var(--cursor-height-base);
+  padding: 0 var(--cursor-spacing-2);
+  color: var(--cursor-text-primary);
+  outline: none;
+}
+
+.ui-menu__row[aria-disabled="true"] {
+  color: var(--cursor-text-tertiary);
+  cursor: default;
+  opacity: .56;
+}
+
+.ui-menu__row:hover:not([aria-disabled="true"]),
+.ui-menu__row:focus-visible:not([aria-disabled="true"]) {
+  background: var(--cursor-bg-hover);
+  color: var(--cursor-text-primary);
+}
+
+.ui-menu__row[aria-selected="true"] {
+  background: var(--cursor-bg-selected);
+}
+
+/* A restricted option can explain its state without becoming actionable. */
+.ui-menu__row[data-focusable-when-disabled="true"]:focus-visible {
+  background: var(--cursor-bg-hover);
+  outline: 1px solid var(--cursor-stroke-focused);
+  outline-offset: -1px;
+}
+
+.ui-menu__backdrop {
+  background: transparent;
+  inset: 0;
+  position: fixed;
+  z-index: 3999;
+}
+
+[data-sand-floating-surface][popover]::backdrop,
+.ui-menu__backdrop[popover]::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+
+.ui-menu__layout {
+  display: contents;
+}
+
+/* Retain native form submission/required semantics without a second control. */
+.ui-select-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu__content,
+  .ui-menu__tooltip {
+    transition-duration: 0ms;
+  }
+}

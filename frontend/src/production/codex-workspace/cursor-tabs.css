@@ -1,0 +1,24 @@
+@import "../../recovered/ui/theme-tabs.css";
+
+/* The shared capsule owns tab material. Task tabs keep their measured widths,
+ * close targets, drag/reorder controls, overflow and rename geometry.
+ */
+html[data-theme] .praxa-tabs.cw-right-workspace__tab-scroller { height: 100%; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab { height: var(--praxa-tab-height); border-radius: 9999px; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab::before { content: none !important; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs .cw-right-workspace__tab-button {
+  height: 100% !important;
+  min-height: 0 !important;
+  justify-content: flex-start;
+  padding: 4px 12px !important;
+}
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs .cw-right-workspace__tab[data-closable]:is([data-selected],:hover,:focus-within) .cw-right-workspace__tab-button { padding-inline-end: 30px !important; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab-separator { display: none; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab-icon { flex-basis: 14px; width: 14px; height: 14px; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab-icon > :is(svg,img) { width: 14px; height: 14px; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab-rename input { font-size: var(--praxa-tab-font-size); }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab-close { border-radius: 9999px; filter: blur(2px); transition: opacity 150ms ease, filter 150ms ease; }
+html[data-theme] .praxa-tabs .cw-right-workspace__tab:is([data-selected],:hover,:focus-within) .cw-right-workspace__tab-close { filter: blur(0); }
+@media (hover: none) {
+  html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs .cw-right-workspace__tab[data-closable] .cw-right-workspace__tab-button { padding-inline-end: 30px !important; }
+}

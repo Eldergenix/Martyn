@@ -1,0 +1,187 @@
+/* Content surfaces use Codex's quiet edge and shadow treatment. Keep the
+ * existing border box, radii and materials; buttons and their visual children
+ * retain their own borders, including selected and pressed states. This shares
+ * the control layer so recovered StyleX !important rules cannot restore the
+ * previous neutral strokes. */
+@layer praxa-desktop-controls {
+  /* Fields keep a conventional border. Only the unfocused, valid state changes;
+   * focus rings, validation, checkboxes, radios and color controls stay local. */
+  html[data-theme] :is(
+    .ui-input-group__input, .ui-input-group__textarea,
+    :is(.cw-page, .cw-data-dialog, .sand-settings-dialog, .cw-agent-create,
+      .cw-agent-setup, .cw-canonical-vault, .cw-scheduled-details, .sand-learning,
+      .sand-trigger-card, .sand-agent-settings, .sand-channel-row,
+      .sp-dialog, .sp-image-creator, .spaces-share-dialog,
+      .spaces-editor-dialog__form, .spaces-editor__comment-form,
+      .spaces-conflict__versions, .codex-plugin-detail, .codex-skill-dialog,
+      .sand-feedback-dialog, .calendar-collection-dialog,
+      .praxa-local-bridge__browser-sites, .cw-studio-shot-fields,
+      .cw-studio-direction-text-preview, .cw-studio-prompt-dialog,
+      .cw-studio-working-recovery, .cw-file-code__navigation)
+      :is(input:not([type]), input[type="text"], input[type="search"],
+        input[type="url"], input[type="email"], input[type="password"],
+        input[type="number"], input[type="datetime-local"], input[type="date"],
+        input[type="time"], textarea, select)
+  ):not(.praxa-theme-picker__input):not(.cw-workspace-page__editor):not(.ui-select-native):not(:where([type="checkbox"], [type="radio"], [type="range"], [type="color"],
+      [type="button"], [type="submit"], [type="reset"], [type="file"])):not(:where(.cw-data-search, .codex-plugins-search, .sand-settings-search,
+      .cw-studio-search, .sp-search, .cw-drive-search, .cw-files-search,
+      .cw-studio-asset-browser-search, .cw-studio-calendar-search,
+      .cw-studio-canvas-search, .calendar-search, .cw-agent-create__search) input):not(:is(:focus, :focus-within, [aria-invalid="true"], [data-invalid])):not(:where(button, button *, [role="button"], [role="button"] *,
+      .sand-kit-button, .sand-kit-button *, .ui-select-trigger, .ui-select-trigger *)) {
+    border-color: var(--codex-surface-border) !important;
+  }
+
+  /* Search and compound fields own their edge; their borderless inputs do not. */
+  html[data-theme] :is(
+    .cw-data-search, .codex-plugins-search, .sand-settings-search,
+    .cw-studio-search, .sp-search, .cw-drive-search, .cw-files-search,
+    .sand-plugins__search, .cw-studio-asset-browser-search,
+    .cw-studio-calendar-search, .cw-studio-canvas-search, .calendar-search,
+    .cw-agent-create__search, .cw-project-name-input,
+    .spaces-share__invite-fields, .praxa-theme-picker__field,
+    .sand-intelligent-ui__inputs .ui-input-group, .cw-studio-fixed-setting
+  ):not(:is(:focus, :focus-within, [aria-invalid="true"], [data-invalid])):not(:where(button, button *, [role="button"], [role="button"] *,
+      .sand-kit-button, .sand-kit-button *, .ui-select-trigger, .ui-select-trigger *)) {
+    border-color: var(--codex-surface-border) !important;
+    box-shadow: none !important;
+  }
+
+  /* Static cards, code and media frames. Do not turn every descendant into a
+   * card: in particular, code inside a code frame stays borderless. */
+  html[data-theme] :is(
+    .sand-message-code-block.sand-code-figure[data-markdown-copy="code-block"],
+    .cw-file-markdown .sand-code-figure,
+    .cw-workspace-page__preview .sand-code-figure,
+    .spaces-editor__prose pre,
+    .sand-tool-result, .sand-widget,
+    .praxa-provider-settings__card, .praxa-provider-settings__usage,
+    .praxa-settings-integrations__table-scroll,
+    .praxa-settings-integrations__tools, .praxa-settings-integrations__empty,
+    .sand-auto-review-rules-table, .sand-memory__item,
+    .praxa-appearance__preview, .sand-agent-settings__card,
+    .sand-learning__card, .sand-channel-row,
+    .cw-agent-setup__card, .cw-agent-setup__import-card,
+    .cw-agent-setup__hero:not(.is-ready), .cw-agent-create__appearance,
+    .cw-canonical-vault__pending, .cw-canonical-vault__totp-setup,
+    .cw-project-membership .cw-project-chat-picker,
+    .cw-schedule-settings, .cw-schedule-form .cw-schedule-owner,
+    .sp-creation-job, .sp-site-content, .sp-site-empty blockquote,
+    .sp-site-public-link, .sp-site-hosting-status:not(.needs-attention),
+    .cw-file-pdf__page,
+    .cw-studio-canvas-job, .cw-studio-canvas-stage,
+    .cw-studio-creative-card:not([data-active="true"]),
+    .cw-studio-creative-save-summary, .cw-studio-example-card,
+    .cw-studio-remix-preview, .cw-studio-asset-compare-tray,
+    .cw-studio-asset-compare-stage, .cw-studio-reference-order > li,
+    .cw-studio-campaign-brief, .cw-studio-url-import,
+    .cw-studio-social-card, .cw-studio-social-grid,
+    .cw-studio-post-preview-checks, .cw-studio-calendar-grid,
+    .cw-studio-calendar-week-scroll, .cw-studio-calendar-month-agenda
+  ):not(:where(button, button *, a, a *, [role="button"], [role="button"] *,
+      [role="switch"], [role="radio"], .sand-kit-button, .sand-kit-button *,
+      .cw-button, .cw-button *, .cw-data-button, .cw-data-button *)):not(:is(:focus-visible, [aria-invalid="true"], [data-invalid],
+      [data-selected="true"], [aria-selected="true"], .is-error)) {
+    border-color: transparent !important;
+    box-shadow: var(--codex-shadow-card) !important;
+  }
+
+  /* Small neutral frames have an edge without the lift of a content card. */
+  html[data-theme] :is(
+    .sand-memory__empty, .cw-studio-library-empty,
+    .cw-studio-asset-browser-empty, .cw-studio-calendar-empty,
+    .cw-studio-asset-compare-slot, .cw-studio-reference-order-thumb,
+    .cw-studio-board-example > img,
+    .cw-studio-board-example > .cw-studio-media-fallback,
+    .cw-studio-canvas-empty > span, .cw-studio-empty-glyph,
+    .sp-site-empty-icon, .codex-skill-preview-logo,
+    .cw-studio-family-tabs, .cw-studio-segmented,
+    .cw-studio-asset-layout, .cw-studio-canvas-layout,
+    .cw-studio-calendar-views, .cw-studio-post-preview-switch,
+    .calendar-view-switch, .cw-workspace-page__modes
+  ):not(:where(button, button *, a, a *, [role="button"], [role="button"] *,
+      .sand-kit-button, .sand-kit-button *, .cw-button, .cw-button *,
+      .cw-data-button, .cw-data-button *)) {
+    border-color: transparent !important;
+    box-shadow: 0 0 0 var(--codex-surface-hairline) var(--codex-surface-border-subtle) !important;
+  }
+
+  /* Real content dividers only. Preserve which edges exist at each breakpoint;
+   * a side whose border-style is none stays absent. */
+  html[data-theme] :is(
+    :is(.sand-settings-group, .sand-composer-preferences) > .sand-settings-row + .sand-settings-row,
+    .sand-hidden-settings__row, .sand-keyboard-settings dl > div,
+    .praxa-appearance__row, .sand-browser-settings__row,
+    .sand-personalization__footer, .praxa-provider-settings__confirm,
+    .praxa-settings-integrations__section,
+    .praxa-settings-integrations__tools > label + label,
+    .praxa-settings-integrations__table tbody :is(th, td),
+    .sand-auto-review-rule + .sand-auto-review-rule,
+    .sand-auto-review-rule + [role="rowgroup"] .sand-auto-review-rule:first-child,
+    .praxa-local-bridge__folders > li,
+    .cw-agent-setup__service + .cw-agent-setup__service,
+    .cw-agent-setup__imports li, .cw-agent-setup__summary > div + div,
+    .cw-canonical-vault__item, .cw-praxa-connections__details > div,
+    .codex-plugin-detail-section-heading,
+    .codex-plugin-detail section[aria-label="Accounts"] > h3,
+    .cw-schedule-settings .cw-schedule-setting + .cw-schedule-setting,
+    .cw-schedule-settings .cw-schedule-custom,
+    .sp-table-heading, .sp-item, .spaces-editor__comment,
+    .spaces-share__general, .sp-site-source-label, .sp-site-public-state,
+    .cw-drive-list-heading, .cw-space-list-heading,
+    .cw-space-files--list .cw-space-file,
+    .cw-project-list__heading, .cw-project,
+    .cw-file-preview__location, .cw-file-preview__viewbar,
+    .cw-file-table__tabs, .cw-file-table footer,
+    .cw-workspace-page__footer, .sand-cursor-agent-card__details,
+    .sand-intelligent-ui__results,
+    .sand-intelligent-ui__timeline li + li,
+    .cw-document-search li,
+    .cw-studio-asset-activity, .cw-studio-asset-activity-row,
+    .cw-studio-inspector-media-toolbar,
+    .cw-studio-inspector-details-scroll > section,
+    .cw-studio-inspector-next, .cw-studio-canvas-job-actions,
+    .cw-studio-canvas-prompt, .cw-studio-canvas-filmstrip,
+    .cw-studio-creation-bar, .cw-studio-output-tabs,
+    .cw-studio-creative-actions, .cw-studio-look-toolbar,
+    .cw-studio-output-settings, .cw-studio-appearance-panel,
+    .cw-studio-character-advanced, .cw-studio-input-picker-toolbar,
+    .cw-studio-remix-next, .cw-studio-explore-heading,
+    .cw-studio-board-bar, .cw-studio-board-picker-list,
+    .cw-studio-social-carousel, .cw-studio-post-preview-checks > p,
+    .cw-studio-post-review > .cw-studio-post-history,
+    .cw-studio-prompt-companion > section,
+    .cw-studio-shot-planner, .cw-studio-prompt-notice,
+    .cw-studio-reference-filters, .cw-studio-reference-selection,
+    .cw-studio-reference-order-actions, .cw-studio-direction-tabs,
+    .cw-studio-campaign-details, .cw-studio-job,
+    .cw-studio-publish-panel, .cw-studio-operation-note,
+    .cw-studio-campaign-metrics, .cw-studio-bot-shortcut,
+    .cw-studio-landing-steps,
+    .cw-studio-calendar-agenda-day + .cw-studio-calendar-agenda-day,
+    .cw-studio-calendar-week-day + .cw-studio-calendar-week-day,
+    .cw-studio-calendar-event--detailed > .cw-studio-calendar-event-status,
+    .cw-calendar-editor-group, .cw-calendar-editor-footer
+  ):not(:where(button, button *, a, a *, [role="button"], [role="button"] *,
+      .sand-kit-button, .sand-kit-button *, .cw-button, .cw-button *,
+      .cw-data-button, .cw-data-button *)) {
+    border-color: var(--codex-surface-border-subtle) !important;
+    border-width: var(--codex-surface-hairline) !important;
+  }
+
+  /* Tables and document rules remain flat, including generated rich content. */
+  html[data-theme] :is(
+    .sand-markdown-table__table th.sand-markdown-table__cell,
+    .sand-markdown-table__table tr:not(:last-child) td.sand-markdown-table__cell,
+    .cw-file-markdown :is(th, td), .cw-file-table :is(th, td),
+    .cw-workspace-page__preview :is(th, td),
+    .spaces-editor__prose :is(th, td, hr),
+    .sand-native-ui__table :is(th, td),
+    .sand-intelligent-ui__table :is(th, td),
+    .cw-studio-calendar-grid td
+  ):not(:where(button, button *, a, a *, [role="button"], [role="button"] *,
+      .sand-kit-button, .sand-kit-button *, .cw-button, .cw-button *,
+      .cw-data-button, .cw-data-button *)) {
+    border-color: var(--codex-surface-border-subtle) !important;
+    border-width: var(--codex-surface-hairline) !important;
+  }
+}

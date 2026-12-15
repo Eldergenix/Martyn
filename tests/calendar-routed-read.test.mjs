@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+const temporary = await mkdtemp(path.join(os.tmpdir(), 'praxa-calendar-read-'));
+const output = path.join(temporary, 'routed.mjs');
+await build({ entryPoints: ['source/node-agent-coordinator/routed-calendar.ts'], outfile: output, bundle: true, format: 'esm', platform: 'node', target: 'node22' });
+const { createRoutedCalendar } = await import(pathToFileURL(output));
+test.after(() => rm(temporary, { recursive: true, force: true }));
+const event = (overrides = {}) => ({ id: 'booking-1', calendarId: 'home', title: 'Booking', start: '2026-03-07T10:00:00Z', end: '2026-03-08T10:00:00Z', allDay: true, timeZone: 'Pacific/Kiritimati', location: '', notes: '', url: '', kind: 'booking', recurrence: 'none', repeatUntil: null, alertMinutes: null, availability: 'busy', attendees: [], updatedAt: '2026-03-01T12:00:00Z', ...overrides });
+function reader(events) {
+  let calls = 0;
+  const routed = createRoutedCalendar({ accountScope: 'account', agentId: 'agent', turnId: 'turn', signal: new AbortController().signal, assertCurrent() {}, dispatchRemote: async () => { calls++; return { calendars: [{ id: 'home', name: 'Home', color: '#112233' }], events }; } });
+  return { list: args => routed.execute(routed.tools.find(t => t.name === 'praxa_calendar_list'), args, 'call'), calls: () => calls };
+}
+test('date-specific tools find floating all-day bookings across zones and retain canonical edit identity', async () => {
+  const read = reader([event()]);
+  const range = { timeMin: '2026-03-09T10:00:00Z', timeMax: '2026-03-09T11:00:00Z', timeZone: 'Etc/GMT+12' };
+  const result = await read.list(range);
+  assert.equal(result.occurrences.length, 1);
+  assert.equal(result.occurrences[0].occurrenceStart, '2026-03-07T10:00:00.000Z');
+  assert.equal(result.occurrences[0].displayStart, '2026-03-08T12:00:00.000Z');
+  assert.equal(result.occurrences[0].displayEnd, '2026-03-09T12:00:00.000Z');
+  assert.equal((await read.list({ ...range, timeZone: 'UTC' })).occurrences.length, 0);
+  assert.equal((await read.list({ timeMin: '2026-03-09T12:00:00Z', timeMax: '2026-03-09T13:00:00Z', timeZone: range.timeZone })).occurrences.length, 0);
+  const calls = read.calls();
+  await assert.rejects(read.list({ ...range, timeZone: 'Mars/Olympus' }), /IANA timezone/);
+  assert.equal(read.calls(), calls);
+});
+test('lists page series and occurrences explicitly and find exact external booking identities', async () => {
+  const events = Array.from({ length: 53 }, (_, index) => event({ id: `event-${String(index).padStart(2, '0')}`, source: { provider: 'hotel', id: `confirmation-${index}` } }));
+  const read = reader(events);
+  const first = await read.list({});
+  assert.equal(first.events.length, 50); assert.equal(first.total, 53); assert.equal(first.nextOffset, 50);
+  const second = await read.list({ offset: first.nextOffset });
+  assert.equal(second.events.length, 3); assert.equal(second.nextOffset, null);
+  assert.equal(new Set([...first.events, ...second.events].map(e => e.id)).size, 53);
+  const exact = await read.list({ sourceProvider: 'hotel', sourceId: 'confirmation-4' });
+  assert.equal(exact.events.length, 1); assert.equal(exact.events[0].id, 'event-04');
+  assert.equal((await read.list({ query: 'confirmation-4' })).events.length, 11);
+  const detached = reader([event({ id: 'series', source: { provider: 'hotel', id: 'same' } }), event({ id: 'detached', source: { provider: 'hotel', id: 'same', occurrenceStart: '2026-03-07T10:00:00.000Z' } })]);
+  const instance = await detached.list({ sourceProvider: 'hotel', sourceId: 'same', sourceOccurrenceStart: '2026-03-07T05:00:00-05:00' });
+  assert.deepEqual(instance.events.map(e => e.id), ['detached']);
+  const range = await read.list({ timeMin: '2026-03-08T00:00:00Z', timeMax: '2026-03-09T00:00:00Z', limit: 2, offset: 2 });
+  assert.equal(range.occurrences.length, 2); assert.equal(range.events.length, 2); assert.equal(range.total, 53); assert.equal(range.nextOffset, 4);
+  await assert.rejects(read.list({ limit: 101 }), /Invalid Calendar arguments/);
+});

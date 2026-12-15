@@ -1,0 +1,52 @@
+/* Codex thread-user-message-navigation-rail + floating-navigation-rail-layout (26.1007), on Cursor tokens.
+ * Rail: absolute, 16px from the thread's left edge, vertically centred; 36×10px buttons holding 26×2px markers
+ * that rest at 6px (scaleX .2308), grow to 26px on hover/focus/scrub with a .16s spring, and fall off to
+ * .7/.4/.2 progress over the next three neighbours. */
+.sand-minimap { position: absolute; z-index: 20; top: 50%; left: 16px; display: flex; flex-direction: column; align-items: flex-start; width: fit-content; transform: translateY(-50%); color: var(--cursor-text-secondary); animation: sand-minimap-enter 150ms ease-out both; }
+@keyframes sand-minimap-enter { from { opacity: 0; } }
+.sand-minimap__list { --edge-fade-distance: 2.5rem; display: flex; flex-direction: column; max-height: min(70vh, 40rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.sand-minimap__list::-webkit-scrollbar { display: none; }
+@property --sand-minimap-top-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sand-minimap-bottom-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sand-minimap-edge-fade { 0%, 1% { --sand-minimap-top-fade: 0px; --sand-minimap-bottom-fade: 2.5rem; } 99%, 100% { --sand-minimap-top-fade: 2.5rem; --sand-minimap-bottom-fade: 0px; } }
+@supports (animation-timeline: scroll(self y)) {
+  .sand-minimap__list { mask: linear-gradient(to bottom in oklch, oklch(60% 0 0 / 0), oklch(85% 0 0) var(--sand-minimap-top-fade) calc(100% - var(--sand-minimap-bottom-fade)), oklch(60% 0 0 / 0)); animation: sand-minimap-edge-fade linear both; animation-timeline: scroll(self y); }
+}
+.sand-minimap__group { display: flex; flex-direction: column; flex-shrink: 0; width: 36px; content-visibility: auto; }
+.sand-minimap__item { display: flex; align-items: center; flex-shrink: 0; width: 36px; height: 10px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; outline: none; }
+.sand-minimap__marker { --marker-progress: 0; position: relative; display: flex; width: 26px; height: 2px; color: var(--cursor-text-secondary); opacity: .4; }
+.sand-minimap__line { width: 100%; height: 100%; background: currentColor; transform: scaleX(calc(.2308 + .7692 * var(--marker-progress))); transform-origin: 0; transition: transform .16s linear(0, .398 10%, .682 20%, .843 30%, .925 40%, .972 50%, 1.004 60%, 1.008 70%, 1.003 80%, 1); }
+.sand-minimap__item[aria-current="true"] .sand-minimap__marker { color: var(--cursor-text-primary); opacity: .6; }
+.sand-minimap__item:is(:focus-visible, [data-scrub-target]) .sand-minimap__marker { --marker-progress: 1; color: var(--cursor-text-primary); opacity: 1; }
+:is(.sand-minimap__item:has(+ .sand-minimap__item[data-scrub-target]), .sand-minimap__item[data-scrub-target] + .sand-minimap__item) .sand-minimap__marker,
+.sand-minimap__list[data-scrubbing] .sand-minimap__marker[data-neighbor-distance="1"] { --marker-progress: .7; }
+:is(.sand-minimap__item:has(+ .sand-minimap__item + .sand-minimap__item[data-scrub-target]), .sand-minimap__item[data-scrub-target] + .sand-minimap__item + .sand-minimap__item) .sand-minimap__marker,
+.sand-minimap__list[data-scrubbing] .sand-minimap__marker[data-neighbor-distance="2"] { --marker-progress: .4; }
+:is(.sand-minimap__item:has(+ .sand-minimap__item + .sand-minimap__item + .sand-minimap__item[data-scrub-target]), .sand-minimap__item[data-scrub-target] + .sand-minimap__item + .sand-minimap__item + .sand-minimap__item) .sand-minimap__marker,
+.sand-minimap__list[data-scrubbing] .sand-minimap__marker[data-neighbor-distance="3"] { --marker-progress: .2; }
+.sand-minimap__list[data-scrubbing] .sand-minimap__line { transition-duration: 0s; }
+.sand-minimap__list:has([data-scrub-target]) .sand-minimap__item[aria-current="true"]:not([data-scrub-target]) .sand-minimap__marker { color: var(--cursor-text-secondary); opacity: .4; }
+@media (hover: hover) {
+  .sand-minimap__list:not([data-scrubbing]):not(:has([data-scrub-target])):hover .sand-minimap__item[aria-current="true"]:not(:hover):not(:focus-visible) .sand-minimap__marker { color: var(--cursor-text-secondary); opacity: .4; }
+  .sand-minimap__list:not([data-scrubbing]):not(:has([data-scrub-target])):hover :is(.sand-minimap__item:has(+ .sand-minimap__item:hover), .sand-minimap__item:hover + .sand-minimap__item) .sand-minimap__marker { --marker-progress: .7; }
+  .sand-minimap__list:not([data-scrubbing]):not(:has([data-scrub-target])):hover :is(.sand-minimap__item:has(+ .sand-minimap__item + .sand-minimap__item:hover), .sand-minimap__item:hover + .sand-minimap__item + .sand-minimap__item) .sand-minimap__marker { --marker-progress: .4; }
+  .sand-minimap__list:not([data-scrubbing]):not(:has([data-scrub-target])):hover :is(.sand-minimap__item:has(+ .sand-minimap__item + .sand-minimap__item + .sand-minimap__item:hover), .sand-minimap__item:hover + .sand-minimap__item + .sand-minimap__item + .sand-minimap__item) .sand-minimap__marker { --marker-progress: .2; }
+  .sand-minimap__list:not([data-scrubbing]):not(:has([data-scrub-target])):hover .sand-minimap__item:hover .sand-minimap__marker { --marker-progress: 1; color: var(--cursor-text-primary); opacity: 1; }
+}
+/* Notra ChatMinimapNavButton: 32×20px chevrons, hidden until the rail is hovered or focused, always on touch. */
+.sand-minimap__nav { display: flex; align-items: center; justify-content: flex-start; width: 32px; height: 20px; margin: 0; padding: 0 4px; border: 0; background: transparent; color: var(--cursor-text-secondary); opacity: 0; cursor: pointer; transition: opacity 150ms ease; }
+.sand-minimap__nav > svg { width: 10px; height: 6px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sand-minimap__nav[data-direction="next"] > svg { transform: rotate(180deg); }
+.sand-minimap:is(:hover, :focus-within) .sand-minimap__nav, .sand-minimap__nav:focus-visible { opacity: 1; }
+.sand-minimap__nav:hover { color: var(--cursor-text-primary); }
+.sand-minimap__nav:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; border-radius: 4px; }
+.sand-minimap__nav:disabled { opacity: 0 !important; pointer-events: none; }
+@media (pointer: coarse) { .sand-minimap__nav { opacity: 1; } }
+/* Codex `wt`: the landed prompt flashes text/14% → text/5% over 1s. */
+.cw-shell .sand-virtual-transcript .sand-message[data-role="user"][data-minimap-flash] { animation: sand-minimap-flash 1s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes sand-minimap-flash { 0%, 35% { background-color: color-mix(in srgb, var(--cursor-text-primary) 14%, transparent); } 100% { background-color: var(--codex-user-bubble, color-mix(in srgb, var(--cursor-text-primary) 5%, transparent)); } }
+html[data-praxa-reduce-motion="on"] :is(.sand-minimap, .sand-minimap__line, .sand-minimap__nav, .sand-message[data-minimap-flash]) { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { html:not([data-praxa-reduce-motion="off"]) :is(.sand-minimap, .sand-minimap__line, .sand-minimap__nav, .sand-message[data-minimap-flash]) { animation: none; transition: none; } }
+
+/* Preview card: the first line of the prompt in the band, the reply preview clamped to three lines (spec §3.2). */
+.sand-minimap__preview .duo-tooltip__card { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

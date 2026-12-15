@@ -1,0 +1,4 @@
+.sand-agent-preview-popover .sand-agent-hover-card__activity { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 4px; color: var(--cursor-text-tertiary); font-size: 11px; line-height: 16px; }
+.sand-agent-preview-popover .sand-agent-hover-card__activity > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sand-agent-preview-popover .sand-agent-hover-card__activity .praxa-sidebar-status { width: 14px; height: 14px; }
+.sand-agent-preview-popover .sand-agent-hover-card__activity .praxa-sidebar-working { width: 12px; height: 12px; }

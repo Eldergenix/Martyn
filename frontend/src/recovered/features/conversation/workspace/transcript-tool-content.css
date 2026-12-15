@@ -1,0 +1,50 @@
+/* Installed Codex GUe/II/LUe: inline summary, 4px header gap, 6px icon gap,
+ * chat font, 60% primary text; the disclosed body has zero offset padding. */
+.sand-outline-item[data-tool-kind] {
+  /* Codex's native tool palette resolves through Cursor's semantic tokens so custom themes carry it. */
+  --sand-tool-native-text: var(--cursor-text-primary);
+  --sand-tool-native-success: var(--cursor-success);
+  --sand-tool-native-danger: var(--cursor-danger);
+  --sand-tool-text: var(--color-text, var(--app-color-text-foreground, var(--sand-tool-native-text)));
+}
+.sand-outline-item[data-tool-kind] .sand-activity-disclosure { font: 400 var(--codex-chat-font-size, 14px)/1.5 var(--cursor-font-family-sans); }
+.sand-outline-item[data-tool-kind] .sand-activity-disclosure__summary { gap: 6px; }
+.sand-outline-item[data-tool-kind] .sand-outline-item__label { --loading-shimmer-base: color-mix(in srgb, var(--sand-tool-text) 60%, transparent); --loading-shimmer-highlight: var(--sand-tool-text); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; }
+.sand-outline-item[data-tool-kind] .sand-outline-item__row { color: color-mix(in srgb, var(--sand-tool-text) 60%, transparent); }
+.sand-outline-item[data-tool-kind] .sand-outline-item__icon { flex: 0 0 auto; width: 16px; height: 16px; animation: none; }
+.sand-outline-item[data-tool-kind] .sand-activity-disclosure__body { padding: 0; margin: 0; }
+.sand-outline-item:is([data-tool-kind="edit"], [data-tool-kind="write"]) .sand-activity-disclosure__body { margin-block-start: 6px; }
+.sand-tool-activity__target { white-space: nowrap; color: inherit; font: inherit; }
+.sand-tool-activity__target[data-kind="command"] { font-family: var(--cursor-font-family-mono); font-size: calc(var(--codex-chat-font-size, 14px) - 1px); }
+.sand-tool-activity__changes { display: inline-flex; flex: 0 0 auto; gap: 4px; color: var(--cursor-text-tertiary); font: 400 12px/18px var(--cursor-font-family-sans); font-variant-numeric: tabular-nums; }
+.sand-tool-activity__changes [data-change="added"] { color: var(--color-text-success, var(--sand-tool-native-success)); }
+.sand-tool-activity__changes [data-change="removed"] { color: var(--color-text-danger, var(--sand-tool-native-danger)); }
+.sand-tool-activity__details { display: flex; flex-direction: column; gap: 4px; max-height: 224px; min-width: 0; overflow: auto; }
+.sand-tool-activity__details pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: color-mix(in srgb, var(--sand-tool-text) 60%, transparent); font: 400 12px/20px var(--cursor-font-family-mono); }
+.sand-tool-group[data-tool-kind] > .sand-activity-disclosure__visibility > .sand-activity-disclosure__body { margin: 0; padding: 0; }
+/* Codex _ExpandedEntriesContainer_/_ExpandedEntry_/_ExpandedEntryColumn_: 8px entry offset, 14px/20px secondary
+ * text, a 12px column (8px gap) with a 1px connector at 5.5px that stops at the last entry; no inner scroll bound. */
+.sand-tool-group__items { display: flex; flex-direction: column; min-width: 0; padding: 8px 0 0; }
+.sand-tool-group__items .sand-outline-item { margin-block: 0; }
+.sand-activity-entry { position: relative; display: flex; gap: 4px; min-width: 0; padding-top: 8px; color: var(--cursor-text-secondary); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans); transition: opacity .45s cubic-bezier(.19, 1, .22, 1), transform .45s cubic-bezier(.19, 1, .22, 1); }
+.sand-activity-entry[data-first] { padding-top: 0; }
+.sand-activity-entry__column { position: relative; display: flex; flex: 0 0 12px; flex-direction: column; align-items: center; width: 12px; margin-right: 8px; }
+.sand-activity-entry__column::after { content: ""; position: absolute; top: 20px; bottom: -8px; left: 5.5px; width: 1px; border-radius: 2px; background: var(--cursor-stroke-secondary); transition: bottom 1.2s cubic-bezier(.19, 1, .22, 1); }
+.sand-activity-entry[data-last] .sand-activity-entry__column::after { bottom: 100%; }
+.sand-activity-entry__content { flex: 1; min-width: 0; }
+/* The 16px glyph sits over Codex's 12px indicator slot. */
+.sand-activity-entry__content > .sand-outline-item > .sand-activity-disclosure > .sand-outline-item__icon { margin-inline-start: -22px; }
+.sand-tool-group[data-expanded="true"] > .sand-activity-disclosure .sand-activity-disclosure__chevron { transform: rotate(90deg); }
+.sand-subagent-activity { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: color-mix(in srgb, var(--sand-tool-text) 60%, transparent); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans); user-select: none; }
+.sand-subagent-activity__icon { display: inline-flex; align-items: center; flex: 0 0 16px; width: 16px; height: 20px; }
+.sand-subagent-activity__icon .praxa-subagent-panel__identity-glyph { flex-basis: 16px; width: 16px; height: 16px; }
+.sand-subagent-activity__sentence { min-width: 0; overflow-wrap: anywhere; }
+.sand-subagent-activity__name { display: inline; margin: 0; padding: 0; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.sand-subagent-activity__name:hover { color: var(--sand-tool-text); }
+.sand-subagent-activity__name:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 0; }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-tool-kind] .sand-outline-item__row { color: color-mix(in srgb, var(--sand-tool-text) 60%, transparent); }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-tool-kind] .sand-outline-item__label { font-size: var(--codex-chat-font-size, 14px); }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-tool-kind] .sand-outline-item__icon { animation: none; }
+.sand-outline-item[data-tool-kind][data-attention] .sand-outline-item__status { color: var(--cursor-text-warning, var(--cursor-text-secondary)); }
+.sand-outline-item[data-tool-kind][data-activity="failed"] .sand-outline-item__status,
+.sand-outline-item[data-tool-kind][data-activity="failed"] .sand-outline-item__icon { color: var(--color-text-danger, var(--sand-tool-native-danger)); }

@@ -1,0 +1,8 @@
+.cw-loading-indicator { display: inline-flex; align-items: center; justify-content: center; color: var(--cursor-text-secondary); }
+.cw-loading-indicator[data-delayed] { opacity: 0; animation: cw-loading-reveal 0s linear 400ms forwards; }
+@keyframes cw-loading-reveal { to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cw-loading-indicator > svg { animation: cw-loading-spin 1s linear infinite; }
+}
+@keyframes cw-loading-spin { to { transform: rotate(360deg); } }
+[data-reduced-motion=true] .cw-loading-indicator > svg { animation: none; }

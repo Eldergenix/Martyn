@@ -1,0 +1,46 @@
+// Compact color roles extracted from the installed Shiki 4.5 community themes.
+// Token rendering still loads each complete theme, preserving its original grammar-specific rules.
+import { LOCAL_CODE_THEME_PALETTES } from "./code-theme-data/palettes";
+
+export interface CodeThemePalette { readonly background: string; readonly foreground: string; readonly comment: string; readonly keyword: string; readonly literal: string; readonly string: string; readonly variable: string; readonly attribute: string; readonly name: string; readonly error: string }
+
+export const CODE_THEME_PALETTES: Readonly<Record<string, CodeThemePalette>> = {
+  "ayu-dark": {"background":"#10141c","foreground":"#bfbdb6","comment":"#5a6673","keyword":"#ff8f40","literal":"#d2a6ff","string":"#aad94c","variable":"#ffb454","attribute":"#ffb454","name":"#39bae6","error":"#d95757"},
+  "ayu-mirage": {"background":"#242936","foreground":"#cccac2","comment":"#6e7c8f","keyword":"#ffa659","literal":"#dfbfff","string":"#d5ff80","variable":"#ffcd66","attribute":"#ffcd66","name":"#5ccfe6","error":"#ff6666"},
+  "catppuccin-frappe": {"background":"#303446","foreground":"#c6d0f5","comment":"#949cbb","keyword":"#ca9ee6","literal":"#ef9f76","string":"#a6d189","variable":"#8caaee","attribute":"#e5c890","name":"#8caaee","error":"#c6d0f5"},
+  "catppuccin-macchiato": {"background":"#24273a","foreground":"#cad3f5","comment":"#939ab7","keyword":"#c6a0f6","literal":"#f5a97f","string":"#a6da95","variable":"#8aadf4","attribute":"#eed49f","name":"#8aadf4","error":"#cad3f5"},
+  "catppuccin-mocha": {"background":"#1e1e2e","foreground":"#cdd6f4","comment":"#9399b2","keyword":"#cba6f7","literal":"#fab387","string":"#a6e3a1","variable":"#89b4fa","attribute":"#f9e2af","name":"#89b4fa","error":"#cdd6f4"},
+  "dracula": {"background":"#282A36","foreground":"#F8F8F2","comment":"#6272A4","keyword":"#FF79C6","literal":"#BD93F9","string":"#F1FA8C","variable":"#50FA7B","attribute":"#50FA7B","name":"#FF79C6","error":"#FF5555"},
+  "everforest-dark": {"background":"#2d353b","foreground":"#d3c6aa","comment":"#859289","keyword":"#e67e80","literal":"#d699b6","string":"#dbbc7f","variable":"#a7c080","attribute":"#dbbc7f","name":"#e69875","error":"#d3c6aa"},
+  "github-dark": {"background":"#24292e","foreground":"#e1e4e8","comment":"#6a737d","keyword":"#f97583","literal":"#79b8ff","string":"#9ecbff","variable":"#ffab70","attribute":"#e1e4e8","name":"#85e89d","error":"#fdaeb7"},
+  "github-dark-dimmed": {"background":"#22272e","foreground":"#adbac7","comment":"#768390","keyword":"#f47067","literal":"#6cb6ff","string":"#96d0ff","variable":"#dcbdfb","attribute":"#adbac7","name":"#8ddb8c","error":"#ff938a"},
+  "gruvbox-dark": {"background":"#282828","foreground":"#ebdbb2","comment":"#928374","keyword":"#fb4934","literal":"#d3869b","string":"#b8bb26","variable":"#fabd2f","attribute":"#fabd2f","name":"#8ec07c","error":"#cc241d"},
+  "houston": {"background":"#17191e","foreground":"#eef0f9","comment":"#eef0f98f","keyword":"#54b9ff","literal":"#ffd493","string":"#ffd493","variable":"#00daef","attribute":"#4bf3c8","name":"#54b9ff","error":"#ffffff"},
+  "night-owl": {"background":"#011627","foreground":"#d6deeb","comment":"#637777","keyword":"#c792ea","literal":"#F78C6C","string":"#ecc48d","variable":"#82AAFF","attribute":"#c5e478","name":"#caece6","error":"#ffffff"},
+  "nord": {"background":"#2e3440","foreground":"#d8dee9","comment":"#616E88","keyword":"#81A1C1","literal":"#B48EAD","string":"#A3BE8C","variable":"#88C0D0","attribute":"#8FBCBB","name":"#81A1C1","error":"#D8DEE9"},
+  "one-dark-pro": {"background":"#282c34","foreground":"#abb2bf","comment":"#7f848e","keyword":"#c678dd","literal":"#d19a66","string":"#98c379","variable":"#61afef","attribute":"#d19a66","name":"#e06c75","error":"#ffffff"},
+  "palenight": {"background":"#292D3E","foreground":"#babed8","comment":"#676E95","keyword":"#89DDFF","literal":"#F78C6C","string":"#C3E88D","variable":"#82AAFF","attribute":"#C792EA","name":"#f07178","error":"#f07178"},
+  "rose-pine": {"background":"#191724","foreground":"#e0def4","comment":"#6e6a86","keyword":"#31748f","literal":"#ebbcba","string":"#f6c177","variable":"#eb6f92","attribute":"#c4a7e7","name":"#9ccfd8","error":"#eb6f92"},
+  "rose-pine-moon": {"background":"#232136","foreground":"#e0def4","comment":"#6e6a86","keyword":"#3e8fb0","literal":"#ea9a97","string":"#f6c177","variable":"#eb6f92","attribute":"#c4a7e7","name":"#9ccfd8","error":"#eb6f92"},
+  "solarized-dark": {"background":"#002B36","foreground":"#839496","comment":"#586E75","keyword":"#859900","literal":"#D33682","string":"#2AA198","variable":"#268BD2","attribute":"#93A1A1","name":"#268BD2","error":"#DC322F"},
+  "synthwave-84": {"background":"#262335","foreground":"#eeeeee","comment":"#848bbd","keyword":"#fede5d","literal":"#f97e72","string":"#ff8b39","variable":"#36f9f6","attribute":"#fede5d","name":"#72f1b8","error":"#eeeeee"},
+  "tokyo-night": {"background":"#1a1b26","foreground":"#a9b1d6","comment":"#51597d","keyword":"#bb9af7","literal":"#ff9e64","string":"#9ece6a","variable":"#7aa2f7","attribute":"#bb9af7","name":"#f7768e","error":"#ff5370"},
+  "vitesse-dark": {"background":"#121212","foreground":"#dbd7caee","comment":"#758575dd","keyword":"#4d9375","literal":"#4C9A91","string":"#c98a7d","variable":"#80a665","attribute":"#bd976a","name":"#4d9375","error":"#fdaeb7"},
+  "ayu-light": {"background":"#fcfcfc","foreground":"#5c6166","comment":"#adaeb1","keyword":"#fa8532","literal":"#a37acc","string":"#86b300","variable":"#eba400","attribute":"#eba400","name":"#55b4d4","error":"#e65050"},
+  "catppuccin-latte": {"background":"#eff1f5","foreground":"#4c4f69","comment":"#7c7f93","keyword":"#8839ef","literal":"#fe640b","string":"#40a02b","variable":"#1e66f5","attribute":"#df8e1d","name":"#1e66f5","error":"#4c4f69"},
+  "everforest-light": {"background":"#fdf6e3","foreground":"#5c6a72","comment":"#939f91","keyword":"#f85552","literal":"#df69ba","string":"#dfa000","variable":"#8da101","attribute":"#dfa000","name":"#f57d26","error":"#5c6a72"},
+  "github-light": {"background":"#fff","foreground":"#24292e","comment":"#6a737d","keyword":"#d73a49","literal":"#005cc5","string":"#032f62","variable":"#e36209","attribute":"#24292e","name":"#22863a","error":"#b31d28"},
+  "gruvbox-light": {"background":"#fbf1c7","foreground":"#3c3836","comment":"#928374","keyword":"#9d0006","literal":"#8f3f71","string":"#79740e","variable":"#b57614","attribute":"#b57614","name":"#427b58","error":"#cc241d"},
+  "night-owl-light": {"background":"#FBFBFB","foreground":"#403f53","comment":"#989fb1","keyword":"#994cc3","literal":"#aa0982","string":"#4876d6","variable":"#4876d6","attribute":"#4876d6","name":"#994cc3","error":"#ff2c83"},
+  "one-light": {"background":"#FAFAFA","foreground":"#383A42","comment":"#A0A1A7","keyword":"#A626A4","literal":"#986801","string":"#50A14F","variable":"#4078F2","attribute":"#986801","name":"#E45649","error":"#50A14F"},
+  "rose-pine-dawn": {"background":"#faf4ed","foreground":"#575279","comment":"#9893a5","keyword":"#286983","literal":"#d7827e","string":"#ea9d34","variable":"#b4637a","attribute":"#907aa9","name":"#56949f","error":"#b4637a"},
+  "solarized-light": {"background":"#FDF6E3","foreground":"#657B83","comment":"#93A1A1","keyword":"#859900","literal":"#D33682","string":"#2AA198","variable":"#268BD2","attribute":"#93A1A1","name":"#268BD2","error":"#DC322F"},
+  "vitesse-light": {"background":"#ffffff","foreground":"#393a34","comment":"#a0ada0","keyword":"#1e754f","literal":"#2f798a","string":"#b56959","variable":"#59873a","attribute":"#b07d48","name":"#1e754f","error":"#b31d28"},
+  "praxa-dark": {"background":"#1c1c1c","foreground":"#ededed","comment":"#b9b9b9","keyword":"#f8a6c8","literal":"#f1a275","string":"#83d197","variable":"#b897f4","attribute":"#f9dc78","name":"#63a8f8","error":"#fca5a5"},
+  "praxa-light": {"background":"#f5f5f5","foreground":"#141414","comment":"#4f4f4f","keyword":"#ab4f7a","literal":"#ac4f23","string":"#3a843f","variable":"#643cae","attribute":"#b8802b","name":"#1f4e94","error":"#c21d2e"},
+  "linear-midnight": {"background":"#0b0e14","foreground":"#e2e4e7","comment":"#79808e","keyword":"#7f82e7","literal":"#88bcf8","string":"#88bcf8","variable":"#e2e4e7","attribute":"#e2e4e7","name":"#88bcf8","error":"#ff768a"},
+  "linear-dark": {"background":"#191a23","foreground":"#eeeeef","comment":"#818593","keyword":"#9c9ef8","literal":"#89b6f8","string":"#89b6f8","variable":"#eeeeef","attribute":"#eeeeef","name":"#89b6f8","error":"#ff768a"},
+  "linear-colorblind": {"background":"#191a23","foreground":"#eeeeef","comment":"#9195a1","keyword":"#c5a5ef","literal":"#f0bf74","string":"#80bce8","variable":"#eeeeef","attribute":"#eeeeef","name":"#80bce8","error":"#ff9a6c"},
+  "linear-light": {"background":"#ffffff","foreground":"#242630","comment":"#797e8d","keyword":"#625cc9","literal":"#287bb5","string":"#287bb5","variable":"#242630","attribute":"#242630","name":"#287bb5","error":"#b93646"},
+  ...LOCAL_CODE_THEME_PALETTES,
+};

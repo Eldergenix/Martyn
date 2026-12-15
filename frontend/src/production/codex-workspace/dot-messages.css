@@ -1,0 +1,285 @@
+/* Codex conversation: quiet activity, readable output, and a neutral prompt.
+ * Existing transcript grouping, delivery receipts and file actions remain owned
+ * by their respective components. */
+.cw-shell .sand-virtual-transcript {
+  /* Codex thread tokens (app-shared MarkdownRoot, conversation-gap, user-message) on Cursor's palette.
+   * --codex-chat-font-size stays overridable by Appearance settings. */
+  --codex-item-gap: 16px;
+  --codex-grouped-item-gap: 4px;
+  --codex-turn-gap: 32px;
+  --codex-text-30: color-mix(in srgb, var(--cursor-text-primary) 30%, transparent);
+  --codex-text-40: color-mix(in srgb, var(--cursor-text-primary) 40%, transparent);
+  --codex-text-50: color-mix(in srgb, var(--cursor-text-primary) 50%, transparent);
+  --codex-text-60: color-mix(in srgb, var(--cursor-text-primary) 60%, transparent);
+  --codex-user-bubble: color-mix(in srgb, var(--cursor-base) 5%, transparent);
+  --conversation-font-size: var(--codex-chat-font-size, 14px);
+  --conversation-line-height: calc(var(--codex-chat-font-size, 14px) * 1.625);
+  --conversation-block-gap: var(--codex-chat-font-size, 14px);
+  --conversation-list-item-gap: .5em;
+  -webkit-font-smoothing: antialiased;
+}
+html:is([data-theme="cursor-dark"], [data-theme="dark"]) .cw-shell .sand-virtual-transcript { --codex-user-bubble: color-mix(in srgb, var(--cursor-base) 14%, transparent); }
+.cw-shell .sand-transcript-item > :has(.sand-message, .sand-user-message-group) {
+  margin-block: max(0px, calc(var(--codex-item-gap) - var(--transcript-previous-trailing, 0px))) 0;
+}
+.cw-shell .sand-transcript-item > :has(.sand-message[data-group-start="true"], .sand-user-message-group[data-group-start="true"]) {
+  margin-block-start: max(0px, calc(var(--codex-turn-gap) - var(--transcript-previous-trailing, 0px)));
+}
+.cw-shell .sand-transcript-item[data-first] > :has(.sand-message, .sand-user-message-group) { margin-block-start: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor:has(.sand-message) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"] {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+/* Keep the action track beside the sent prompt, including in narrow side chats.
+ * The prompt can shrink and wrap; the icon controls retain one horizontal row. */
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"]:has(> .sand-user-message-group) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, max-content);
+  align-items: center;
+  column-gap: 8px;
+}
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"] > .sand-user-message-group {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.cw-shell .sand-virtual-transcript .sand-message-action-anchor[data-role="user"]:has(> .sand-user-message-group) > .sand-thread-affordance {
+  grid-column: 2;
+  justify-self: end;
+}
+.cw-shell .sand-user-message-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  width: fit-content;
+  max-width: min(456px, 100%);
+  margin-inline-start: auto;
+}
+.cw-shell .sand-virtual-transcript .sand-message,
+.cw-shell .sand-virtual-transcript .sand-assistant-prose-bubble {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cursor-text-primary);
+  overflow-wrap: anywhere;
+}
+.cw-shell .sand-virtual-transcript .sand-message[data-role="user"] {
+  width: fit-content;
+  margin-inline-start: auto;
+  max-width: min(456px, 100%);
+  padding: 8px 12px;
+  border-radius: 16px;
+  corner-shape: superellipse(1);
+  background: var(--codex-user-bubble);
+}
+/* Codex compact bubble text: chat size, line-height = size + 4px, -.01em tracking. */
+.cw-shell .sand-virtual-transcript .sand-message[data-role="user"],
+.cw-shell .sand-virtual-transcript .sand-message[data-role="user"] .sand-message-prose {
+  --conversation-font-size: var(--codex-chat-font-size, 14px);
+  --conversation-line-height: calc(var(--codex-chat-font-size, 14px) + 4px);
+  --conversation-block-gap: 20px;
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--conversation-font-size);
+  line-height: var(--conversation-line-height);
+  letter-spacing: -.01em;
+}
+.cw-shell .sand-virtual-transcript .sand-message::after,
+.cw-shell .sand-virtual-transcript .sand-assistant-prose-bubble::after { content: none; }
+/* Codex MarkdownRoot: 14px at leading-relaxed (1.625), paragraph spacing = size, lists .5em/1em. */
+.cw-shell .sand-virtual-transcript .sand-message-prose {
+  --conversation-font-size: var(--codex-chat-font-size, 14px);
+  --conversation-line-height: calc(var(--codex-chat-font-size, 14px) * 1.625);
+  --conversation-block-gap: var(--codex-chat-font-size, 14px);
+  --conversation-list-before-gap: .5em;
+  --conversation-list-after-gap: 1em;
+  --conversation-list-item-gap: .5em;
+  font-family: var(--cursor-font-family-sans);
+  font-size: var(--conversation-font-size);
+  line-height: var(--conversation-line-height);
+  letter-spacing: 0;
+  color: inherit;
+}
+.cw-shell .sand-virtual-transcript .sand-message-prose h1 { font-size: 1.75em; font-weight: 600; letter-spacing: -.04rem; line-height: 1.222; margin-block: 0 .5rem; }
+.cw-shell .sand-virtual-transcript .sand-message-prose h2 { font-size: 1.5em; font-weight: 600; line-height: 1.222; margin-block: 2rem 1rem; }
+.cw-shell .sand-virtual-transcript .sand-message-prose h3 { font-size: 1.25em; font-weight: 600; line-height: 1.3; margin-block: 1.125rem .625rem; }
+.cw-shell .sand-virtual-transcript .sand-message-prose h4 { font-size: 1em; font-weight: 600; line-height: 1.5; margin-block: 1rem .5rem; }
+.cw-shell .sand-virtual-transcript .sand-message-prose :is(h5, h6) { font-size: 1em; line-height: 1.5; }
+.cw-shell .sand-virtual-transcript .sand-message-prose :is(h1, h2, h3, h4, h5, h6):first-child { margin-block-start: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-prose :is(ul, ol) { padding-inline-start: 1.625em; }
+.cw-shell .sand-virtual-transcript .sand-message-prose li { min-height: 1.5em; padding-inline-start: .375em; }
+.cw-shell .sand-virtual-transcript .sand-message-prose li::marker { color: var(--cursor-text-secondary); font-weight: 500; }
+.cw-shell .sand-virtual-transcript .sand-message-prose hr { margin-block: 2em; border: 0; border-top: 1px solid color-mix(in srgb, var(--cursor-base) 10%, transparent); }
+.cw-shell .sand-virtual-transcript .sand-assistant-prose-bubble p { white-space: normal; text-wrap: pretty; }
+.cw-shell .sand-virtual-transcript .sand-assistant-message-parts[data-streaming] p { text-wrap: wrap; }
+.cw-shell .sand-response-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-prose a {
+  color: var(--cursor-text-primary);
+  text-decoration-color: var(--cursor-stroke-primary);
+  text-underline-offset: 3px;
+}
+.cw-shell .sand-virtual-transcript .sand-message-prose a:hover { text-decoration-color: currentColor; }
+.cw-shell .sand-virtual-transcript .sand-message-prose :is(h1, h2, h3, h4, h5, h6) { text-wrap: balance; }
+.cw-shell .sand-virtual-transcript .sand-assistant-message-parts { align-items: stretch; width: 100%; gap: 16px; }
+.cw-shell .sand-virtual-transcript .sand-assistant-message-block { width: 100%; min-width: 0; max-width: 100%; }
+.cw-shell .sand-virtual-transcript .sand-message :is(.sand-code-figure, .sand-code-scroll, .sand-message-attachments, .sand-message-attachments__strip) { min-width: 0; max-width: 100%; }
+/* Codex _InlineCode_: alpha-04 (light) / alpha-10 (dark) fill with an inset alpha-08 hairline. */
+.cw-shell .sand-virtual-transcript .sand-message-prose :not(pre) > code {
+  padding: 1px .3rem;
+  border-radius: .25rem;
+  color: inherit;
+  background: color-mix(in srgb, var(--cursor-base) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cursor-base) 8%, transparent);
+  font-size: .875em;
+  font-weight: 500;
+}
+html:is([data-theme="cursor-dark"], [data-theme="dark"]) .cw-shell .sand-virtual-transcript .sand-message-prose :not(pre) > code { background: color-mix(in srgb, var(--cursor-base) 10%, transparent); }
+/* Codex blockquote: 24px inset with a 4px alpha-15/20 bar. */
+.cw-shell .sand-virtual-transcript .sand-message-prose blockquote {
+  position: relative;
+  margin: 0 !important;
+  padding: .25em 0 .25rem 24px !important;
+  border: 0;
+  color: var(--cursor-text-secondary);
+}
+.cw-shell .sand-virtual-transcript .sand-message-prose blockquote::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: .25rem; border-radius: 2px; background: color-mix(in srgb, var(--cursor-base) 15%, transparent); }
+html:is([data-theme="cursor-dark"], [data-theme="dark"]) .cw-shell .sand-virtual-transcript .sand-message-prose blockquote::before { background: color-mix(in srgb, var(--cursor-base) 20%, transparent); }
+/* Codex table: .875em at 1.714, 8px head cells over a strong rule, 10px/8px body cells, flush edges. */
+.cw-shell .sand-virtual-transcript .sand-message-prose table { width: 100%; margin-block: 2em; border-collapse: separate; border-spacing: 0; font-size: .875em; line-height: 1.71429; }
+.cw-shell .sand-virtual-transcript .sand-message-prose th { padding: 8px; border: 0; border-bottom: 1px solid var(--cursor-stroke-primary); text-align: start; font-weight: 600; }
+.cw-shell .sand-virtual-transcript .sand-message-prose td { padding: 10px 8px; border: 0; border-bottom: 1px solid var(--cursor-stroke-secondary); vertical-align: top; }
+.cw-shell .sand-virtual-transcript .sand-message-prose :is(th, td):first-child { padding-inline-start: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-prose :is(th, td):last-child { padding-inline-end: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-prose tbody tr:last-child td { border-bottom: 0; }
+
+/* Code is an independent artifact with a persistent language and copy action. */
+.cw-shell .sand-code-figure { overflow: hidden; margin: 0; border: 1px solid var(--cursor-stroke-secondary); border-radius: 8px; background: var(--cursor-bg-quinary, var(--cursor-bg-tertiary)); }
+.cw-shell .sand-code-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; padding: 2px 8px 2px 14px; border-bottom: 1px solid var(--cursor-stroke-tertiary); color: var(--cursor-text-secondary); font: 12px/18px var(--cursor-font-family-sans); }
+.cw-shell .sand-code-header .sand-code-copy { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 62px; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cw-shell .sand-code-header .sand-code-copy:hover { color: var(--cursor-text-primary); background: var(--cursor-bg-tertiary); }
+.cw-shell .sand-code-header .sand-code-copy:disabled { opacity: .4; cursor: default; }
+.cw-shell .sand-code-header .sand-code-copy svg { width: 14px; height: 14px; }
+.cw-shell .sand-code-header .sand-code-copy:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.cw-shell .sand-code-scroll { overflow-x: auto; }
+.cw-shell .sand-code-scroll:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.cw-shell .sand-code-block { margin: 0; padding: 14px 40px 14px 16px; border: 0; border-radius: 0; background: transparent; color: var(--cursor-text-primary); font: .875em/1.5 var(--cursor-font-family-mono); }
+
+/* Tool and thinking details stay collapsed until requested. */
+/* Codex conversation-gap: 16px between a turn's items; activity rows sit in the turn wrapper. */
+.cw-shell .sand-virtual-transcript > :is(.sand-agent-output-row, .sand-outline-item),
+.cw-shell :is(.sand-transcript-item, .sand-turn-activity) > :is(.sand-agent-output-row, .sand-outline-item) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; margin: var(--codex-item-gap) 0 0; color: var(--cursor-text-primary); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans); }
+.cw-shell :is(.sand-transcript-item, .sand-turn-activity) > :is(.sand-agent-output-row, .sand-outline-item) { margin-block-start: max(0px, calc(var(--codex-item-gap) - var(--transcript-previous-trailing, 0px))); }
+.cw-shell .sand-transcript-item[data-first] > :is(.sand-agent-output-row, .sand-outline-item, .sand-turn-activity > .sand-outline-item) { margin-block-start: 0; }
+.cw-shell .sand-transcript-item[data-first] > .sand-turn-activity > :is(.sand-agent-output-row, .sand-outline-item) { margin-block-start: 0; }
+.cw-shell .sand-virtual-transcript .sand-outline-item { border: 0; border-radius: 8px; background: transparent; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__row { justify-content: flex-start; color: var(--cursor-text-secondary); }
+@media (hover: hover) and (pointer: fine) { .cw-shell .sand-virtual-transcript .sand-outline-item__row[data-disclosure]:hover:not(:has(a:hover)) { background: transparent; color: var(--cursor-text-primary); } }
+.cw-shell .sand-virtual-transcript .sand-outline-item__label { font-size: var(--codex-chat-font-size, 14px); font-weight: 400; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__preview { flex: 0 1 auto; color: var(--cursor-text-tertiary); font-size: 12px; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__row .sand-outline-item__preview { flex: 1 1 auto; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__row[aria-disabled="true"] { cursor: default; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__status,
+.cw-shell .sand-virtual-transcript .sand-outline-item__elapsed { flex: 0 0 auto; margin-inline-start: auto; color: var(--cursor-text-tertiary); font: 11px/16px var(--cursor-font-family-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__status:is([data-state="approval"], [data-state="device"], [data-state="reconciling"], [data-state="unavailable"]) { color: var(--cursor-text-warning, var(--cursor-text-secondary)); }
+.cw-shell .sand-virtual-transcript .sand-outline-item__status[data-state="failed"] { color: var(--cursor-danger); }
+.cw-shell .sand-virtual-transcript .sand-outline-item__disclosure { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--cursor-icon-tertiary); }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-kind="tool-call"] .sand-outline-item__icon[data-active] { animation: sand-outline-item-spin .9s linear infinite; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__detail-text:focus-visible { outline: 1px solid var(--cursor-stroke-focused); outline-offset: 4px; border-radius: 4px; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__chevron { margin-left: 4px; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__icon { color: inherit; }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-status="failed"] .sand-outline-item__icon { color: var(--cursor-danger); }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-status="error"] .sand-outline-item__icon { color: var(--cursor-danger); }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-attention] .sand-outline-item__icon { color: var(--cursor-text-warning, var(--cursor-text-secondary)); }
+.cw-shell .sand-virtual-transcript .sand-outline-item[data-attention] .sand-outline-item__preview { color: var(--cursor-text-secondary); }
+.cw-shell .sand-virtual-transcript .sand-outline-item__detail { color: var(--cursor-text-secondary); font-size: 13px; line-height: 1.6; }
+.cw-shell .sand-virtual-transcript .sand-outline-item__thinking-text .sand-message-prose { --conversation-font-size: 13px; --conversation-block-gap: 10px; color: var(--cursor-text-secondary); }
+.cw-shell .sand-virtual-transcript .sand-outline-item__detail-text { max-height: 320px; }
+.cw-shell .sand-working-indicator { display: flex; align-items: center; gap: 9px; min-height: 36px; margin: 14px 0 0; color: var(--cursor-text-secondary); font-size: 13px; }
+.cw-shell .sand-conversation-status { flex-wrap: wrap; min-height: 32px; margin-top: 10px; font-size: 12px; }
+.cw-shell .sand-conversation-status > svg { flex: 0 0 auto; color: var(--cursor-icon-tertiary); }
+.cw-shell .sand-conversation-status > button { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; padding: 3px 6px; color: var(--cursor-text-secondary); background: transparent; border: 0; border-radius: 5px; cursor: pointer; font: inherit; }
+.cw-shell .sand-conversation-status > button:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.cw-shell .sand-conversation-status[data-state="reconciling"] > span { color: var(--cursor-text-warning, var(--cursor-text-secondary)); }
+@media (hover: hover) and (pointer: fine) {
+  .cw-shell .sand-conversation-status > button:hover { color: var(--cursor-text-primary); background: var(--cursor-bg-quaternary); }
+}
+.cw-shell .sand-response-streaming { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--cursor-text-tertiary); font: 12px/18px var(--cursor-font-family-sans); user-select: none; }
+.cw-shell .sand-response-streaming[data-paused] .sand-working-indicator__dot,
+.cw-shell .sand-message-typing[data-paused] .sand-message-typing__dot { animation: none; opacity: .6; }
+.cw-shell .sand-working-indicator__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: sand-working-pulse 1.6s ease-in-out infinite; }
+.cw-shell .sand-virtual-transcript .sand-message-typing { align-items: center; gap: 8px; min-height: 36px; padding: 4px 0; color: var(--cursor-text-tertiary); background: transparent; font: 13px/20px var(--cursor-font-family-sans); }
+.cw-shell .sand-virtual-transcript .sand-message-typing__dot { background: var(--cursor-text-tertiary); animation: sand-working-pulse 1.6s ease-in-out infinite; }
+@keyframes sand-working-pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+
+.cw-shell .sand-virtual-transcript .sand-agent-output-row .sand-message-card { margin-block: 0 !important; min-width: 0; max-width: 100%; }
+.cw-shell .sand-virtual-transcript .sand-message-followups { display: grid; gap: 8px; min-width: 0; max-width: 100%; margin-block-start: 16px; color: var(--cursor-text-primary); font: 13px/20px var(--cursor-font-family-sans); }
+.cw-shell .sand-virtual-transcript .sand-message-followups > .sand-message-attachments { margin-block: 0; }
+.cw-shell .sand-virtual-transcript .sand-message-followups .sand-message-attachment { min-width: 0; max-width: 100%; padding: 12px 14px; color: var(--cursor-text-primary); background: var(--cursor-bg-secondary); border-color: var(--cursor-stroke-tertiary); border-radius: 12px; }
+.cw-shell .sand-virtual-transcript .sand-message-followups .sand-message-attachment strong { font-size: 13px; font-weight: 500; line-height: 20px; }
+.cw-shell .sand-virtual-transcript .sand-message-followups .sand-message-attachment small { color: var(--cursor-text-secondary); font-size: 11px; line-height: 16px; }
+.cw-shell .sand-virtual-transcript .cw-group-message-author { margin: 0 0 6px; color: var(--cursor-text-secondary); font: 12px/18px var(--cursor-font-family-sans); }
+.cw-shell .sand-virtual-transcript .sand-message-receipt { margin: 4px 8px 0; color: var(--cursor-text-tertiary); font: 11px/16px var(--cursor-font-family-sans); text-align: right; font-variant-numeric: tabular-nums; }
+.cw-shell .sand-virtual-transcript .sand-thread-affordance { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; margin-top: 12px; padding: 5px 9px; border: 1px solid var(--cursor-stroke-tertiary); border-radius: 8px; background: transparent; color: var(--cursor-text-secondary); font: 12px/18px var(--cursor-font-family-sans); }
+.cw-shell .sand-virtual-transcript .sand-thread-affordance:hover { color: var(--cursor-text-primary); background: var(--cursor-bg-secondary); }
+.cw-shell .sand-virtual-transcript .sand-thread-affordance__count { color: var(--cursor-text-tertiary); font-variant-numeric: tabular-nums; }
+.cw-shell .sand-virtual-transcript .sand-message-row > :is(.sand-failed-send-actions, .sand-queued-send-notice, .sand-sent-while-offline-notice) { justify-content: flex-end; margin: 4px 8px 0; color: var(--cursor-text-secondary); font: 11px/16px var(--cursor-font-family-sans); }
+.cw-shell .sand-virtual-transcript .sand-failed-send-actions > [role="status"] { color: var(--cursor-danger); }
+@media (prefers-reduced-motion: reduce) {
+  .cw-shell .sand-working-indicator__dot,
+  .cw-shell .sand-virtual-transcript .sand-message-typing__dot,
+  .cw-shell .sand-virtual-transcript .sand-outline-item__icon { animation: none !important; }
+}
+
+/* Existing cloud-agent branches and PRs share the artifact-card treatment. */
+.cw-shell .sand-cursor-agent-card { width: 100%; max-width: 560px; overflow: hidden; border: 1px solid var(--cursor-stroke-tertiary); border-radius: 12px; background: var(--cursor-bg-secondary); color: var(--cursor-text-primary); }
+.cw-shell .sand-cursor-agent-card__content { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.cw-shell .sand-cursor-agent-card__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cw-shell .sand-cursor-agent-card__title-slot { min-width: 0; }
+.cw-shell .sand-cursor-agent-card__title { font-size: 14px; line-height: 20px; font-weight: 500; }
+.cw-shell .sand-cursor-agent-card__title-button { padding: 0; border: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
+.cw-shell .sand-cursor-agent-card__prompt { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin: 0; color: var(--cursor-text-secondary); font-size: 13px; line-height: 20px; }
+.cw-shell .sand-cursor-agent-card__status { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; color: var(--cursor-text-secondary); font-size: 11px; white-space: nowrap; }
+.cw-shell .sand-cursor-agent-card__status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.cw-shell .sand-cursor-agent-card__status-spinner { width: 10px; height: 10px; border: 1.5px solid var(--cursor-stroke-secondary); border-top-color: currentColor; border-radius: 50%; animation: sand-outline-item-spin .9s linear infinite; }
+.cw-shell .sand-cursor-agent-card__status--done { color: var(--cursor-success); }
+.cw-shell .sand-cursor-agent-card__status--danger { color: var(--cursor-danger); }
+.cw-shell .sand-cursor-agent-card__branch { display: flex; align-items: center; gap: 7px; min-width: 0; width: fit-content; max-width: 100%; padding: 5px 8px; border: 1px solid var(--cursor-stroke-tertiary); border-radius: 6px; color: var(--cursor-text-secondary); font: 11px/18px var(--cursor-font-family-mono); }
+.cw-shell .sand-cursor-agent-card__branch svg { flex-shrink: 0; }
+.cw-shell .sand-cursor-agent-card__branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-shell .sand-cursor-agent-card__pr-number { flex-shrink: 0; color: var(--cursor-text-tertiary); font: 11px/18px var(--cursor-font-family-sans); }
+.cw-shell .sand-cursor-agent-card__stats, .cw-shell .sand-cursor-agent-card__stat-numbers { display: flex; align-items: center; gap: 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cw-shell .sand-cursor-agent-card__stats-files { color: var(--cursor-text-secondary); }
+.cw-shell .sand-cursor-agent-card__stat-numbers > :first-child { color: var(--cursor-success); }
+.cw-shell .sand-cursor-agent-card__stat-numbers > .sand-1jh5svw { color: var(--cursor-danger); }
+.cw-shell .sand-cursor-agent-card__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--cursor-stroke-tertiary); }
+.cw-shell .sand-cursor-agent-card__footer button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--cursor-stroke-tertiary); border-radius: 7px; color: var(--cursor-text-primary); background: transparent; font: 12px/18px var(--cursor-font-family-sans); cursor: pointer; }
+.cw-shell .sand-cursor-agent-card__footer button:hover { background: var(--cursor-bg-tertiary); }
+.cw-shell .sand-cursor-agent-card button:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.cw-shell .sand-cursor-agent-card button:disabled { opacity: .45; cursor: default; }
+.cw-shell .sand-cursor-agent-card__empty { padding: 18px; color: var(--cursor-text-secondary); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .cw-shell .sand-cursor-agent-card__status-spinner { animation: none; } }
+
+/* Codex collapsed-turn-disclosure: "Worked for {time}" ghost button + 14px chevron, then a hairline divider. */
+.cw-shell .sand-turn-disclosure { display: flex; margin-block-start: var(--codex-item-gap, 16px); color: var(--cursor-text-secondary); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans); }
+.cw-shell .sand-turn-disclosure__button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.cw-shell .sand-turn-disclosure__button:hover { color: var(--cursor-text-primary); }
+.cw-shell .sand-turn-disclosure__button:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.cw-shell .sand-turn-disclosure__chevron { flex: 0 0 14px; transition: transform .15s ease; }
+.cw-shell .sand-turn-disclosure__button[aria-expanded="true"] .sand-turn-disclosure__chevron { transform: rotate(90deg); }
+.cw-shell .sand-turn-divider { width: 100%; padding-top: 4px; border-bottom: 1px solid var(--cursor-stroke-secondary); }
+.cw-shell .sand-turn-activity[data-collapsed="true"] { display: none; }
+@media (prefers-reduced-motion: reduce) { .cw-shell .sand-turn-disclosure__chevron { transition: none; } }

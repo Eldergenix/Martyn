@@ -1,0 +1,96 @@
+/* Desktop-scaled reference capsule, medium SF text, and 6px item gap.
+ * Every pigment is derived from appearance tokens, including custom themes.
+ */
+:root {
+  --praxa-tabs-motion: 1;
+}
+.praxa-tabs {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+html[data-theme] .praxa-tabs {
+  --praxa-tab-height: 30px;
+  --praxa-tab-padding: 12px;
+  --praxa-tab-font-size: calc(var(--cursor-font-size-base, 13px) - 1px);
+  --praxa-tab-fill: color-mix(in srgb, color-mix(in srgb, var(--praxa-tab-surface, var(--cursor-bg-chrome)) 95%, var(--cursor-text-primary)) 72%, transparent);
+  --praxa-tab-edge: color-mix(in srgb, var(--cursor-text-primary) 12%, transparent);
+  --praxa-tab-text: color-mix(in srgb, var(--cursor-text-primary) 92%, transparent);
+  --praxa-tab-muted: color-mix(in srgb, var(--cursor-text-secondary) 75%, transparent);
+  --praxa-tab-shadow: color-mix(in srgb, var(--cursor-bg-chrome) 30%, transparent);
+  position: relative !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme] .praxa-tabs[data-density="compact"] {
+  --praxa-tab-height: 26px;
+  --praxa-tab-padding: 10px;
+}
+html[data-theme] .praxa-tabs[aria-orientation="vertical"] { flex-direction: column; align-items: stretch !important; }
+html[data-theme] .praxa-tabs .praxa-tabs__indicator {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 9999px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--praxa-tab-fill) 99%, var(--cursor-text-primary)),
+    var(--praxa-tab-fill) 50%,
+    color-mix(in srgb, var(--praxa-tab-fill) 99%, var(--cursor-text-primary)));
+  box-shadow: inset 0 1px 1px var(--praxa-tab-edge), inset 0 -1px 1px var(--praxa-tab-edge), 0 1px 2px var(--praxa-tab-shadow);
+}
+html[data-theme] .praxa-tabs .praxa-tabs__indicator[hidden] { display: none; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab) {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center;
+  gap: 6px !important;
+  min-width: 0;
+  min-height: var(--praxa-tab-height) !important;
+  height: auto;
+  padding: 6px var(--praxa-tab-padding) !important;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--praxa-tab-muted) !important;
+  font-family: var(--cursor-font-family-sans, -apple-system, BlinkMacSystemFont, sans-serif) !important;
+  font-size: var(--praxa-tab-font-size) !important;
+  font-weight: var(--praxa-tab-font-weight, 500) !important;
+  line-height: var(--cursor-line-height-base, 18px) !important;
+  letter-spacing: -.15px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease, opacity 180ms ease;
+}
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs[data-density="compact"] :is(button[role="tab"],button.praxa-tab) { padding-block: 4px !important; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab):is([aria-selected="true"],[aria-pressed="true"],[aria-current="page"],[data-tab-selected="true"]) { color: var(--praxa-tab-text) !important; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab)::after { content: none !important; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab):is(:disabled,[aria-disabled="true"]) { opacity: .4; cursor: default; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab):focus-visible { outline: 2px solid var(--cursor-stroke-focused, var(--cursor-text-primary)) !important; outline-offset: -2px; }
+html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab) > svg { flex-shrink: 0; color: inherit; }
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab):hover:not(:disabled):not([aria-disabled="true"]) { color: var(--praxa-tab-text) !important; }
+}
+html[data-theme]:is([data-reduced-transparency="true"],[data-high-contrast="true"]) .praxa-tabs { --praxa-tab-fill: var(--cursor-bg-elevated); --praxa-tab-edge: var(--cursor-stroke-primary); }
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] .praxa-tabs { --praxa-tab-fill: var(--cursor-bg-elevated); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --praxa-tabs-motion: 0; }
+  html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab) { transition-duration: 0ms; }
+}
+@media (forced-colors: active) {
+  html[data-theme] .praxa-tabs .praxa-tabs__indicator { background: Canvas; border: 1px solid Highlight; box-shadow: none; }
+  html[data-theme] .praxa-tabs.praxa-tabs.praxa-tabs :is(button[role="tab"],button.praxa-tab) { color: ButtonText !important; }
+}

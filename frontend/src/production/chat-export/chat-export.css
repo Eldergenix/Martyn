@@ -1,0 +1,20 @@
+.praxa-chat-export { width: min(480px, calc(100vw - 40px)); border: 1px solid var(--cursor-stroke-secondary, rgba(128,128,128,.2)); border-radius: 18px; padding: 22px; background: var(--cursor-bg-elevated, #242424); color: var(--cursor-text-primary, inherit); box-shadow: 0 20px 80px #0004; font-size: 13px; }
+.praxa-chat-export header, .praxa-chat-export footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.praxa-chat-export h2 { font-size: 18px; margin: 0; }
+.praxa-chat-export p { line-height: 1.5; color: var(--cursor-text-secondary, #999); }
+.praxa-chat-export .praxa-chat-export__name { font-weight: 600; color: inherit; }
+.praxa-chat-export button { border: 1px solid var(--cursor-stroke-secondary, #8884); border-radius: 8px; color: inherit; background: transparent; padding: 7px 13px; cursor: pointer; font: inherit; }
+.praxa-chat-export header button { padding: 1px 7px; font-size: 22px; border: 0; }
+.praxa-chat-export button:hover { background: #8882; }
+.praxa-chat-export button:focus-visible, .praxa-chat-export input:focus-visible { outline: 2px solid var(--cursor-accent, #0a84ff); outline-offset: 3px; }
+.praxa-chat-export button:disabled { cursor: default; opacity: .45; }
+.praxa-chat-export fieldset { margin: 18px 0; border: 0; padding: 0; display: grid; gap: 8px; }
+.praxa-chat-export legend { font-weight: 600; padding: 0 0 8px; }
+.praxa-chat-export label { display: flex; align-items: center; gap: 9px; border: 1px solid var(--cursor-stroke-secondary, #8884); border-radius: 10px; padding: 11px; cursor: pointer; }
+.praxa-chat-export label:has(input:checked) { border-color: var(--cursor-accent, #0a84ff); background: color-mix(in srgb, var(--cursor-accent, #0a84ff) 8%, transparent); }
+.praxa-chat-export input { accent-color: var(--cursor-accent, #0a84ff); }
+.praxa-chat-export strong, .praxa-chat-export small { display: block; }
+.praxa-chat-export small { margin-top: 4px; color: var(--cursor-text-secondary, #999); }
+.praxa-chat-export footer { justify-content: flex-end; margin-top: 20px; }
+.praxa-chat-export .praxa-chat-export__save { background: var(--cursor-accent, #0a84ff); color: white; border-color: transparent; }
+.praxa-chat-export .praxa-chat-export__error { color: #ec6e71; }

@@ -1,0 +1,17 @@
+.cw-composer-link-popover { position: fixed; z-index: 10000; box-sizing: border-box; max-width: calc(100vw - 16px); margin: 0; color: var(--cursor-text-primary); font: 13px/18px var(--cursor-font-family-sans); -webkit-app-region: no-drag; }
+.cw-composer-link-popover--actions { display: flex; align-items: center; width: max-content; overflow: hidden; padding: 0; border: 1px solid color-mix(in srgb, var(--cursor-stroke-secondary) 70%, transparent); border-radius: 10px; background: var(--cursor-bg-elevated); box-shadow: var(--cursor-box-shadow-lg, 0 8px 24px #0003); }
+@supports (corner-shape: superellipse(1.5)) { .cw-composer-link-popover--actions { border-radius: 12.5px; corner-shape: superellipse(1.5); } }
+.cw-composer-link-popover__action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 28px; padding: 0 6px; border: 0; border-inline-end: 1px solid var(--cursor-stroke-secondary); border-radius: 0; color: inherit; background: transparent; font: inherit; white-space: nowrap; cursor: pointer; }
+.cw-composer-link-popover__action:last-of-type { border-inline-end: 0; }
+.cw-composer-link-popover__action:hover, .cw-composer-link-popover__action:focus-visible { background: var(--cursor-bg-quaternary); }
+.cw-composer-link-popover__action:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: -2px; }
+.cw-composer-link-popover :is(.cw-context-icon) { width: 14px; height: 14px; }
+.cw-composer-link-popover--text, .cw-composer-link-popover--url { display: flex; align-items: center; gap: 6px; width: 432px; min-height: 38px; padding: 4px 4px 4px 14px; border: 1px solid var(--cursor-stroke-primary); border-radius: 999px; background: var(--cursor-bg-elevated); box-shadow: var(--cursor-box-shadow-lg, 0 8px 24px #0003); line-height: calc(13px * 10 / 7); }
+.cw-composer-link-popover :is(input) { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; outline: none; }
+.cw-composer-link-popover input::placeholder { color: var(--cursor-text-tertiary); }
+.cw-composer-link-popover--url:has(input[aria-invalid="true"]) { border-color: var(--cursor-text-red-primary); }
+.cw-composer-link-popover__save { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: var(--cursor-text-primary); color: var(--cursor-bg-primary); cursor: pointer; }
+.cw-composer-link-popover__save:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 2px; }
+.cw-composer-link-popover button:disabled { opacity: .5; cursor: default; }
+.cw-composer-link-popover__error { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sand-prompt-field a.cw-composer-link[data-interactive] { cursor: pointer; }

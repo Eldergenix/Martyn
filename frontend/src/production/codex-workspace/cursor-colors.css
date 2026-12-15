@@ -1,0 +1,242 @@
+/* Cursor 3.24.10 Glass ink, from dark.js/light.js, Sidebar.stylex.js,
+ * Button.stylex.js and sharedButtonAppearance.stylex.js in workbench.glass.main.js.
+ * The shared palette is already exact: text secondary is base at 74%, glyph
+ * secondary at 66%. Keep one owner for applying those tokens to controls whose
+ * recovered styles otherwise force primary ink or inherit a text color.
+ * Component geometry, glass, status and brand colors remain with their owners.
+ * Keep primary fill across interaction states so onPrimary ink stays readable.
+ * Important declarations beat recovered StyleX.
+ */
+
+/* Sidebar MenuButton: secondary labels and glyphs, primary selected ink. */
+html[data-theme] .cw-shell :is(
+  .cw-sidebar-new,
+  .cw-sidebar-hidden,
+  .cw-data-sidebar button,
+  .codex-plugins-sidebar button,
+  .sand-settings-nav__item,
+  .praxa-sidebar-heading__toggle,
+  .praxa-sidebar-show-more,
+  .praxa-sidebar-empty-action
+) {
+  color: var(--cursor-text-secondary) !important;
+}
+
+html[data-theme] .cw-shell .cw-sidebar .sand-agent-item__name {
+  color: var(--cursor-text-secondary) !important;
+}
+
+html[data-theme] .cw-shell :is(
+  .cw-sidebar-new,
+  .cw-sidebar-hidden,
+  .cw-data-sidebar button,
+  .codex-plugins-sidebar button,
+  .sand-settings-nav__item
+):is([aria-current="page"], [aria-current="true"], [data-highlighted="true"], [data-active="true"], [aria-expanded="true"], :focus-visible),
+html[data-theme] .cw-shell .cw-sidebar .sand-agent-item:is(
+  [aria-current="page"], [data-selected="true"], [aria-pressed="true"], :focus-visible
+) .sand-agent-item__name {
+  color: var(--cursor-text-primary) !important;
+}
+
+html[data-theme] .cw-shell :is(
+  .cw-sidebar-heading-title,
+  .cw-sidebar .sand-agents-section__header,
+  .cw-sidebar .cw-data-sidebar__section h2,
+  .cw-sidebar .codex-plugins-sidebar :is(h2, h3),
+  .cw-chats-label
+) {
+  color: var(--cursor-text-secondary) !important;
+}
+
+html[data-theme] .cw-shell .cw-sidebar-heading-title {
+  color: var(--cursor-text-primary) !important;
+}
+
+html[data-theme] .cw-shell :is(
+  .praxa-sidebar-heading__count,
+  .praxa-sidebar-draft,
+  .sand-agent-item__time,
+  .sand-agents-section__empty
+) {
+  color: var(--cursor-text-tertiary) !important;
+}
+
+/* Neutral shared Button labels. Primary uses Cursor's onPrimary foreground;
+ * secondary keeps primary text, including during pointer/keyboard interaction.
+ * Sentiment buttons keep their success/accent/danger treatment. */
+html[data-theme] button.sand-kit-button[data-sentiment="neutral"][data-variant="primary"] {
+  color: var(--cursor-button-primary-foreground) !important;
+  background: var(--cursor-button-primary-background) !important;
+
+  &:hover:not(:disabled) {
+    background: var(--cursor-button-primary-hover-background) !important;
+  }
+
+  &:active:not(:disabled) {
+    background: var(--cursor-button-primary-active-background) !important;
+  }
+}
+
+html[data-theme] button.sand-kit-button[data-sentiment="neutral"][data-variant="secondary"],
+html[data-theme] :is(.cw-button, .cw-data-button):not(.cw-data-button--primary):not([data-sentiment]) {
+  color: var(--cursor-button-secondary-foreground) !important;
+}
+
+html[data-theme] :is(
+  .sand-kit-button[data-sentiment="neutral"],
+  .cw-data-button,
+  .cw-button
+) > :is(.ui-icon:not([data-color]), svg[data-workspace-icon], .cw-data-icon) {
+  color: inherit !important;
+}
+
+/* Ghost text controls use secondary label ink. Scope by actual component owner
+ * rather than recoloring every button (event colors, thumbnails and avatars). */
+html[data-theme] :is(
+  .codex-home__action,
+  .codex-home__model,
+  .cw-data-menu__trigger,
+  .cw-panel-computer button,
+  .cw-panel-page-picker button,
+  .cw-workspace-page__actions button,
+  .cw-workspace-desktop__button:not(.cw-workspace-desktop__button--primary),
+  .cw-workspace-browser__context-bar > button,
+  .cw-files-toolbar__actions button,
+  .cw-file-preview__actions > button,
+  .cw-files-pagination button,
+  .cw-file-preview__location > button,
+  .cw-file-preview__text-actions > button,
+  .cw-file-table footer button,
+  .cw-conversation-summary__section-toggle,
+  .praxa-subagent-panel__feedback button,
+  .praxa-subagent-panel__approval-actions button,
+  .praxa-subagent-panel__more,
+  .sand-message-hover-actions__button,
+  .sand-message-code-action,
+  .sand-code-copy,
+  .sand-file-viewer__actions button,
+  .cw-document-search__toolbar button,
+  .cw-page-insights__actions a
+):not([data-sentiment]):not([role="tab"]):not(.cw-data-button--primary) {
+  color: var(--cursor-text-secondary) !important;
+
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--cursor-text-primary) !important;
+  }
+}
+
+/* Explicit glyph controls use icon ink, never text-secondary opacity. */
+html[data-theme] :is(
+  .sand-kit-icon-button[data-sentiment="neutral"],
+  .cw-navigation .cw-navigation-button,
+  .cw-titlebar-actions button,
+  .cw-sidebar-heading-actions button,
+  .cw-show-sidebar,
+  .praxa-sidebar-heading__action,
+  .praxa-sidebar-agent__actions > button,
+  .praxa-sidebar-agent__chevron,
+  .cw-data-icon-button,
+  .codex-home__icon-button,
+  .cw-chat-composer__button:not(.cw-chat-composer__button--send),
+  .cw-composer-goal__remove,
+  .sand-chat-header__actions-button,
+  .cw-right-workspace__toolbar-button,
+  .cw-right-workspace__tab-close,
+  .cw-workspace-browser__icon-button,
+  .cw-workspace-desktop__icon-button,
+  .cw-conversation-summary__icon-button,
+  .cw-agent-create__close,
+  .cw-agent-setup__icon-button,
+  .cw-project-picker-clear,
+  .cw-side-chat-icon,
+  .sand-settings-icon-button,
+  .sand-settings-panel__close,
+  .praxa-subagent-panel__back,
+  .sand-mermaid-expand,
+  .sand-mermaid-viewer__close,
+  .sand-mermaid-viewer__toolbar button,
+  .sand-mermaid-viewer__zoom-out,
+  .sand-mermaid-viewer__zoom-in,
+  .sand-mermaid-viewer__fit,
+  .sand-file-viewer__toolbar button,
+  .cw-document-search > header button,
+  .cw-document-search li > button,
+  .cw-file-media__tools button,
+  .cw-file-pdf__toolbar button,
+  .cw-files-toolbar__actions button,
+  .cw-file-preview__actions > button,
+  .calendar-toolbar-left > button,
+  .calendar-toolbar-right > button
+):not([data-sentiment="danger"]):not([data-sentiment="accent"]) {
+  color: var(--cursor-icon-secondary) !important;
+
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--cursor-icon-primary) !important;
+  }
+}
+
+html[data-theme] :is(
+  .sand-kit-icon-button[data-sentiment="neutral"],
+  .cw-navigation .cw-navigation-button,
+  .cw-data-icon-button,
+  .cw-right-workspace__toolbar-button,
+  .cw-workspace-browser__icon-button
+):is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"], [data-highlighted="true"]) {
+  color: var(--cursor-icon-primary) !important;
+}
+
+/* Glyph slots on mixed text/icon controls do not inherit the label's 74% mix.
+ * Workbench SVGs use currentColor; never overwrite path fills or brand SVGs. */
+html[data-theme] :is(
+  .cw-sidebar-new,
+  .cw-sidebar-hidden,
+  .cw-data-sidebar button,
+  .codex-plugins-sidebar button,
+  .praxa-sidebar-heading__toggle,
+  .praxa-sidebar-show-more,
+  .praxa-sidebar-empty-action,
+  .sand-settings-nav__item,
+  .cw-files-toolbar__actions button
+) > :is(svg[data-workspace-icon], .cw-data-icon, .ui-icon:not([data-color])),
+html[data-theme] [data-component="menu-row"] > [data-component="menu-item-left"],
+html[data-theme] .ui-menu__row > .ui-icon:not([data-color]),
+html[data-theme] .cw-right-workspace-menu button > svg {
+  color: var(--cursor-icon-secondary) !important;
+}
+
+html[data-theme] :is(.cw-sidebar-new, .cw-sidebar-hidden, .cw-data-sidebar button, .codex-plugins-sidebar button, .sand-settings-nav__item):is(
+  [aria-current="page"], [aria-current="true"], [data-active="true"], [data-highlighted="true"], [aria-expanded="true"], :focus-visible
+) > :is(svg[data-workspace-icon], .cw-data-icon, .ui-icon:not([data-color])),
+html[data-theme] [data-component="menu-row"]:is([data-focused="true"], [data-selected="true"]) > [data-component="menu-item-left"] {
+  color: var(--cursor-icon-primary) !important;
+}
+
+/* Right-menu glyphs previously multiplied secondary ink by another .75 opacity.
+ * Keep the exact token while leaving reveal/collapse opacity elsewhere intact. */
+html[data-theme] .cw-right-workspace-menu button > svg {
+  opacity: 1;
+}
+
+html[data-theme] .cw-right-workspace-menu button:hover:not(:disabled) > svg {
+  color: var(--cursor-icon-primary) !important;
+}
+
+/* Neutral settings controls can also be portaled outside .cw-shell. */
+html[data-theme] .sand-settings-dialog .sand-settings-panel__body button:not(
+  [role="switch"], [role="checkbox"], [role="tab"], [data-variant="primary"],
+  [data-sentiment="danger"], [data-sentiment="accent"], .sand-settings-primary,
+  .sand-browser-settings__destructive, .sand-kit-icon-button,
+  .sand-settings-icon-button, .sand-permission-selector__trigger, [type="submit"]
+) {
+  color: var(--cursor-button-secondary-foreground) !important;
+}
+
+/* Neutral utility actions still carrying the recovered green transcript ink. */
+html[data-theme] :is(.sand-queued-send-notice, .sand-failed-send-actions) button {
+  color: var(--cursor-text-accent) !important;
+}
+
+html[data-theme] .sand-window-controls button:not(:last-child) {
+  color: var(--cursor-icon-secondary) !important;
+}

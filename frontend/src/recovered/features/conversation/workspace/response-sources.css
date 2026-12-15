@@ -1,0 +1,28 @@
+/* Codex `_SourcesContainer_`/`_SourceItem_`/`_FaviconBox_` (app-shared-9a94b907ed47.css)
+ * on Cursor's palette: 25px pills, 12px/16px text, alpha-04 fill, alpha-08 hover. */
+.sand-response-sources { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; padding-top: 8px; }
+.sand-response-sources__item { display: flex; min-width: 0; max-width: 100%; }
+.sand-source-pill {
+  display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 25px; max-width: 100%; margin: 0; padding: 0 8px; border: 0;
+  border-radius: var(--cursor-radius-full, 9999px); background: var(--cursor-bg-quinary); color: var(--cursor-text-secondary);
+  font: 400 12px/16px var(--cursor-font-family-sans); letter-spacing: 0; text-decoration: none; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.sand-source-pill[data-unavailable] { cursor: default; opacity: .7; }
+.sand-source-pill:is(:hover, :focus-visible):not([data-unavailable]) { background: var(--cursor-bg-tertiary); color: var(--cursor-text-primary); }
+.sand-source-pill:focus-visible { outline: 2px solid var(--cursor-stroke-focused); outline-offset: 1px; }
+.sand-source-pill__favicon { display: inline-flex; flex: 0 0 16px; align-items: center; justify-content: center; width: 16px; height: 16px; overflow: hidden; border-radius: 100%; color: var(--cursor-icon-tertiary); }
+.sand-source-pill__favicon > svg { width: 12px; height: 12px; }
+.sand-source-pill__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Codex `UD` web-search row and `Tp`/`FI` icon + summary row: 16px glyph at text/60, 6px gap, summary at text/40. */
+.sand-activity-rows { display: flex; flex-direction: column; gap: var(--codex-grouped-item-gap, 4px); min-width: 0; }
+.sand-activity-row { display: flex; align-items: center; gap: 6px; min-width: 0; color: color-mix(in srgb, var(--cursor-text-primary) 40%, transparent); font: 400 var(--codex-chat-font-size, 14px)/20px var(--cursor-font-family-sans); }
+.sand-activity-row__icon { display: inline-flex; flex: 0 0 16px; width: 16px; height: 16px; color: color-mix(in srgb, var(--cursor-text-primary) 60%, transparent); }
+.sand-activity-row__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; --loading-shimmer-base: color-mix(in srgb, var(--cursor-text-primary) 40%, transparent); --loading-shimmer-highlight: var(--cursor-text-primary); }
+.sand-activity-row__label { color: color-mix(in srgb, var(--cursor-text-tertiary) 90%, transparent); }
+.sand-activity-row__detail { color: color-mix(in srgb, var(--cursor-text-primary) 40%, transparent); }
+.sand-activity-row[data-state="failed"] { color: var(--cursor-danger); }
+.sand-activity-row[data-state="failed"] .sand-activity-row__label { color: inherit; }
+@media (hover: hover) and (pointer: fine) {
+  .sand-activity-row:hover :is(.sand-activity-row__label, .sand-activity-row__detail) { color: var(--cursor-text-primary); }
+}

@@ -1,0 +1,34 @@
+.cw-praxa-accounts { width: min(560px, calc(100vw - 32px)); }
+.cw-praxa-accounts .cw-agent-setup__icon-button { width: 28px; height: 28px; border-radius: 6px; }
+.cw-praxa-accounts__header { flex-shrink: 0; padding: 4px 24px 0; }
+.cw-praxa-accounts h2 { margin: 0 0 18px; font-size: 20px; line-height: 26px; font-weight: 500; letter-spacing: -.3px; }
+.cw-praxa-accounts .cw-agent-setup__content { width: 100%; max-width: none; gap: 20px; padding: 22px 24px 26px; }
+.cw-praxa-accounts__tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--cursor-stroke-tertiary, var(--setup-border)); }
+.cw-praxa-accounts .cw-praxa-accounts__tabs button { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 0 10px; border: 0; border-radius: 0; color: var(--setup-muted); background: transparent; font-size: var(--cursor-font-size-base, 13px); font-weight: 500; }
+.cw-praxa-accounts__tabs button::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; border-radius: 2px; background: transparent; }
+.cw-praxa-accounts__tabs button[aria-selected=true] { color: var(--cursor-text-primary, inherit); }
+.cw-praxa-accounts__tabs button[aria-selected=true]::after { background: var(--cursor-text-primary, #ededed); }
+.cw-praxa-accounts__tabs button:hover { color: var(--cursor-text-primary, inherit); }
+.cw-praxa-accounts .cw-agent-setup__card { border-radius: 8px; background: var(--cursor-bg-quaternary, #ffffff03); }
+.cw-praxa-accounts .cw-agent-setup__service { padding: 14px; }
+.cw-praxa-accounts .cw-agent-setup__service-heading h3 { font-size: 13px; line-height: 18px; font-weight: 500; }
+.cw-praxa-accounts .cw-agent-setup__footer { padding: 12px 24px; }
+.cw-praxa-accounts .cw-agent-setup__footer .cw-agent-setup__primary { min-height: 30px; padding: 5px 14px; border-radius: 6px; font-size: 12px; }
+.cw-praxa-connections { display: flex; flex-direction: column; gap: 14px; }
+.cw-praxa-connections .cw-agent-setup__import-help { margin-top: 0; }
+.cw-praxa-connections .cw-agent-setup__section-title { margin: 0; }
+.cw-praxa-connections .cw-agent-setup__signin { margin-left: 0; }
+.cw-praxa-connections__reference { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cw-praxa-connections__details { margin: 0; padding: 0 14px 14px; color: var(--cursor-text-primary); font-size: var(--cursor-font-size-base, 13px); line-height: var(--cursor-line-height-base, 20px); }
+.cw-praxa-connections__details > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--cursor-stroke-tertiary, var(--setup-border)); }
+.cw-praxa-connections__details dt { color: var(--setup-muted); }
+.cw-praxa-connections__details dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.cw-praxa-connections__details ul { margin: 0; padding: 0; list-style: none; }
+.cw-praxa-connections__manage { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
+.cw-praxa-connections__catalog > summary { min-height: 40px; padding: 10px 0; color: var(--setup-muted); font-size: 12px; cursor: pointer; }
+.cw-praxa-connections .cw-agent-setup__service-heading { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; }
+.cw-praxa-connections .cw-agent-setup__service-logo { width: 28px; height: 28px; }
+.cw-praxa-connections .cw-agent-setup__connect { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; padding: 4px 10px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+.cw-praxa-connections .cw-praxa-connections__select { width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 50%; }
+.cw-praxa-connections .cw-praxa-connections__select[aria-pressed=true] { color: var(--cursor-text-primary); border-color: var(--cursor-stroke-secondary); background: var(--cursor-bg-tertiary); opacity: 1; }
+@media (max-width: 420px) { .cw-praxa-accounts__header { padding-inline: 18px; } .cw-praxa-accounts .cw-agent-setup__content { padding-inline: 18px; } .cw-praxa-connections .cw-agent-setup__service { padding: 12px; } }

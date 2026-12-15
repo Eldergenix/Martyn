@@ -1,0 +1,14 @@
+/* Shared browse-control feedback. Existing Cursor tokens and Codex surface
+   geometry continue to own color, type, borders, and shell corners. */
+.cw-shell .cw-data-search input:focus-visible { outline: 0; }
+.cw-shell .cw-data-search:has(input:focus-visible) { outline: 2px solid var(--codex-focus); outline-offset: 2px; }
+.cw-data-search > button { flex-shrink: 0; width: 24px; height: 24px; margin-inline-end: -8px; border-radius: 6px; }
+.cw-data-search > button:hover { color: var(--codex-text); background: var(--codex-hover); }
+.cw-data-search > button .cw-data-icon { width: 14px; height: 14px; }
+.cw-data-browse { overscroll-behavior: contain; }
+.cw-data-sidebar button[aria-current="true"] { color: var(--cursor-text-primary); background: var(--codex-hover); }
+.cw-data-sidebar button[aria-current="true"] svg { color: var(--cursor-icon-primary); }
+.cw-scheduled-row__main { min-height: 32px; border-radius: 6px; }
+.codex-home__status { margin: 12px 12px 0; color: var(--home-secondary); font-size: var(--cursor-font-size-sm, 12px); line-height: 20px; text-wrap: pretty; }
+[data-reduced-motion="true"] :is(.codex-home__spinner, .cw-data-spinner) { animation: none; }
+[data-reduced-motion="true"] :is(.cw-data-button, .cw-data-icon-button, .cw-data-menu__trigger) { transition: none; }

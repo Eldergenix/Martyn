@@ -1,0 +1,22 @@
+/* Exact carousel material; the current avatar slot and face placement are retained. */
+.praxa-orb-character { position: relative; flex-shrink: 0; isolation: isolate; transform: scale(clamp(.95, var(--praxa-orb-size-adjust, 1), 1.05)); }
+.praxa-orb-surface { position: absolute; inset: 5.9%; display: block; }
+.praxa-orb-surface__clip { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; isolation: isolate; }
+.praxa-orb-surface__clip::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 10%); pointer-events: none; }
+.praxa-orb-surface__image, .praxa-orb-surface__motion { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.praxa-orb-surface__motion { opacity: 0; transition: opacity 200ms ease; }
+.praxa-orb-surface[data-ready="true"] .praxa-orb-surface__motion { opacity: 1; }
+.praxa-orb-surface__grain, .praxa-orb-surface__grain > span { position: absolute; inset: 0; mix-blend-mode: overlay; pointer-events: none; }
+.praxa-orb-surface__grain > span { background: url("./orb/noise.24b8225d.png") 0 0 / 256px; image-rendering: pixelated; opacity: .5; }
+/* The snapshots already contain grain; soften the extra layer at icon sizes. */
+.praxa-orb-surface[data-orb-size="small"] .praxa-orb-surface__grain > span { opacity: .24; }
+.praxa-orb-surface[data-orb-size="tiny"] .praxa-orb-surface__grain > span { opacity: .12; }
+.praxa-orb-surface__hover-ring { position: absolute; inset: calc(-1 * max(.5px, .015625em)); border: max(.5px, .015625em) solid rgb(235 232 228 / 10%); border-radius: 50%; opacity: 0; transform: scale(.985); transition: opacity 200ms ease, transform 200ms ease; pointer-events: none; }
+.praxa-orb-surface[data-hovered="true"] .praxa-orb-surface__hover-ring { opacity: 1; transform: scale(1); }
+.praxa-orb-character > svg { position: relative; z-index: 1; pointer-events: none; }
+.praxa-orb-character[data-orb-size="small"] > svg { filter: drop-shadow(0 .25px .35px rgb(0 0 0 / 28%)); }
+.praxa-orb-eye__lid { transform-origin: 0 0; }
+.praxa-orb-eye__shape { transition: d 180ms ease-out, stroke-width 180ms ease-out; }
+.praxa-orb-eyes[data-eyes-paused="true"] .praxa-orb-eye__shape { transition: none; }
+@media (min-resolution: 2dppx) { .praxa-orb-surface__grain > span { background-size: 128px; } }
+@media (prefers-reduced-motion: reduce) { .praxa-orb-surface__motion, .praxa-orb-surface__hover-ring, .praxa-orb-eye__shape { transition: none; } }

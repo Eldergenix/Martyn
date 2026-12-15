@@ -1,0 +1,59 @@
+/* Installed Codex Xjn/Zjn/Rjn and v0c attachment geometry. */
+.cw-composer-attachments {
+  display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 12px; min-width: 0; max-width: 100%;
+  margin: 0; padding: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.cw-composer-attachments::-webkit-scrollbar { display: none; }
+.cw-composer-attachment {
+  --attachment-surface: var(--codex-secondary-surface, var(--cursor-bg-tertiary, #f4f4f4));
+  --attachment-label-surface: var(--codex-background, var(--composer-surface, var(--cursor-bg-primary, #fff)));
+  --attachment-text: var(--composer-text, var(--codex-text, var(--cursor-text-primary, #0d0d0d)));
+  --attachment-muted: var(--composer-muted, var(--codex-muted, var(--cursor-text-secondary, #6d6d6d)));
+  position: relative; display: block; flex: 0 0 auto; width: 160px; height: 122px; min-width: 0;
+  color: var(--attachment-text); font-family: var(--codex-font-sans, var(--cursor-font-family-sans, system-ui, sans-serif)); user-select: none;
+}
+.cw-composer-attachment[data-layout="image"] { width: 122px; }
+.cw-composer-attachment__surface {
+  position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden;
+  border-radius: var(--composer-attachment-border-radius, 16px); background: var(--attachment-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--attachment-text) 10%, transparent);
+}
+.cw-composer-attachment__preview { display: flex; flex: 0 0 90px; align-items: center; justify-content: center; overflow: hidden; color: var(--attachment-muted); pointer-events: none; }
+.cw-composer-attachment__filename {
+  display: flex; flex: 0 0 32px; align-items: center; gap: 4px; min-width: 0; padding: 0 8px;
+  background: var(--attachment-label-surface); font-size: 12px; font-weight: 400; line-height: 16px; pointer-events: none;
+}
+.cw-composer-attachment__filename > svg { flex: 0 0 auto; }
+.cw-composer-attachment__filename > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cw-composer-attachment__image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cw-composer-attachment[data-kind="image"] .cw-composer-attachment__filename > svg { color: var(--color-file-image, #ff66ad); }
+.cw-composer-attachment[data-kind="audio"] .cw-composer-attachment__filename > svg { color: var(--color-file-audio, #924ff7); }
+.cw-composer-attachment[data-kind="video"] .cw-composer-attachment__filename > svg { color: var(--color-file-video, #924ff7); }
+.cw-composer-attachment[data-kind="pdf"] .cw-composer-attachment__filename > svg { color: var(--color-file-pdf, #fa423e); }
+.cw-composer-attachment:is([data-kind="document"], [data-kind="markdown"], [data-kind="text"]) .cw-composer-attachment__filename > svg { color: var(--color-file-document, #0285ff); }
+.cw-composer-attachment[data-kind="table"] .cw-composer-attachment__filename > svg { color: var(--color-file-spreadsheet, #04b84c); }
+.cw-composer-attachment .cw-composer-attachment__open {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+  border-radius: inherit; color: inherit; background: transparent; cursor: pointer;
+}
+.cw-composer-attachment:has(.cw-composer-attachment__open:not(:disabled)):is(:hover, :focus-within) .cw-composer-attachment__surface {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--attachment-text) 25%, transparent);
+}
+.cw-composer-attachment .cw-composer-attachment__open:hover:not(:disabled) { background: color-mix(in srgb, var(--attachment-text) 5%, transparent); }
+.cw-composer-attachment .cw-composer-attachment__open:focus-visible { outline: 2px solid var(--cursor-stroke-focused, #0285ff); outline-offset: -2px; }
+.cw-composer-attachment .cw-composer-attachment__open:disabled { cursor: default; }
+.cw-composer-attachment .cw-composer-attachment__open[aria-busy="true"] { cursor: progress; }
+.cw-composer-attachment .cw-composer-attachment__remove {
+  position: absolute; top: -2px; right: -2px; z-index: 1; display: flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: var(--attachment-text); color: var(--attachment-label-surface); box-shadow: 0 0 0 2px var(--attachment-label-surface), 0 1px 2px #0000001a;
+  opacity: 0; cursor: pointer; transition: opacity 100ms;
+}
+.cw-composer-attachment:is(:hover, :focus-within) .cw-composer-attachment__remove { opacity: 1; }
+.cw-composer-attachment .cw-composer-attachment__remove:hover:not(:disabled) { background: color-mix(in srgb, var(--attachment-text) 80%, transparent); }
+.cw-composer-attachment .cw-composer-attachment__remove:focus-visible { opacity: 1; outline: 2px solid var(--cursor-stroke-focused, #0285ff); outline-offset: -2px; }
+.cw-composer-attachment .cw-composer-attachment__remove:disabled { cursor: default; }
+.cw-composer-attachment[data-disabled="true"] .cw-composer-attachment__surface { opacity: .5; }
+.cw-composer-attachment__sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (hover: none), (pointer: coarse) { .cw-composer-attachment .cw-composer-attachment__remove { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cw-composer-attachment .cw-composer-attachment__remove { transition: none; } }
