@@ -4,7 +4,21 @@ Nullwright is a desktop assistant for macOS and Windows. This source fork
 keeps the Praxa account, SDK, and connector integrations. See
 [Requirements](#requirements) for the two local SDK dependencies.
 
-![Grok Bot Router settings with Codex selected and local usage totals](docs/assets/router-settings.png)
+## Desktop screenshots
+
+Nullwright on macOS with a sample workspace. The screenshots follow your GitHub theme.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop/home-dark.png">
+  <img alt="Nullwright Home with the task composer, suggested prompts, agents, and recent chats" src="docs/assets/desktop/home-light.png" width="100%">
+</picture>
+
+| Agents | Space | Calendar |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop/agents-dark.png"><img alt="Five agents with descriptions, activity filters, and controls to set up or chat with each agent" src="docs/assets/desktop/agents-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop/space-dark.png"><img alt="Winter collection project page with creative direction and a launch checklist" src="docs/assets/desktop/space-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop/calendar-dark.png"><img alt="Monthly calendar with color-coded studio, editorial, personal, and event schedules" src="docs/assets/desktop/calendar-light.png"></picture> |
+| [Light](docs/assets/desktop/agents-light.png) · [Dark](docs/assets/desktop/agents-dark.png) | [Light](docs/assets/desktop/space-light.png) · [Dark](docs/assets/desktop/space-dark.png) | [Light](docs/assets/desktop/calendar-light.png) · [Dark](docs/assets/desktop/calendar-dark.png) |
+
+## Project background
 
 This repository is an unofficial, source-oriented reconstruction of the
 publicly shipped Grok Bot 0.18.0 macOS and Windows apps.
