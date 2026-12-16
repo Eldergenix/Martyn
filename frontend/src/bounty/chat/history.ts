@@ -1,0 +1,130 @@
+import type { SwarmReport } from "./swarm";
+import type { CouncilRecord } from "./council";
+import { documentIssue } from "./markdown";
+import { citationCheck } from "./literatureReview";
+import { contextLimit, type SourceExcerpt, type ChatLine, type Provider } from "../../../../source/shared/nullwright";
+
+export type Project = { id: string; name: string; notes: string };
+export type Permission = "Manual" | "Accept edits" | "Plan";
+export type Turn = {
+  swarm?: SwarmReport;
+  kind?: "Swarm" | "Research" | "Council" | "Artifact" | "Plan" | "Chat";
+  readings?: import("./literatureReview").Reading[];
+  records?: CouncilRecord[]; sources?: SourceExcerpt[]; skill?: string; progress?: string;
+  id: string; prompt: string; provider: Provider; model: string; response?: string;
+  // "complete" is the legacy spelling for a received reply, never proof of delivery.
+  status: "pending" | "complete" | "answered" | "verified" | "review" | "failed" | "stopped";
+  detail?: string; interrupted?: boolean; requiredSections?: string[];
+  startedAt?: number; endedAt?: number;
+};
+export type Thread = {
+  id: string; title: string; projectId: string; updated: number; archived: boolean; pinned: boolean;
+  modelId: string; turns: Turn[]; permission?: Permission;
+};
+
+export function transcript(thread: Thread, prompt: string): ChatLine[] {
+  const messages: ChatLine[] = [{ role: "user", content: prompt }];
+  let length = prompt.length;
+  for (const turn of thread.turns.slice().reverse()) {
+    if (!turn.response || turn.status === "failed" || turn.status === "stopped" || turn.status === "pending") continue;
+    length += turn.prompt.length + turn.response.length;
+    if (messages.length >= 59 || length > contextLimit) break;
+    messages.unshift({ role: "user", content: turn.prompt }, { role: "assistant", content: turn.response });
+  }
+  return messages;
+}
+
+export function received(turn: Turn): Turn {
+  if (!turn.response?.trim()) return { ...turn, status: "failed", detail: "No reply was returned." };
+  if (turn.kind === "Research") {
+    const references = citationCheck(turn.response, turn.sources?.length ?? 0);
+    if (!references.referenced || references.invalid.length)
+      return { ...turn, status: "review", detail: "Check the sources. Citations are missing or refer to unselected sources." };
+  }
+  return { ...turn, status: "answered" };
+}
+
+export function checkSavedDocument(expected: Turn, saved?: Turn): Turn {
+  if (expected.status !== "answered" || expected.kind !== "Artifact" || !expected.requiredSections) return expected;
+  if (!saved || saved.id !== expected.id || saved.kind !== "Artifact" || !saved.response ||
+      saved.response !== expected.response || JSON.stringify(saved.requiredSections) !== JSON.stringify(expected.requiredSections))
+    return { ...expected, status: "review", detail: "The saved document did not match the reply. Keep a copy before closing." };
+  const detail = documentIssue(saved.response, expected.requiredSections);
+  return detail ? { ...expected, status: "review", detail } : { ...expected, status: "verified" };
+}
+
+export function outcomeLabel(turn: Turn) {
+  switch (turn.status) {
+    case "pending": return "Running";
+    case "failed": return turn.interrupted ? "Interrupted" : "Failed";
+    case "stopped": return "Stopped";
+    case "review": return "Needs review";
+    case "verified": return "Document verified";
+    default: return turn.kind === "Plan" ? "Plan only" : "Reply received";
+  }
+}
+
+export function documentEvidence(turn: Turn) {
+  const names = turn.requiredSections?.join(", ");
+  return "Saved and reopened · Title and body checked" + (names ? " · Sections checked — " + names : "");
+}
+
+export function restore(thread: Thread): Thread {
+  return { ...thread, turns: thread.turns.map((t): Turn => {
+    if (t.status === "pending")
+      return { ...t, status: "failed", interrupted: true, detail: "Interrupted. Delivery is unknown. No message was resent." };
+    if (t.status === "complete") return received(t);
+    if (t.status === "answered" || t.status === "verified") return checkSavedDocument(received(t), t);
+    return t;
+  }) };
+}
+
+export function searchHistory(rows: Thread[], query: string, archived: boolean, project?: string) {
+  const text = query.trim().toLowerCase();
+  return rows.filter(t => t.archived === archived && (project === undefined || project === t.projectId) &&
+    (!text || t.title.toLowerCase().includes(text) || t.turns.some(turn =>
+      turn.prompt.toLowerCase().includes(text) || turn.response?.toLowerCase().includes(text))))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated);
+}
+
+let database: Promise<IDBDatabase> | undefined;
+function connect() {
+  database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("nullwright-chat", 1);
+    request.onupgradeneeded = () => {
+      for (const name of ["threads", "projects"]) request.result.createObjectStore(name, { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return database;
+}
+export async function readHistory() {
+  const db = await connect();
+  return new Promise<{ threads: Thread[]; projects: Project[] }>((resolve, reject) => {
+    const tx = db.transaction(["threads", "projects"]);
+    const threads = tx.objectStore("threads").getAll();
+    const projects = tx.objectStore("projects").getAll();
+    tx.oncomplete = () => resolve({ threads: threads.result.map(restore), projects: projects.result });
+    tx.onabort = () => reject(tx.error);
+  });
+}
+export async function readSavedTurn(threadId: string, turnId: string) {
+  const db = await connect();
+  return new Promise<Turn | undefined>((resolve, reject) => {
+    const tx = db.transaction("threads");
+    const request = tx.objectStore("threads").get(threadId);
+    tx.oncomplete = () => resolve((request.result as Thread | undefined)?.turns.find(t => t.id === turnId));
+    tx.onabort = () => reject(tx.error);
+  });
+}
+export async function persist(record: Thread | Project) {
+  const db = await connect();
+  const name = "turns" in record ? "threads" : "projects";
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(name, "readwrite");
+    tx.objectStore(name).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}

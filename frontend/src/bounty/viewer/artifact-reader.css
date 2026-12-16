@@ -1,0 +1,60 @@
+.nw .arReader {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+  --ar-ink: light-dark(var(--fg), #fff);
+}
+.nw .arReader .vwTools { padding: 6px 10px; }
+.nw .arTitle form, .nw .arVersions {
+  display: flex; align-items: center; gap: 4px;
+}
+.nw .arTitle form { flex: 1; min-width: 0; }
+.nw .arTitle input, .nw .arDrawer textarea {
+  background: var(--hover); color: var(--fg); border-radius: 8px; border: 1px solid var(--stroke); padding: 6px 8px;
+}
+.nw .arTitle input { flex: 1; }
+.nw .arTitle input:focus, .nw .arDrawer textarea:focus, .nw .arReader button:focus-visible {
+  outline: 1px solid var(--muted); outline-offset: 1px;
+}
+.nw .arTitle .arName {
+  min-width: 0; justify-content: flex-start; text-align: left; padding: 6px; color: var(--fg);
+}
+.nw .arName span { overflow: hidden; text-overflow: ellipsis; }
+.nw .arName svg { height: 13px; width: 13px; color: var(--muted); }
+.nw .arVersions { flex-shrink: 0; gap: 0; font-size: 12px; color: var(--fg); }
+.nw .arVersions span { min-width: 23px; text-align: center; }
+.nw .arTools .arEdit { padding: 7px; font-size: 12px; gap: 5px; color: var(--fg); }
+.nw .arTools .arEdit svg { width: 14px; height: 14px; }
+.nw .arReader .arComments { position: relative; }
+.nw .arComments span {
+  position: absolute; top: -1px; right: -1px; padding-inline: 3px; min-width: 13px;
+  color: var(--surface); background: var(--ar-ink); border-radius: 20px; font-size: 9px;
+}
+.nw .arReader .arUpdate { gap: 6px; padding-left: 15px; background: var(--wash); }
+.nw .arReader .arSave {
+  min-height: 30px; padding: 0 12px; font-size: 12px; color: var(--surface); background: var(--ar-ink);
+}
+.nw .arReader .arSave:hover:not(:disabled) { background: color-mix(in srgb, var(--ar-ink) 90%, var(--surface)); color: var(--surface); }
+.nw .arReader .arEditor {
+  flex: 1; min-height: 0; padding: clamp(16px,5cqw,46px); line-height: 1.65; font-size: 13px;
+  font-family: ui-monospace, monospace; resize: none; background: var(--wash);
+}
+.nw .arDrawer {
+  background: var(--wash); border-bottom: 1px solid var(--line); padding: 12px 16px;
+  max-height: 45%; overflow: auto; scrollbar-gutter: stable;
+}
+.nw .arDrawer > strong { display: block; margin-bottom: 6px; }
+.nw .arDrawer p { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.nw .arDrawer > button { padding: 7px; font-size: 12px; width: 100%; color: var(--muted); }
+.nw .arDrawer > button[aria-current=true] { color: var(--ar-ink); background: var(--hover); }
+.nw .arDrawer article { padding: 7px 0; margin-bottom: 7px; border-bottom: 1px solid var(--line); }
+.nw .arDrawer article p { color: var(--fg); }
+.nw .arDrawer blockquote {
+  font-size: 12px; line-height: 1.5; margin: 4px 0; padding-left: 10px; border-left: 2px solid var(--stroke);
+  color: var(--muted); user-select: text; overflow-wrap: anywhere;
+}
+.nw .arDrawer textarea { width: 100%; margin: 8px 0 4px; resize: vertical; }
+.nw .arDrawer .actions { justify-content: flex-end; }
+@container (max-width: 355px) {
+  .nw .arTools .arEdit svg { display: none; }
+  .nw .arReader .vwTools { padding-inline: 5px; }
+  .nw .arReader .segments button { padding-inline: 6px; }
+}

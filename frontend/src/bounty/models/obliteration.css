@@ -1,0 +1,33 @@
+/* OBLITERATUS badge: lime green text on a 12% lime green tint, rounded-md. */
+.nw .nwObliterated {
+  --nw-lime-green: #32cd32;
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  padding: 1px 6px 1px 5px; border-radius: 6px;
+  color: var(--nw-lime-green);
+  background: color-mix(in srgb, var(--nw-lime-green) 12%, transparent);
+  font: 550 11px/16px -apple-system, BlinkMacSystemFont, sans-serif;
+  white-space: nowrap;
+}
+/* The supplied mark is cream. Mask it so it takes the badge's lime ink. */
+.nw .nwLysiosMark {
+  width: 12px; height: 12px; flex: none; background: currentColor;
+  -webkit-mask: url("../brand/lysios.svg") center / contain no-repeat;
+  mask: url("../brand/lysios.svg") center / contain no-repeat;
+}
+.nw .mpMenu button.nwObliterate, .nw button.nwObliterate {
+  position: relative; z-index: 1; display: inline-grid; place-items: center; flex: none;
+  width: 22px; min-height: 22px; height: 22px; padding: 0; border-radius: 6px;
+  color: var(--muted); background: none;
+}
+.nw .nwObliterate svg { grid-area: 1 / 1; width: 14px; height: 14px; }
+.nw .mpMenu button.nwObliterate:is(:hover, :focus-visible):enabled,
+.nw button.nwObliterate:is(:hover, :focus-visible):enabled {
+  color: #32cd32; background: color-mix(in srgb, #32cd32 12%, transparent);
+}
+.nw .nwObliterate.failed { color: light-dark(#c2410c, #fb923c); }
+.nw .nwObliterate.running { color: #32cd32; }
+.nw .nwObliterate.running .cancel { opacity: 0; }
+.nw .nwObliterate.running:is(:hover, :focus-visible) .spin { opacity: 0; }
+.nw .nwObliterate.running:is(:hover, :focus-visible) .cancel { opacity: 1; }
+/* Rows keep their right-hand number or check aligned when a button is present. */
+.nw .mpModelRow:has(.nwObliterate) .spacer + .nwObliterate { margin-right: 2px; }

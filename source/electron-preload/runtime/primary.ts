@@ -1,5 +1,10 @@
 import { installPrimaryPreloadEntrypoint, loadPrimaryPreloadElectron } from "../preload.js";
 import { installCodexAppearance } from "../../shared/codex-appearance.js";
+import { exposeNullwright } from "../nullwright.js";
 
-installPrimaryPreloadEntrypoint(loadPrimaryPreloadElectron(require("electron")));
-installCodexAppearance();
+if (process.argv.includes("--nullwright-workspace")) {
+  exposeNullwright();
+} else {
+  installPrimaryPreloadEntrypoint(loadPrimaryPreloadElectron(require("electron")));
+  installCodexAppearance();
+}

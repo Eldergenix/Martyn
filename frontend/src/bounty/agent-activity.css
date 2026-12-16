@@ -1,0 +1,41 @@
+/* Live desktop activity: floats above every page while a reply sees or controls the desktop. */
+.nw .agentActivity {
+  position: fixed; z-index: 6; top: 52px; left: 50%; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px)); border-radius: 14px; background: var(--surface);
+  box-shadow: var(--float), 0 0 0 1px color-mix(in srgb, #407bd9 60%, transparent);
+  animation: agentIn .2s ease-out;
+}
+.nw .agentActivityRow { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; }
+.nw .agentActivityRow .grow { min-width: 0; display: flex; flex-direction: column; }
+.nw .agentActivityRow strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .agentActivityRow small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .agentPulse {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  color: #fff; background: #407bd9; animation: agentPing 1.6s infinite;
+}
+.nw .agentPulse svg { width: 15px; height: 15px; }
+.nw .agentActivityRow .subtle { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.nw .agentActivityRow .subtle svg { width: 14px; height: 14px; transition: transform .15s; }
+.nw .agentActivityRow .subtle svg.flip { transform: rotate(180deg); }
+.nw .agentActivityRow .stop {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  color: #fff; background: #d6452f; font-weight: 600; white-space: nowrap;
+}
+.nw .agentActivityRow .stop:hover { background: #e65a43; }
+.nw .agentActivityRow .stop svg { width: 11px; height: 11px; }
+.nw .agentSteps {
+  list-style: none; margin: 0; padding: 4px 12px 10px; max-height: 220px; overflow: auto;
+  border-top: 1px solid var(--line, rgba(127, 127, 127, .2)); font-size: 12.5px;
+}
+.nw .agentSteps li { display: flex; gap: 10px; padding: 4px 0; }
+.nw .agentSteps time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+@keyframes agentIn { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes agentPing {
+  0% { box-shadow: 0 0 0 0 rgba(64, 123, 217, .55); }
+  70% { box-shadow: 0 0 0 8px rgba(64, 123, 217, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .nw .agentActivity, .nw .agentPulse { animation: none; } }
+
+/* Settings → Permissions */
+.nw .grantRow .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nw .grantRow time { color: var(--muted); font-size: 12px; }

@@ -1,0 +1,146 @@
+/* Conversation and the activity tab use the same metrics, even in a detached pane. */
+.nw .conversation:not(.fresh), .nw .sessionActivity {
+  --activity-muted: light-dark(#686862,#9b9b9b);
+  --activity-line: light-dark(#00000012,#ffffff10);
+  --activity-text: light-dark(#22221f,#efefef);
+  --activity-face: "Anthropic Sans", "Inter Variable", -apple-system, sans-serif;
+  font-family: var(--activity-face);
+}
+html[data-theme=dark] .nw main:has(> .conversation:not(.fresh)) { background: #191919; }
+.nw .transcript { width: min(100% - 34px, 740px); padding: 20px 0 24px; color: var(--activity-text); }
+.nw .chatAnswer { min-width: 0; scroll-margin: 28px; }
+.nw .chatAnswer + .chatAnswer { margin-top: 6px; }
+.nw .chatAnswer .promptBubble {
+  max-width: 75%; background: light-dark(#f2f2f0,#252525);
+  padding: 12px 16px; margin-bottom: 34px; border-radius: 14px;
+  color: var(--activity-text); font: 400 15px/21px var(--activity-face);
+}
+.nw .chatAnswer .speaker { color: var(--activity-muted); font-size: 12px; font-weight: 450; flex-wrap: wrap; }
+.nw .speaker .turnKind { color: inherit; background: var(--hover); }
+.nw .chatAnswer .responseText {
+  color: var(--activity-text); font: 400 15px/21px var(--activity-face); letter-spacing: -.008em;
+}
+.nw .chatAnswer .responseText :is(p, ol, ul, table, pre) { margin-block: 0 10px; }
+.nw .chatAnswer .responseText :is(ol,ul) { padding-left: 21px; }
+.nw .chatAnswer .responseText :is(h1,h2,h3) { font: 570 15px/21px var(--activity-face); margin: 16px 0 6px; }
+.nw .chatAnswer .responseText h1 { font-size: 18px; line-height: 24px; }
+.nw .chatAnswer .responseText code { padding: 1px 4px; background: light-dark(#f1f1ef,#282828); font: 14px/21px ui-monospace,monospace; }
+.nw .chatAnswer .responseText pre code { background: none; padding: 0; }
+.nw .chatAnswer .responseText table { max-width: 100%; width: fit-content; font: 14px/20px var(--activity-face); }
+.nw .chatAnswer .responseText :is(td,th) { border: 0; border-bottom: 1px solid var(--line); text-align: start; padding: 7px 14px 7px 0; }
+.nw .chatAnswer .responseText th { font-weight: 550; }
+.nw .chatAnswer .responseText > div > :first-child { margin-top: 0; }
+.nw .chatAnswer .responseText > div:last-child > :last-child { margin-bottom: 0; }
+.nw .replyActions { margin-top: 3px; gap: 2px; color: var(--activity-muted); }
+.nw .replyActions .replyTime { min-height: 25px; max-width: 100%; font: 400 13px/18px var(--activity-face); margin-right: 6px; }
+.nw .replyActions :is(.icon, .subtle) { min-height: 25px; height: 25px; }
+@media (hover:hover) {
+  .nw .chatAnswer:not(:hover,:focus-within) .replyActions > :not(:first-child) { opacity: 0; }
+}
+.nw .chatAnswer .turnError { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.nw .turnError p { flex: 1; }
+.nw .chatAnswer .documentCheck { margin-block: 6px 0; color: var(--activity-muted); }
+.nw .turnProgress {
+  display: flex; max-width: 100%; gap: 5px; min-height: 22px;
+  color: var(--activity-muted); font: 400 15px/21px var(--activity-face); margin: 0 0 12px;
+}
+.nw .turnProgress > span[role] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw .turnProgress time, .nw .sessionActivity time { font-variant-numeric: tabular-nums; flex: none; }
+.nw .turnProgress[data-state=pending] { margin-block: 22px 2px; }
+.nw .turnOrb { flex: none; pointer-events: none; }
+.nw .turnProgress .turnOrb { margin-inline-end: 7px; }
+.nw .chatAnswer .turnProgress:hover { color: var(--fg); background: transparent; }
+.nw .turnProgress > svg, .nw .childThreads svg, .nw .sessionActivity button > svg:last-child {
+  width: 13px; height: 13px; transition: transform .15s;
+}
+.nw .turnProgress:is([data-state=failed],[data-state=review]) { color: light-dark(#ba4239,#ff8585); }
+.nw .progressNote, .nw .chatAnswer .nwGenerated:has(label) {
+  border: 1px solid var(--activity-line); box-shadow: none; border-radius: 12px;
+  padding: 15px 12px; margin: 16px -4px; background: transparent;
+}
+.nw .progressNote > p, .nw .chatAnswer .nwGenerated:has(label) header {
+  color: var(--activity-text); font: 400 14px/20px var(--activity-face); margin: 0 0 14px;
+  background: none; padding: 0; border: 0;
+}
+.nw .stepList { list-style: none; margin: 0; padding: 0; }
+.nw .stepList li, .nw .chatAnswer .nwGenerated label {
+  display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 4px 0;
+  color: var(--activity-text); font: 400 13.5px/20px var(--activity-face); overflow-wrap: anywhere;
+}
+.nw .stepList li[data-state=done], .nw .stepList li[data-state=waiting] { color: var(--activity-muted); }
+.nw .stepList li > :first-child { margin-top: 3px; flex: none; display: grid; place-content: center; width: 14px; height: 14px; }
+.nw .stepList li > span { border-radius: 50%; background: var(--activity-muted); }
+.nw .stepList li > span svg { width: 10px; height: 10px; stroke-width: 3.3; color: var(--bg); }
+.nw .chatAnswer .nwGenerated label input {
+  appearance: none; display: grid; place-content: center; margin: 3px 0; border-radius: 50%;
+  border: 1.5px solid var(--activity-muted); width: 14px; height: 14px; padding: 0;
+}
+.nw .chatAnswer .nwGenerated input:checked { background: var(--activity-muted); }
+.nw .chatAnswer .nwGenerated input:checked::after {
+  content: ""; width: 4px; height: 7px; transform: translateY(-1px) rotate(40deg);
+  border: solid var(--bg); border-width: 0 1.5px 1.5px 0;
+}
+.nw .chatAnswer .nwGenerated input:checked + span { text-decoration: none; color: var(--activity-muted); }
+.nw .childThreads { margin-block: 8px 16px; font: 400 13px/19px var(--activity-face); color: var(--activity-muted); }
+.nw .childThreads :is(summary,.childRunning) { list-style: none; gap: 6px; display: flex; align-items: center; padding: 2px 0; }
+.nw .childThreads summary { cursor: pointer; }
+.nw .childThreads :is(summary,.childRunning) > span:first-child { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.nw .childThreads :is(summary,.childRunning)::before {
+  content: ""; flex: none; width: 11px; height: 10px; border: solid var(--stroke);
+  border-width: 0 0 1px 1px; border-bottom-left-radius: 12px; align-self: flex-start;
+}
+.nw .childDots { display: flex; gap: 3px; align-items: center; margin-left: 3px; }
+.nw .childDots i { border-radius: 50%; background: currentColor; width: 3px; height: 3px; animation: nwBlink 1.2s infinite alternate; }
+.nw .childDots i:nth-child(2) { animation-delay: .2s; }
+.nw .childDots i:nth-child(3) { animation-delay: .4s; }
+.nw .childDots i:nth-child(4) { animation-delay: .6s; }
+.nw .childThreads details > :is(p,.responseText) { padding: 5px 0 8px 18px; overflow-wrap: anywhere; user-select: text; }
+.nw .childThreads details > p { white-space: pre-wrap; }
+.nw .childThreads details > .responseText { font: 400 13px/19px var(--activity-face); }
+.nw .childThreads details[open] svg, .nw .sessionActivity h3 [aria-expanded=true] > svg,
+.nw .sessionActivity .sessionLine[aria-expanded=true] > svg:last-child { transform: rotate(90deg); }
+.nw .childThreads summary:hover { color: var(--fg); }
+.nw button.outputPreview {
+  align-items: flex-end; justify-content: flex-start; width: 120px; height: 120px; overflow: hidden;
+  position: relative; display: flex; margin-block: 9px 3px; padding: 8px 9px; border-radius: 12px;
+  border: 1px solid var(--activity-line); color: var(--fg); text-align: start;
+  background: linear-gradient(0deg, light-dark(#f5f5f4,#141414) 1%, transparent 65%), light-dark(#f1f1ee,#262626);
+}
+.nw .outputPreview:hover:enabled { box-shadow: inset 0 0 0 1px var(--stroke); background-color: var(--fill); }
+.nw .outputPreview .previewPage {
+  position: absolute; top: 13px; left: 28px; width: 132px; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 6px/8px Georgia,serif; height: 66px; mask-image: linear-gradient(#000c 0%, #0009 43%, transparent);
+}
+.nw .previewPage b { display: block; font: 12px/14px Georgia,serif; margin-bottom: 4px; }
+.nw .previewPage time { display: block; width: max-content; background: var(--fill); border-radius: 2px; padding: 0 2px; font: 5px/8px var(--activity-face); }
+.nw .outputPreview .previewMark { display: grid; place-items: center; position: absolute; left: 9px; top: 7px; background: light-dark(white,#101010); width: 21px; height: 18px; border-radius: 9px; box-shadow: var(--shadow); }
+.nw .outputPreview .previewMark svg { width: 11px; height: 11px; color: var(--activity-muted); }
+.nw .outputPreview strong { position: relative; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: normal; font: 400 12px/17px var(--activity-face); }
+
+.nw .sessionActivity { min-width: 0; padding: 4px 12px 22px; font-family: var(--activity-face); }
+.nw .sessionActivity > section { border-top: 1px solid var(--line); padding-block: 12px; }
+.nw .sessionActivity > section:first-child { border: none; }
+.nw .sessionActivity h3 { padding: 0; }
+.nw .sessionActivity h3 button { min-height: 26px; gap: 6px; font: 550 13px/18px var(--activity-face); padding: 3px 6px; }
+.nw .sessionActivity h3 button svg, .nw .sessionDetail button svg { width: 13px; height: 13px; color: var(--activity-muted); }
+.nw .sessionActivity h3 small { font-weight: 400; }
+.nw .sessionLine, .nw .sessionUsed {
+  width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left;
+  min-width: 0; padding: 7px 8px; border-radius: 8px; font: 400 13px/18px var(--activity-face);
+}
+.nw .sessionLine svg, .nw .sessionUsed svg { color: var(--activity-muted); }
+.nw .sessionLine > span { flex: 1; min-width: 0; }
+.nw .sessionLine :is(strong, small), .nw .sessionChildren > button { display: block; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.nw .sessionLine strong { font-size: 13px; font-weight: 450; }
+.nw .sessionLine small { font-size: 12px; margin-top: 2px; }
+.nw .sessionDetail { margin: 1px 8px 8px 15px; border-left: 1px solid var(--stroke); padding-left: 18px; }
+.nw .sessionDetail p, .nw .sessionUsed { user-select: text; overflow-wrap: anywhere; }
+.nw .sessionDetail button { font-size: 12px; padding: 4px 0; margin-top: 4px; }
+.nw .sessionDetail .stepList { margin: 6px 0; }
+.nw .sessionChildren { padding: 6px 8px 0; }
+.nw .sessionChildren .childThreads { margin: 4px 0 8px; }
+.nw .activityHint { padding: 8px; font-size: 13px; }
+@keyframes nwBlink { from { opacity: .2; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .nw .childDots i, .nw .stepList svg { animation: none; }
+}

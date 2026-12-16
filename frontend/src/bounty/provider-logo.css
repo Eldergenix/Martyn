@@ -1,0 +1,29 @@
+.nw .nw-provider-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  pointer-events: none;
+}
+html[data-theme="dark"] .nw .nw-provider-logo:is(
+  [data-provider="abliteration"], [data-provider="vercel"], [data-provider="custom"],
+  [data-provider="daytona"], [data-provider="baseten"]
+),
+html[data-theme="light"] .nw .nw-provider-logo:is([data-provider="hinoki"], [data-provider="lysios"]) { filter: invert(1); }
+html[data-theme="dark"] .nw .nw-provider-logo[data-provider="litellm"] { filter: brightness(0) invert(1); }
+/* OpenAI's original SVG reserves half its canvas for clear space. Match
+   the other glyphs' optical size without changing either supplied path. */
+.nw .nw-provider-logo[data-provider="codex"] { transform: scale(1.9); }
+html[data-theme="dark"] .nw .nw-provider-logo[data-provider="codex"],
+.nw .mpTrigger[aria-expanded=true] .nw-provider-logo[data-provider="codex"] {
+  content: url("./brand/openai-inverse.svg");
+}
+html[data-theme="light"] .nw .mpTrigger[aria-expanded=true] img.nw-provider-logo:is(
+  [data-provider="vercel"], [data-provider="custom"], [data-provider="abliteration"]
+) { filter: invert(1); }
+/* Keep brand colors for model identity and white glyphs on active controls. */
+.nw :is(.mpTrigger[aria-expanded=true], .mpModel[aria-checked=true]) img.nw-provider-logo[data-provider=litellm] {
+  filter: brightness(0) invert(1) drop-shadow(0 0 .5px #333);
+}
+html[data-theme="dark"] .nw .nw-provider-logo[data-provider="deepinfra"] { content: url("./brand/deepinfra-inverse.svg"); }
+/* Keep the lime fill intact and give the silhouette a visible edge on white. */
+html[data-theme="light"] .nw .nw-provider-logo[data-provider="openrouter"] { filter: drop-shadow(0 0 .65px #283209b3); }

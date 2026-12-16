@@ -1,0 +1,51 @@
+.nw .library, .nw .paper { width: min(100%, 836px); padding: 36px 48px 72px; margin: 0 auto; }
+.nw .library header, .nw .editHead { display: flex; align-items: center; gap: 8px; }
+.nw .editHead { padding: 14px 18px; }
+.nw .library header h1 { font-size: 23px; }
+.nw .search { display: flex; align-items: center; gap: 9px; color: var(--muted); padding: 0 11px; }
+.nw .search { height: 38px; margin: 24px 0 14px; border-radius: 11px; background: var(--hover); }
+.nw .search input { flex: 1; color: var(--fg); }
+.nw .search:focus-within { box-shadow: 0 0 0 1px var(--accent); }
+.nw kbd { font: inherit; font-size: 11px; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--stroke); }
+.nw .empty { text-align: center; padding-top: clamp(48px, 16vh, 180px); }
+.nw .empty .paperIcon {
+  background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); display: grid;
+  place-items: center; width: 58px; height: 58px; margin: 0 auto 19px; border-radius: 18px;
+}
+.nw .paperIcon svg { width: 27px; height: 27px; }
+.nw .empty h2 { font-size: 19px; letter-spacing: -.025em; font-weight: 600; }
+.nw .empty p { font-size: 13px; margin: 6px 0 22px; }
+.nw .empty .actions { justify-content: center; }
+.nw .library .reportRow { display: flex; width: 100%; padding: 12px; gap: 16px; text-align: left; }
+.nw .reportRow strong, .nw .reportRow small { display: block; }
+.nw .reportRow .grow small { margin-top: 3px; text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; }
+.nw .reportRow > small:last-child { min-width: 80px; text-align: right; }
+.nw .Draft { color: var(--muted); }
+.nw .Submitted { color: var(--accent); }
+.nw .Resolved { color: #28b774; }
+.nw .paper { padding-top: 16px; }
+.nw .paper .reportTitle { width: 100%; font-size: 28px; font-weight: 600; letter-spacing: -.035em; line-height: 1.3; }
+.nw .properties { display: flex; gap: 8px; margin: 14px 0 32px -8px; }
+.nw .properties label, .nw .control, .nw .bodyLabel, .nw .notice { display: flex; gap: 8px; align-items: center; }
+.nw .properties label, .nw .control { position: relative; padding: 0 8px; height: 30px; color: var(--muted); border-radius: 8px; font-size: 12.5px; }
+.nw .properties label:focus-within, .nw .properties label:hover, .nw .control:hover { background: var(--hover); }
+.nw .properties input { color: var(--fg); field-sizing: content; min-width: 86px; max-width: 220px; }
+.nw .control svg:last-of-type, .nw .picker .subtle svg { width: 13px; }
+.nw .control select { cursor: pointer; opacity: 0; inset: 0; position: absolute; width: 100%; }
+.nw .paper h2 { font-size: 14px; font-weight: 580; }
+.nw .composer { margin: 10px 0 7px; padding: 14px 12px 10px; border-radius: 18px; border: 1px solid var(--stroke); box-shadow: var(--shadow); background: var(--surface); }
+.nw .composer:focus-within { border-color: color-mix(in srgb, var(--fg) 28%, var(--stroke)); }
+.nw .paper textarea { resize: vertical; display: block; width: 100%; font-size: 14px; line-height: 1.6; padding: 0 3px; }
+.nw .composer textarea { min-height: 76px; margin-bottom: 6px; resize: none; field-sizing: content; max-height: 216px; }
+.nw .picker { position: relative; min-width: 0; }
+.nw .picker .subtle { max-width: min(350px, 32vw); padding: 0 7px; }
+.nw .paper .hint { font-size: 11.5px; }
+.nw .bodyLabel { margin: 32px 0 10px; justify-content: space-between; }
+.nw .paper .details, .nw .preview { background: var(--hover); padding: 16px; border-radius: 12px; user-select: text;
+  font: 13px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nw .paper .details:focus { box-shadow: inset 0 0 0 1px var(--stroke); }
+.nw .suggestion, .nw .notice { margin: 15px 0; padding: 14px; background: var(--hover); border-radius: 12px; }
+.nw .notice { justify-content: space-between; padding: 5px 12px; }
+.nw .suggestion p { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; color: var(--fg); font-size: 14px; }
+@media (max-width: 950px) { .nw .paper, .nw .library { padding-inline: 26px; } }
+

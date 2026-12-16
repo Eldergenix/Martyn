@@ -1,0 +1,124 @@
+/* Messages retains its compact, expanding composer. The shared default
+ * Home/conversation layout is owned by composer-input-layout.css. */
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer {
+  /* Restored comfortable composer: 8 × its 4px spacing unit. */
+  --composer-action-size: 32px;
+  --restored-composer-background: lch(13.861% 1.043 272);
+  --restored-composer-border: linear-gradient(to bottom, lch(25.905% 2.38 272), lch(16.793% 1.93 272));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer::before,
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer::after { display: none; }
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer > .cw-restored-composer__material {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--restored-composer-background);
+  box-shadow: 0 .5px 1px 1px rgb(0 0 0 / 30%);
+  pointer-events: none;
+  transform-origin: top left;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer > .cw-restored-composer__material::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -.5px;
+  z-index: -1;
+  pointer-events: none;
+  border: .5px solid transparent;
+  border-radius: inherit;
+  background: var(--restored-composer-border) border-box;
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer:focus-within {
+  box-shadow: none;
+}
+html[data-theme="light"] .cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer {
+  --restored-composer-background: var(--composer-input-background);
+  --restored-composer-border: linear-gradient(to bottom, var(--cursor-stroke-secondary), var(--composer-border));
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer .cw-chat-composer__add {
+  grid-column: 1;
+  align-self: end;
+  min-height: 36px;
+  align-items: center;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer .cw-chat-composer__editor {
+  grid-column: 2;
+  min-width: 0;
+  padding: 0;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer .cw-chat-composer__footer {
+  grid-column: 3;
+  align-self: end;
+  justify-self: end;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  container-type: normal;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer .sand-prompt-actions-trailing {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  gap: 8px;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer[data-restored-layout="multiline"] {
+  border-radius: 24px;
+  row-gap: 4px;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer[data-restored-layout="multiline"] .cw-chat-composer__editor {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  order: 1;
+  padding: 4px 2px 8px;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer[data-restored-layout="multiline"] .cw-chat-composer__add { order: 2; }
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer[data-restored-layout="multiline"] .cw-chat-composer__footer { grid-column: 2 / -1; order: 2; }
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer > :is(.cw-composer-attachments, .codex-home__attachment-inset, .sand-prompt-reply-pill, .sand-prompt-attachment-notice) {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0 0 8px;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer > .sand-prompt-voice-error {
+  grid-column: 1 / -1;
+  order: 3;
+  margin: 6px 2px 0;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"][data-voice-busy="true"] .cw-restored-composer .cw-chat-composer__editor { grid-column: 2 / -1; }
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"][data-voice-busy="true"] .cw-restored-composer .cw-chat-composer__footer { grid-column: 1 / -1; }
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer > .sand-prompt-voice-status { grid-column: 1 / -1; margin: 4px 2px; }
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer .cw-chat-composer__button--metal[data-composer-action] {
+  width: var(--composer-action-size);
+  min-width: var(--composer-action-size);
+  height: var(--composer-action-size);
+  min-height: var(--composer-action-size);
+  flex: 0 0 var(--composer-action-size);
+  align-self: center;
+}
+.cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer .cw-chat-composer__button--metal[data-composer-action] > svg { width: 16px; height: 16px; }
+@media (forced-colors: active) {
+  .cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer { outline: 1px solid CanvasText; }
+  .cw-shell .cw-chat-composer:where(.cw-messages-composer)[data-slot="chat-input"] .cw-restored-composer > .cw-restored-composer__material::before { display: none; }
+}

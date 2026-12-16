@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { BookOpen, Check, Copy, ExternalLink, FilePlus2, FileText, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
+import { names, modelLabel } from "../../../../source/shared/nullwright";
+import { ProviderLogo } from "../ProviderLogo";
+import { saveVaultOutput } from "../vault/store";
+import { citationCheck, citationLine } from "./literatureReview";
+import { RichText } from "./RichText";
+import type { Panel } from "../Workspace";
+import { documentEvidence, type Turn } from "./history";
+import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
+import { DiffSummary } from "./DiffSummary";
+
+type Props = {
+  turn: Turn; full: boolean; planOnly:boolean; report:(summary:string)=>void;
+  view: (panel:Panel)=>void; reuse:(text:string)=>void;
+};
+
+export function turnArtifact(turn: Turn) {
+  const content = turn.response ?? "";
+  const title = (content.match(/^#\s+([^\n]+)/m)?.[1] || turn.prompt).trim().slice(0,90);
+  const citations = turn.sources?.map((s,i) => "[" + (i+1) + "] " + citationLine(s)).join("\n\n");
+  const document = citations ? content + "\n\n## Sources\n\n" + citations : content;
+  return {title, content: document, format:"markdown"};
+}
+
+export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
+  const [copy, setCopy] = useState("Copy");
+  const [saving, setSaving] = useState("");
+  const {title, content: document} = turnArtifact(turn);
+  const content = turn.response ?? "";
+  const citations = turn.kind === "Research" && content && turn.sources?.length ? citationCheck(content, turn.sources.length) : undefined;
+  async function copyResponse() {
+    try { await navigator.clipboard.writeText(document); setCopy("Copied"); }
+    catch { setCopy("Copy failed"); }
+    setTimeout(() => setCopy("Copy"), 1600);
+  }
+  async function save() {
+    if (saving) return;
+    setSaving("Saving…");
+    try { await saveVaultOutput(title, document); setSaving("Saved to vault"); }
+    catch { setSaving("Save failed"); setTimeout(() => setSaving(""), 2300); }
+  }
+  const open = () => view({kind:"artifact", turnId:turn.id});
+  const activity = () => view({kind:"activity", turnId:turn.id});
+  const date = turn.endedAt ? new Date(turn.endedAt) : undefined;
+  const model = names[turn.provider] + " · " + modelLabel(turn.provider, turn.model);
+  return <article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
+    <div className="promptBubble">{turn.skill && <b>/{turn.skill} </b>}{turn.prompt}</div>
+    {full && <div className="speaker"><ProviderLogo provider={turn.provider} size={17}/>{names[turn.provider]}
+      {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
+      {turn.kind && turn.kind !== "Chat" && <span className="turnKind">{turn.kind}</span>}
+    </div>}
+    {turn.status !== "pending" && (turn.kind !== "Chat" || turn.detail || full) &&
+      <TurnProgress turn={turn} show={activity}/>}
+    {content && <DiffSummary text={content}/>}
+    {!!turn.sources?.length && <details className="trace" open={full}>
+      <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} shared</summary>
+      {turn.sources.map((source,i) => <div key={i}>
+        <strong>[{i+1}] {source.title}</strong>
+        {source.index && <p>{[source.index,source.authors,source.journal,source.year].filter(Boolean).join(" · ")}</p>}
+        <p>{source.text}</p>
+        {source.url && <button className="subtle" onClick={() => view({kind:"browser",url:source.url})}><ExternalLink/>Open reference</button>}
+      </div>)}
+    </details>}
+    {turn.swarm?.plan && <details className="trace" open={full}><summary>Orchestrator plan</summary><p>{turn.swarm.plan}</p></details>}
+    {!content && <ChildThreads turn={turn} full={full}/>}
+    {content && <>
+      <RichText text={content} turnId={turn.id}/>
+      <ChildThreads turn={turn} full={full}/>
+      {citations && <div className="actions">
+        <button className="subtle" onClick={() => view({kind:"tasks"})}><BookOpen/>View tasks</button>
+        <small>{citations.referenced} of {turn.sources?.length} sources cited</small>
+        {!!citations.invalid.length && <small role="alert">Unknown citations {citations.invalid.map(n=>"["+n+"]").join(", ")}</small>}
+      </div>}
+      {(turn.kind === "Artifact" || turn.kind === "Research" || turn.kind === "Plan") &&
+        <button className="outputPreview" onClick={open} aria-label={title + " · Open in viewer · Markdown"} title={title}>
+          <span className="previewPage" aria-hidden><b>{title}</b>
+            {date && <time>{date.toLocaleDateString(undefined,{dateStyle:"medium"})}</time>}
+            {content.replace(/^#\s+[^\n]+/, "").trim().slice(0,180)}
+          </span>
+          <span className="previewMark">{turn.kind === "Research" ? <BookOpen/> : <FileText/>}</span>
+          <strong>{title}</strong>
+        </button>}
+      {full && turn.status === "verified" && <p className="documentCheck" role="status">{documentEvidence(turn)}</p>}
+      <div className="actions replyActions">
+        <button className="replyTime" title={model} aria-label={"Show activity for " + model} onClick={activity}>
+          {date ? <ReplyTime date={date}/> : modelLabel(turn.provider, turn.model)}
+        </button>
+        <button className="icon" title={copy} onClick={() => void copyResponse()}>{copy === "Copied" ? <Check/> : <Copy/>}</button>
+        <button className="icon" title="Open artifact" onClick={open}><PanelRight/></button>
+        <button className="icon" title="Reuse prompt in composer" onClick={() => reuse(turn.prompt)}><RefreshCw/></button>
+        {!planOnly && <>
+          <button className="subtle" onClick={() => report(document)}><FilePlus2/>Save to report</button>
+          <button className="subtle" disabled={!!saving} onClick={() => void save()}><NotebookPen/>{saving || "Save to vault"}</button>
+        </>}
+      </div>
+    </>}
+    {turn.status === "pending" && <TurnProgress turn={turn} show={activity}/>}
+    {turn.detail && <div className="turnError"><TriangleAlert/><p className="failed" role="status">{turn.detail}</p>
+      <button className="subtle" onClick={() => reuse(turn.prompt)}>Edit prompt</button></div>}
+  </article>;
+}

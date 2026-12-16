@@ -19,7 +19,7 @@ function readUpstreamManifest() {
   return { entry: toDevUrl(entry), styles: styles.map(toDevUrl) };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: here,
   // Electron loads the packaged renderer from file://. Keep every emitted
   // script, stylesheet, font, and lazy chunk relative to index.html so the
@@ -29,6 +29,13 @@ export default defineConfig({
   base: "./",
   plugins: [
     react(),
+    mode === "nullwright" && {
+      name: "nullwright-local-entry",
+      transformIndexHtml: {
+        order: "pre",
+        handler: html => html.replace("/src/main.tsx", "/src/bounty/local.tsx"),
+      },
+    },
     {
       name: "serve-bootstrapped-upstream",
       configureServer(server) {
@@ -87,4 +94,4 @@ export default defineConfig({
     emptyOutDir: false,
     sourcemap: true
   }
-});
+}));

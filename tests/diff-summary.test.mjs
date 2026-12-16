@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { build } from "esbuild";
+
+const bundle = await build({
+  entryPoints: ["frontend/src/bounty/chat/DiffSummary.tsx"], bundle: true, write: false,
+  format: "esm", jsx: "automatic", loader: { ".css": "empty" },
+});
+const { diffFiles } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+
+test("only complete unified hunks count toward the proposed changes in a message", () => {
+  const text = [
+    "Changed 99 files +200 −80",
+    "```diff", "--- a/notes.md", "+++ b/notes.md", "@@ -1 +1 @@", "-before", "+after",
+    "@@ -8,2 +8,3 @@", " context", " same", "+another", "```",
+    "~~~patch", "--- /dev/null", "+++ b/new file.md", "@@ -0,0 +1,2 @@", "+hello", "+world", "~~~",
+    "--- a/old.md", "+++ /dev/null", "@@ -1 +0,0 @@", "-gone", "\\ No newline at end of file",
+    "- a bullet after the patch", "+ another bullet",
+  ].join("\r\n");
+  assert.deepEqual(diffFiles(text), [
+    { path: "notes.md", kind: "edited", added: 2, removed: 1 },
+    { path: "new file.md", kind: "created", added: 2, removed: 0 },
+    { path: "old.md", kind: "deleted", added: 0, removed: 1 },
+  ]);
+  assert.deepEqual(diffFiles("Changed 2 files +12 −1\n- old\n+ new"), []);
+  assert.deepEqual(diffFiles("--- a/test\n+++ b/test\n@@ -1 +1,2 @@\n-old\n+incomplete"), []);
+});

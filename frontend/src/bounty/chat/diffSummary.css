@@ -1,0 +1,29 @@
+.nw .diffSummary {
+  min-width: 0; max-width: 100%; margin-block: 8px;
+  color: light-dark(var(--muted), #999); background: transparent;
+  font: 400 15px/21px "Inter Variable", -apple-system, sans-serif;
+}
+.nw .diffSummary :is(summary, li, .diffCounts) {
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+.nw details.diffSummary > summary {
+  width: fit-content; max-width: 100%; list-style: none; cursor: pointer;
+  padding-block: 2px; color: inherit; font: inherit; user-select: none;
+}
+.nw .diffSummary summary::-webkit-details-marker { display: none; }
+.nw .diffSummary summary:hover { color: var(--fg); }
+.nw .diffSummary summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nw .diffSummary summary svg { width: 14px; height: 14px; transition: transform .15s; }
+.nw .diffSummary[open] summary svg { transform: rotate(90deg); }
+.nw .diffSummary .diffLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nw .diffSummary .diffCounts { flex: none; font-variant-numeric: tabular-nums; }
+.nw .diffSummary .diffAdded { color: light-dark(#157637, #27d54b); }
+.nw .diffSummary .diffRemoved { color: light-dark(var(--danger), #ff8585); }
+.nw .diffSummary ul {
+  margin: 5px 0; padding: 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--stroke);
+  font-size: 13px; line-height: 23px; list-style: none;
+}
+.nw .diffSummary li bdi { color: var(--fg); user-select: text; }
+@media (prefers-reduced-motion: reduce) {
+  .nw .diffSummary summary svg { transition: none; }
+}

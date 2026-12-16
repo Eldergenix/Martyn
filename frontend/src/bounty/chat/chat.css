@@ -1,0 +1,134 @@
+.nw .workspaceBody { display: flex; flex: 1; min-height: 0; position: relative; }
+.nw .workspaceBody main { min-width: 0; container-type: inline-size; }
+.nw .sideScroll { min-height: 0; overflow-y: auto; margin-bottom: 12px; }
+.nw .sideHead { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; min-height: 30px; }
+.nw .sideHead h3 { padding-bottom: 0; }
+.nw .sideScroll nav button { font-weight: 450; }
+.nw .quiet { color: var(--muted); }
+.nw .icon[aria-pressed=true] { color: white; background: light-dark(#39393d, #ffffff19); }
+.nw :is(.sideScroll button, .threadName, .projectPicker button, .reportProject, .historyOpen) span,
+.nw .historyOpen :is(strong,small), .nw .history header h1 {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nw .conversation { flex: 1; display: flex; min-height: 0; flex-direction: column; }
+.nw .conversation.fresh { justify-content: safe center; padding-bottom: 8vh; overflow-y: auto; }
+.nw .threadHead { display: flex; align-items: center; gap: 4px; padding: 10px 14px; }
+.nw .threadName { min-width: 0; padding: 7px 10px; font-weight: 570; }
+.nw .threadName svg { opacity: 0; width: 13px; }
+.nw .threadName:is(:hover, :focus-visible) svg { opacity: .7; }
+.nw .chatDock, .nw .transcript { width: min(90%, 700px); margin-inline: auto; }
+.nw .chatDock { padding: 12px 0 15px; }
+
+/* Fade the scrolling ink, so both the glass and opaque themes show through.
+   At either scroll limit that edge is fully legible. */
+@property --nw-top-fade { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --nw-bottom-fade { syntax: "<number>"; inherits: false; initial-value: 0; }
+@keyframes nwTopFade { from { --nw-top-fade: 0; } to { --nw-top-fade: 1; } }
+@keyframes nwBottomFade { from { --nw-bottom-fade: 1; } to { --nw-bottom-fade: 0; } }
+@supports (animation-timeline: scroll(self)) {
+  .nw .conversation:not(.fresh) > .scroll {
+    --head-fade: 32px;
+    --foot-fade: 48px;
+    margin-block: -8px -24px;
+    scroll-padding-block: var(--head-fade) var(--foot-fade);
+    animation: nwTopFade linear both, nwBottomFade linear both;
+    animation-duration: auto;
+    animation-timeline: scroll(self);
+    animation-range: 0px var(--head-fade), calc(100% - var(--foot-fade)) 100%;
+    mask-image:
+      linear-gradient(to bottom,
+        rgb(0 0 0 / calc(1 - var(--nw-top-fade))),
+        rgb(0 0 0 / calc(1 - .85 * var(--nw-top-fade))) calc(.13 * var(--head-fade)),
+        rgb(0 0 0 / calc(1 - .5 * var(--nw-top-fade))) calc(.4 * var(--head-fade)),
+        rgb(0 0 0 / calc(1 - .15 * var(--nw-top-fade))) calc(.7 * var(--head-fade)),
+        black var(--head-fade)),
+      linear-gradient(to top,
+        rgb(0 0 0 / calc(1 - var(--nw-bottom-fade))),
+        rgb(0 0 0 / calc(1 - .85 * var(--nw-bottom-fade))) calc(.13 * var(--foot-fade)),
+        rgb(0 0 0 / calc(1 - .5 * var(--nw-bottom-fade))) calc(.4 * var(--foot-fade)),
+        rgb(0 0 0 / calc(1 - .15 * var(--nw-bottom-fade))) calc(.7 * var(--foot-fade)),
+        black var(--foot-fade));
+    mask-composite: intersect;
+  }
+  .nw .conversation .transcript { padding-block: 28px 48px; }
+  .nw .conversation .threadHead { z-index: 1; }
+  .nw .conversation:not(.fresh) .chatDock { position: relative; }
+  @media (prefers-reduced-transparency: no-preference) {
+    .nw .conversation:not(.fresh) .gptComposer {
+      background: color-mix(in srgb, var(--paper) 86%, transparent);
+      backdrop-filter: blur(18px);
+    }
+  }
+}
+.nw .chatWelcome { display: flex; flex-direction: column; align-items: center; gap: 18px; margin: 0 auto 26px; }
+.nw .chatWelcome .chatMark { width: clamp(56px, 10cqw, 80px); color: var(--fg); }
+.nw .chatDock h1 {
+  margin: 0; text-align: center;
+  font: 400 clamp(18px,3.3cqw,28.5px)/1.15 Georgia, serif; letter-spacing: -.03em;
+}
+.nw .chatBox:has(.nwPop) { z-index: 2; }
+.nw .projectLine { display: flex; align-items: center; gap: 3px; margin: 6px 6px 0 0; }
+.nw .projectLine .subtle { padding: 0 8px; max-width: 100%; }
+.nw .projectLine small { text-align: right; font-size: 11.5px; }
+.nw .projectPicker { position: relative; max-width: 45%; }
+.nw .folderMenu {
+  position: absolute; z-index: 1; bottom: calc(100% + 4px); left: 0; background: var(--surface);
+  width: min(248px, 78cqw); border: 1px solid var(--stroke); box-shadow: var(--float); border-radius: 14px;
+  max-height: 40vh; overflow-y: auto; padding: 4px;
+}
+.nw .folderMenu button { justify-content: start; width: 100%; padding: 8px; }
+.nw .folderMenu svg { color: var(--muted); }
+.nw .chatPrompts { display: flex; justify-content: center; flex-wrap: wrap; margin-top: 22px; gap: 8px; }
+.nw .chatPrompts button { border: 1px solid var(--line); border-radius: 99px; font-weight: 450; }
+.nw .chatPrompts svg { width: 14px; }
+.nw .transcript { padding-block: 24px; }
+.nw .chatAnswer + .chatAnswer { margin-top: 32px; }
+.nw .promptBubble {
+  width: fit-content; max-width: 85%; margin: 0 0 25px auto; padding: 12px 17px; border-radius: 18px;
+  background: var(--bg); white-space: pre-wrap; user-select: text; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere;
+}
+.nw .speaker { display: flex; align-items: center; gap: 8px; font-weight: 570; margin-bottom: 10px; overflow-wrap: anywhere; }
+.nw .responseText { font: 16px/1.65 Georgia,serif; user-select: text; overflow-wrap: anywhere; }
+.nw .responseText :is(p,strong) { color: inherit; font-size: inherit; }
+.nw .responseText strong { font-weight: bold; }
+.nw .responseText :is(h1,h2,h3) { margin-block: 14px 8px; padding: 0; color: inherit; font: 600 16px/1.45 "Inter Variable",sans-serif; }
+.nw .responseText :is(p,pre,table) { margin-block: .65em; }
+.nw .responseText :is(pre,code) { background: var(--bg); font: 13px/1.6 ui-monospace,monospace; border-radius: 6px; padding: 2px 4px; }
+.nw .responseText pre { overflow-x: auto; padding: 14px; border-radius: 12px; }
+.nw .responseText pre code { padding: 0; }
+.nw .responseText table { border-collapse: collapse; display: block; overflow: auto; font: 13px/1.6 "Inter Variable",sans-serif; }
+.nw .responseText :is(td,th) { border: 1px solid var(--line); text-align: left; padding: 5px 8px; }
+.nw .chatAnswer .subtle { font-size: 12px; padding-inline: 6px; }
+.nw .chatAnswer .failed { color: var(--danger); user-select: text; }
+.nw .archiveHint { padding: 12px; border-radius: 16px; background: var(--bg); flex-wrap: wrap; }
+
+.nw .library .segments { width: fit-content; margin: 14px 0; max-width: 100%; flex-wrap: wrap; }
+.nw .library .segments button { text-transform: none; font-size: 12.5px; }
+.nw .library .reportFilters + .search { margin-top: 14px; }
+.nw .historyRow { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.nw .historyOpen { flex: 1; min-width: 0; justify-content: start; gap: 12px; text-align: left; padding: 10px; }
+.nw .historyOpen svg, .nw .historyRow .control { color: var(--muted); }
+.nw .historyOpen :is(strong,small) { display: block; }
+.nw .historyOpen small { margin-top: 3px; font-weight: 400; }
+.nw .history .noRows { margin: 60px auto; text-align: center; font-size: 13px; }
+.nw .chatDialog {
+  width: min(460px,90vw); padding: 24px; background: var(--surface); color: var(--fg);
+  box-shadow: var(--float); border-radius: 20px; border: 1px solid var(--line);
+}
+.nw .chatDialog::backdrop { background: #0004; }
+.nw .chatDialog header { display: flex; justify-content: space-between; align-items: center; }
+.nw .chatDialog label { display: grid; font-weight: 500; gap: 6px; margin-block: 18px; }
+.nw .chatDialog :is(input,textarea) { background: var(--hover); border: 1px solid var(--stroke); border-radius: 9px; padding: 9px 10px; resize: vertical; font-weight: 400; }
+.nw .chatDialog :is(input,textarea):focus { border-color: var(--accent); }
+.nw .chatDialog small { font-weight: 400; }
+.nw .properties { flex-wrap: wrap; }
+.nw .reportProject { max-width: 100%; }
+.nw .picker .subtle { max-width: min(100%, 350px); }
+@container (max-width: 610px) {
+  .nw .paper, .nw .library { padding-inline: 18px; }
+  .nw .library header, .nw .editHead, .nw .composer .actions { flex-wrap: wrap; }
+  .nw .library .reportRow { gap: 8px; padding-inline: 6px; }
+  .nw .library .reportRow > small:last-child { display: none; }
+  .nw .chatPrompts { margin-top: 12px; }
+  .nw .projectLine small { max-width: 48%; }
+}

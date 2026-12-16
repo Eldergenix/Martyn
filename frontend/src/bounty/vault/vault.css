@@ -1,0 +1,45 @@
+.nw .vault { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 18px 22px 22px; }
+.nw .vault .v-bar { min-height: 34px; gap: 8px; }
+.nw .vault .v-controls { display: flex; gap: 12px; align-items: center; margin-block: 18px 9px; }
+.nw .v-controls .search { margin: 0; flex: 1; min-width: 0; border: 1px solid var(--line); }
+.nw .v-controls .search input { width: 100%; }
+.nw .v-kind { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px -5px; }
+.nw .v-kind button { font-size: 12px; font-weight: 460; padding: 5px 8px; color: var(--muted); }
+.nw .v-kind button[aria-pressed=true] { color: var(--fg); background: var(--fill); }
+.nw .v-kind button small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.nw .vault [data-kind=Source] { --node: light-dark(var(--fg), #fff); }
+.nw .vault [data-kind=Wiki] { --node: var(--accent); }
+.nw .vault [data-kind=Output] { --node: #20a780; }
+.nw .vault [data-kind] i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--node); }
+.nw .v-status { display: flex; align-items: center; justify-content: space-between; color: var(--muted); margin-bottom: 8px; }
+.nw .v-empty { margin: auto; text-align: center; }
+.nw .v-empty svg { width: 24px; height: 24px; color: var(--muted); margin-bottom: 7px; }
+.nw .v-empty h2 { margin-bottom: 4px; }
+.nw .v-list button { width: 100%; padding: 12px 9px; gap: 11px; text-align: left; }
+.nw .v-list button svg:first-child { color: var(--node); }
+.nw .v-list span { min-width: 0; flex: 1; }
+.nw .v-list :is(small,strong) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.nw .v-list small { font-weight: 400; margin-top: 3px; }
+.nw .v-page article { margin: 32px auto; width: min(94%,680px); user-select: text; overflow-wrap: anywhere; }
+.nw .v-page article > small { display: flex; align-items: center; gap: 6px; }
+.nw .v-page article > h1 { font-size: 27px; margin-top: 6px; }
+.nw .v-page .v-path { margin-top: 6px; }
+.nw .v-body { margin: 24px 0 34px; font-size: 14.5px; line-height: 1.65; }
+.nw .v-body :is(p,strong) { font-size: inherit; color: inherit; }
+.nw .v-body :is(p,pre,table) { margin-block: 12px; }
+.nw .v-body :is(h1,h2,h3) { font-size: 17px; margin-block: 18px 8px; color: var(--fg); padding: 0; }
+.nw .v-body :is(pre,table) { display: block; overflow: auto; background: var(--hover); padding: 12px; border-radius: 10px; font-size: 13px; }
+.nw .v-body button[data-wiki] { display: inline; white-space: normal; color: var(--accent); word-break: break-word; }
+.nw .v-refs { border-top: 1px solid var(--line); padding-block: 14px; }
+.nw .v-refs h2 { margin-bottom: 8px; }
+.nw .v-refs button { margin: 0 6px 6px 0; white-space: normal; max-width: 100%; }
+.nw .v-dialog { width: min(560px,90vw); max-height: 92vh; }
+.nw .v-dialog p { margin: 12px 0 18px; user-select: text; overflow-wrap: anywhere; }
+.nw .v-dialog span svg { vertical-align: middle; }
+.nw .v-dialog textarea { line-height: 1.6; }
+@container (max-width: 500px) {
+  .nw .vault { padding: 12px; }
+  .nw .v-kind { gap: 2px; }
+  .nw .v-kind button { font-size: 11px; padding: 4px 6px; }
+  .nw .v-kind button small { display: none; }
+}
