@@ -15,7 +15,9 @@ try {
   await run(git, ["archive", "--format=tar", `--output=${archive}`, "HEAD"], { cwd: repoRoot });
   await mkdir(exported);
   await run(tar, ["-xf", archive, "-C", exported]);
-  await run(git, ["init", "--quiet"], { cwd: exported });
+  // The export must use the repository's object format, or every tree id differs.
+  const format = await capture(git, ["rev-parse", "--show-object-format"], { cwd: repoRoot });
+  await run(git, ["init", "--quiet", "--object-format=" + format.trim()], { cwd: exported });
   await run(git, ["add", "--all"], { cwd: exported });
 
   const [sourceTree, exportedTree, sourceFiles, exportedFiles] = await Promise.all([
