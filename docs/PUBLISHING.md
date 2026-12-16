@@ -4,12 +4,15 @@ The `codex/clean` branch removes generated recovery material from its tree, but
 its parent commit still contains that material. Do not push the branch and
 assume the deleted files are absent from Git history.
 
-Create a new repository from an archive of the clean commit:
+Create a new repository from an archive of the clean commit. Use the source
+repository's object format (this repository uses SHA-256), which is what
+`npm run publication:check` verifies:
 
 ```sh
+format=$(git rev-parse --show-object-format)
 git archive --format=tar codex/clean | tar -xf - -C /path/to/empty-export
 cd /path/to/empty-export
-git init
+git init --object-format="$format"
 git add .
 git commit -m "Initial reconstructed source import"
 ```
