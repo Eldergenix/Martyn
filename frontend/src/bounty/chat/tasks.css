@@ -1,0 +1,75 @@
+.nw .taskScroll { scrollbar-gutter: stable; scroll-padding-block: 10px; }
+.nw .taskBody {
+  --task-fill: color-mix(in srgb, var(--fg) 3%, transparent);
+  display: flex; flex-direction: column; gap: 2rem;
+  padding: .75rem; max-width: 760px; margin: auto;
+}
+.nw .taskBody > section, .nw .taskDetails { display: flex; flex-direction: column; gap: .5rem; }
+.nw .taskBody :is(h3, .taskHeading, .taskLine, .taskRow, .taskRow label, .taskAdd) {
+  display: flex; align-items: center; gap: .5rem; min-width: 0;
+}
+.nw .taskBody h3, .nw .taskBody h3 button {
+  justify-content: flex-start; gap: 4px; min-height: 20px; padding: 0;
+  font-weight: 500; font-size: .8125rem; line-height: 1.0625rem; color: var(--muted);
+}
+.nw .taskBody h3 button { margin-inline: -6px; padding-inline: 6px; border-radius: 6px; }
+.nw .taskBody h3 span { font-variant-numeric: tabular-nums; font-weight: 400; }
+.nw .taskBody .taskHeading { justify-content: space-between; flex-wrap: wrap; }
+.nw .taskHeading h3 { margin-right: auto; }
+.nw .taskBody .icon { width: 24px; height: 24px; border-radius: 6px; }
+.nw .taskBody .icon svg { width: 14px; height: 14px; }
+.nw .taskBody .taskLink { align-self: flex-start; min-height: 20px; color: var(--muted); font-size: .8125rem; gap: 3px; }
+.nw .taskBody button.taskLink:hover:enabled { text-decoration: underline; background: none; }
+.nw .taskBody :is(.taskActivity, .taskRow, .taskAdd, .nwGenerated) {
+  background: var(--task-fill); border-radius: 10px;
+}
+.nw .taskBody :is(.taskFailure, [role=alert], [data-status=failed] small) { color: var(--danger); }
+.nw .taskBody :is(.taskDisclosure, .taskAdd, .taskRow) { min-height: 44px; font-size: .875rem; line-height: 1.25rem; }
+.nw .taskLine { position: relative; }
+.nw .taskLine .taskDisclosure {
+  justify-content: flex-start; gap: 4px; padding-inline: .75rem; width: 100%; min-width: 0;
+  font-weight: 400; border-radius: 10px;
+}
+.nw .taskDisclosure > span { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.nw .taskDisclosure small { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.nw .taskBody [aria-expanded] > svg { color: var(--muted); width: 14px; height: 14px; }
+.nw .taskBody [aria-expanded=true] > svg { transform: rotate(90deg); }
+.nw .taskActivity[data-status=pending] .taskDisclosure { font-weight: 500; }
+.nw .taskLine:has(.taskStop) .taskDisclosure { padding-inline-end: 44px; }
+.nw .taskBody .taskStop { position: absolute; right: 10px; border: 1px solid var(--stroke); border-radius: 50%; color: var(--fg); }
+.nw .taskBody .taskStop svg { width: 10px; height: 10px; }
+.nw .taskDetails { padding: 0 .75rem .75rem; user-select: text; overflow-wrap: anywhere; }
+.nw .taskDetails :is(p, button) { font-size: .8125rem; line-height: 1.25rem; }
+.nw .taskDetails p { white-space: pre-wrap; }
+.nw .taskOutput { border-top: 1px solid var(--line); }
+.nw .taskOutput button {
+  min-height: 36px; width: 100%; justify-content: space-between; padding-inline: 4px;
+  text-align: left; white-space: normal; font-weight: 400; color: var(--muted);
+}
+.nw .taskOutput button[aria-expanded=true] { color: var(--fg); }
+
+.nw .taskBody :is(.taskAdd, .taskRow) { padding: 4px 8px 4px .75rem; }
+.nw .taskAdd:focus-within { box-shadow: inset 0 0 0 1px var(--muted); }
+.nw .taskAdd input, .nw .taskRow label { flex: 1; min-width: 0; min-height: 36px; }
+.nw .taskRow label, .nw .taskBody .nwGenerated { overflow-wrap: anywhere; }
+.nw .taskRow label, .nw .nwGenerated input { cursor: pointer; }
+.nw .nwTasks input[type=checkbox], .nw .nwGenerated input[type=checkbox] {
+  width: 15px; height: 15px; accent-color: var(--fg); cursor: pointer; flex: none;
+}
+.nw :is(.taskRow, .nwGenerated) input:checked + span { text-decoration: line-through; color: var(--muted); }
+@media (hover: hover) {
+  .nw .taskRow:not(:hover, :focus-within) .icon { opacity: 0; }
+}
+.nw .taskBody .nwGenerated { margin: 0; padding-bottom: 6px; border: none; box-shadow: none; }
+.nw .taskBody .nwGenerated header { padding: .75rem; margin: 0; background: none; }
+.nw .taskBody .nwGenerated header small { flex-shrink: 0; }
+.nw .taskBody .nwGenerated label { min-height: 36px; padding: 4px .75rem; }
+.nw .taskHint {
+  display: flex; align-items: center; flex-direction: column; gap: .5rem; text-align: center;
+  color: var(--muted); padding-block: 1rem; font-size: .875rem;
+}
+.nw .taskHint svg { width: 24px; height: 24px; }
+@container (width < 296px) {
+  .nw .taskActivity:is([data-status=answered], [data-status=verified], [data-status=pending]) .taskDisclosure small { display: none; }
+  .nw .taskBody .taskHeading { row-gap: 3px; }
+}

@@ -1,0 +1,73 @@
+.nw .vault.graphMode {
+  --v-canvas: light-dark(#fff, #1e1e1e);
+  --v-panel: light-dark(#f6f6f6, #262626);
+  --v-border: light-dark(#e3e3e3, #3f3f3f);
+  --v-text: light-dark(#222, #dadada);
+  --v-note: light-dark(#5c5c5c, #b3b3b3);
+  --v-missing: light-dark(#ababab, #666);
+  --v-tag: light-dark(#08b94e, #44cf6e);
+  --v-attachment: light-dark(#e0ac00, #e0de71);
+  --v-edge: light-dark(#d4d4d4, #3f3f3f);
+  --v-accent: light-dark(#7c3aed, #a78bfa);
+  padding: 0; background: var(--v-canvas); color: var(--v-text);
+}
+.nw .graphMode .v-bar { min-height: 44px; padding: 0 12px 0 16px; gap: 3px; border-bottom: 1px solid var(--v-border); }
+.nw .graphMode .v-bar h1 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 520; letter-spacing: 0; }
+.nw .graphMode .v-bar button {
+  background: none; box-shadow: none; color: var(--v-note); border-radius: 5px; gap: 5px; padding-inline: 7px;
+}
+.nw .graphMode .v-bar button:hover { background: var(--v-panel); color: var(--v-text); }
+.nw .graphMode .v-status { padding: 6px 16px; margin: 0; }
+.nw .v-graph { flex: 1; position: relative; overflow: hidden; user-select: none; }
+.nw .v-graph > svg.v-map {
+  position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none;
+}
+.nw .v-map:active { cursor: grabbing; }
+.nw .v-map line, .nw .v-node { transition: opacity .15s; }
+.nw .v-map .v-node { cursor: pointer; outline: none; }
+.nw .v-node:focus-visible circle:last-of-type { stroke: var(--v-accent); stroke-width: 2; }
+.nw .v-node text {
+  font: 13px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0; fill: var(--v-text);
+  paint-order: stroke; stroke: var(--v-canvas); stroke-width: 3; stroke-linejoin: round;
+}
+.nw .v-graph .v-nothing { position: absolute; inset: 50% 0 auto; text-align: center; pointer-events: none; }
+.nw .v-graph .v-limit { position: absolute; left: 12px; bottom: 8px; background: var(--v-canvas); }
+.nw .v-settings {
+  position: absolute; right: 12px; top: 12px; max-height: calc(100% - 24px); overflow: auto;
+  font-size: 13px; color: var(--v-text); letter-spacing: 0;
+}
+.nw .v-settings[data-expanded=true] {
+  width: min(240px, calc(100% - 24px)); padding: 6px 12px 10px; background: var(--v-panel);
+  border: 1px solid var(--v-border); border-radius: 8px; box-shadow: 0 2px 8px #0000000d;
+}
+.nw .v-tools, .nw .v-group { display: flex; align-items: center; gap: 4px; }
+.nw .v-settings button { padding: 6px; color: var(--v-note); border-radius: 5px; }
+.nw .v-settings .v-tools button svg { width: 17px; height: 17px; }
+.nw .v-settings details { border-top: 1px solid var(--v-border); padding: 5px 0; }
+.nw .v-settings details:first-of-type { margin-top: 5px; }
+.nw .v-settings summary {
+  display: flex; align-items: center; cursor: pointer; gap: 5px; font-weight: 600; padding: 6px 0; font-size: 14px;
+}
+.nw .v-settings summary svg { width: 14px; height: 14px; color: var(--v-note); }
+.nw .v-settings details:not([open]) summary svg { transform: rotate(-90deg); }
+.nw .v-settings label { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.nw .v-settings input { accent-color: var(--v-accent); }
+.nw .v-settings select, .nw .v-settings input[type=search] {
+  border-radius: 5px; border: 1px solid var(--v-border); background: var(--v-canvas); padding: 4px 7px;
+}
+.nw .v-settings input[type=search] { width: 100%; height: 29px; margin: 4px 0; }
+.nw .v-settings input:focus-visible, .nw .v-settings select:focus-visible { outline: 2px solid var(--v-accent); }
+.nw .v-settings input[type=range] { width: 42%; cursor: ew-resize; }
+.nw .v-settings input[type=checkbox] {
+  appearance: none; border-radius: 12px; padding: 3px; background: var(--v-edge); width: 32px; cursor: pointer;
+}
+.nw .v-settings input[type=checkbox]::before {
+  content: ""; display: block; box-shadow: 0 1px 2px #0002; background: white; width: 14px; height: 14px;
+  border-radius: 50%; transition: transform .12s;
+}
+.nw .v-settings input[type=checkbox]:checked { background: var(--v-accent); }
+.nw .v-settings input[type=checkbox]:checked::before { transform: translateX(12px); }
+.nw .v-group input[type=color] { width: 16px; height: 16px; border-radius: 50%; overflow: hidden; flex: none; cursor: pointer; }
+.nw .v-group input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.nw .v-group input[type=color]::-webkit-color-swatch { border: 0; }
+.nw .v-settings .v-new-group { font-size: 13px; width: 100%; box-shadow: 0 1px 3px #0001; background: var(--v-canvas); margin: 6px 0; }

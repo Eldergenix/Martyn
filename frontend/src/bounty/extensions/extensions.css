@@ -1,0 +1,85 @@
+.nw .extensionSettings header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.nw .extensionSettings h1 { flex: 1; }
+.nw .extensionSettings > p { margin-top: 8px; font-size: 13px; }
+.nw .extensionSettings .ext-caption { font-size: 12px; margin-block: 14px; }
+.nw .ext-empty { display: grid; justify-items: center; gap: 6px; padding: 42px 16px; }
+.nw .ext-empty svg { width: 24px; height: 24px; color: var(--muted); margin-bottom: 6px; }
+.nw .ext-editor { display: grid; gap: 12px; padding: 16px; }
+.nw .ext-editor label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+.nw .ext-editor label.ext-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.nw .ext-editor :is(input:not([type=checkbox]),textarea) {
+  border: 1px solid var(--line); border-radius: 10px; color: var(--fg); background: var(--hover); padding: 9px 11px;
+  font-size: 13px; width: 100%; resize: vertical;
+}
+.nw .ext-editor :is(input,textarea):focus { border-color: var(--accent); }
+.nw .extensionSettings .actions { flex-wrap: wrap; }
+.nw .ext-entry + .ext-entry { border-top: 1px solid var(--line); }
+.nw .ext-entry .ext-title { gap: 12px; white-space: normal; padding: 10px 6px; text-align: left; }
+.nw .ext-title:not([aria-expanded=true]) > svg, .nw .ext-entry > svg { color: var(--muted); }
+.nw .ext-title small { display: block; font-weight: 400; margin-top: 3px; }
+.nw .extensionSettings :is(.grow, p, strong) { overflow-wrap: anywhere; }
+.nw .ext-entry .ext-switch { width: 34px; height: 20px; background: var(--subtle); border-radius: 99px; padding: 2px; justify-content: start; }
+.nw .ext-switch[aria-checked=true] { background: var(--accent); }
+.nw .ext-entry .ext-switch:hover:not(:disabled) { background: var(--muted); }
+.nw .ext-entry .ext-switch[aria-checked=true]:hover:not(:disabled) { background: color-mix(in srgb,var(--accent) 90%, black); }
+.nw .ext-switch span { display: block; width: 16px; height: 16px; background: white; border-radius: 50%; box-shadow: var(--shadow); transition: transform .15s ease; }
+.nw .ext-switch[aria-checked=true] span { transform: translateX(14px); }
+.nw .ext-details { padding: 4px 0 12px 34px; }
+.nw .extensionSettings pre {
+  background: var(--hover); padding: 12px; border-radius: 12px; margin: 6px 0 14px; max-height: 35vh; overflow: auto;
+  font: 13px/1.6 ui-monospace,monospace; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nw .ext-preview { padding-bottom: 16px; }
+.nw .ext-preview p { user-select: text; }
+.nw .ext-preview .actions small { flex: 1 1 180px; }
+.nw .ext-search { padding-bottom: 14px; }
+.nw .ext-search .search { margin: 0; }
+.nw .ext-search input { width: 100%; }
+.nw .ext-results { margin-top: 10px; max-height: 32vh; overflow: auto; }
+.nw .ext-origin { margin-bottom: 12px; }
+.nw .ext-paper { padding-block: 14px; overflow-wrap: anywhere; }
+.nw .ext-paper + .ext-paper { border-top: 1px solid var(--line); }
+.nw .ext-paper summary { cursor: pointer; line-height: 1.5; }
+.nw .ext-paper small, .nw .ext-paper p { display: block; margin-top: 5px; user-select: text; }
+.nw .ext-paper button { margin-top: 11px; }
+.nw .ext-origin summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.nw .ext-origin p { margin-top: 6px; user-select: text; }
+
+.nw .ext-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.nw .ext-tools .search { margin: 0; flex-basis: 200px; }
+.nw .ext-tools select {
+  cursor: pointer; background: var(--hover); border-radius: 10px; max-width: 42%;
+  padding: 9px 10px; color: var(--fg); font-size: 12px; text-overflow: ellipsis;
+}
+.nw .ext-tools select:focus-visible { outline: 2px solid var(--fg); }
+.nw .ext-entry .ext-add { width: 100%; }
+.nw .ext-entry .ext-title > small { margin-top: 0; white-space: nowrap; }
+.nw .ext-mark {
+  display: grid; flex: none; place-items: center; width: 32px; height: 32px;
+  color: white; background: light-dark(#39393d, #ffffff10); border-radius: 9px;
+}
+.nw .ext-mark svg { width: 17px; height: 17px; }
+.nw .ext-command { margin-block: 10px; }
+.nw .ext-command summary { cursor: pointer; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.nw .ext-command strong { color: var(--fg); margin-right: 6px; }
+.nw .ext-command:hover strong { text-decoration: underline; }
+.nw .ext-back { margin: 0 0 14px -9px; padding-inline: 9px; }
+.nw .extensionSettings .ext-identity { gap: 12px; }
+.nw .ext-identity .ext-mark { height: 40px; width: 40px; border-radius: 12px; }
+.nw .ext-identity .ext-mark svg { width: 21px; height: 21px; }
+.nw .ext-identity h1 { margin-bottom: 1px; overflow-wrap: anywhere; }
+.nw .ext-identity p { user-select: text; }
+.nw .ext-permission, .nw .ext-access p { display: flex; align-items: center; gap: 7px; }
+.nw .ext-permission { border: 1px solid var(--line); padding: 4px 8px; border-radius: 8px; }
+.nw .ext-access { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.nw .ext-access p { margin-top: 7px; }
+.nw :is(.ext-permission,.ext-access) svg { color: light-dark(var(--fg),white); width: 14px; height: 14px; }
+.nw .ext-resource { padding-block: 12px; }
+.nw .ext-resource small { display: block; margin-top: 5px; font: 11px ui-monospace,monospace; }
+.nw .ext-preview textarea {
+  display: block; width: 100%; height: 32vh; min-height: 100px; max-height: 62vh; resize: vertical;
+  margin: 10px 0 14px; padding: 14px; border-radius: 10px; line-height: 1.65;
+  border: 1px solid var(--line); background: var(--hover); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nw .ext-preview textarea:focus { border-color: var(--muted); }
+.nw .ext-preview .ext-caption { margin: 6px 0 0; }

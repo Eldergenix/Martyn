@@ -1,3 +1,4 @@
+import { buildDictation } from "./build-nullwright-dictation.mjs";
 import { createHash } from "node:crypto";
 import { builtinModules } from "node:module";
 import { cp, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
@@ -207,7 +208,7 @@ function expression(bindings, key) {
   return bindings[index].access === "call" ? `binding${index}()` : `binding${index}`;
 }
 
-export function electronMainProductionEntrySource(bindings) {
+export function electronMainProductionEntrySource(bindings, nullwright = false) {
   const imports = bindings.map((binding, index) => binding.export === "default"
     ? `import binding${index} from ${JSON.stringify(binding.resolvedModule)};`
     : `import { ${binding.export} as binding${index} } from ${JSON.stringify(binding.resolvedModule)};`);
@@ -223,7 +224,10 @@ import { createElectronProductionImageContextMenuBinding } from "./source/electr
 import { createElectronProductionCursorAccountBinding } from "./source/electron-main/adapters/account-edge.ts";
 import { composeElectronProductionCoordinatorBindings, createElectronProductionServiceFactories } from "./source/electron-main/production-adapters.ts";
 
-if (!startLocalBridgeIfRequested({ app, safeStorage }) && !startBackgroundAutomationsIfRequested({ app, safeStorage, Notification })) {
+${nullwright ? 'import { startNullwright } from "./source/electron-main/nullwright/desktop.ts";' : ""}
+if (${nullwright} && app.isPackaged) {
+  ${nullwright ? 'startNullwright(require("node:path").resolve(__dirname, ".."));' : ""}
+} else if (!startLocalBridgeIfRequested({ app, safeStorage }) && !startBackgroundAutomationsIfRequested({ app, safeStorage, Notification })) {
 const coordinatorBindings = composeElectronProductionCoordinatorBindings(
   ${expression(bindings, "adapters.coordinator")},
   ${expression(bindings, "adapters.ipc")},
@@ -393,7 +397,7 @@ export function resolveElectronMainBindingManifestPath({ argv = process.argv, en
   return environmentPath.length > 0 ? environmentPath : null;
 }
 
-export async function buildProductionElectronMainIfSupplied({ outputRoot, manifestPath = resolveElectronMainBindingManifestPath(), reconstructedPackage = false } = {}) {
+export async function buildProductionElectronMainIfSupplied({ outputRoot, manifestPath = resolveElectronMainBindingManifestPath(), reconstructedPackage = false, nullwright = false } = {}) {
   const assembled = await assembleElectronMainProductionBindingManifest(manifestPath);
   if (assembled.unboundBindings.length > 0) return {
     status: "incomplete-evidence-derived-manifest",
@@ -407,6 +411,7 @@ export async function buildProductionElectronMainIfSupplied({ outputRoot, manife
   };
   if (outputRoot == null) throw new TypeError("buildProductionElectronMainIfSupplied requires outputRoot");
   const validated = assembled;
+  if (nullwright) await buildDictation(path.join(outputRoot, "dist"));
   const outfile = path.join(outputRoot, "dist/electron-main/main.cjs");
   await mkdir(path.dirname(outfile), { recursive: true });
   const declaredExternal = [...new Set(validated.bindings.filter(binding => binding.classification !== "generated-source").map(binding => binding.resolvedModule))];
@@ -423,7 +428,7 @@ export async function buildProductionElectronMainIfSupplied({ outputRoot, manife
     outfile,
     platform: "node",
     sourcemap: false,
-    stdin: { contents: electronMainProductionEntrySource(validated.bindings), loader: "ts", resolveDir: repoRoot, sourcefile: "scripts/build-entry/production-electron-main.ts" },
+    stdin: { contents: electronMainProductionEntrySource(validated.bindings, nullwright), loader: "ts", resolveDir: repoRoot, sourcefile: "scripts/build-entry/production-electron-main.ts" },
     target: electronMainNodeTarget,
   });
   if (reconstructedPackage) {

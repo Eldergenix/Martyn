@@ -1,0 +1,148 @@
+/* Measured from chatgpt.com on 2026-10-24: 52px single row, 26/28px
+ * radii, 16/26px text and 36px controls. Praxa retains its metal voice/send button. */
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] {
+  --composer-text: var(--praxa-composer-text, #c8cac5);
+  --composer-muted: var(--praxa-composer-muted, #a0a39d);
+  --composer-placeholder: var(--praxa-composer-placeholder, #90938d);
+  --composer-input-background: var(--praxa-composer-surface-base, #232423);
+  --composer-material-rim: rgb(198 201 194 / 20%);
+  --composer-material-shadow: rgb(0 0 0 / 42%);
+  --composer-material-light: rgb(239 243 231 / 6%);
+  --composer-material-recess: rgb(0 0 0 / 24%);
+  --composer-action-size: 36px;
+  font-family: var(--praxa-composer-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif);
+  container-name: chatgpt-composer;
+  container-type: inline-size;
+}
+html:is([data-theme="light"], [data-theme="cursor-light"]) .cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] {
+  --composer-text: var(--praxa-composer-text, #0d0d0d);
+  --composer-muted: var(--praxa-composer-muted, #6f6f6f);
+  --composer-placeholder: var(--praxa-composer-placeholder, #6f6f6f);
+  --composer-input-background: var(--praxa-composer-surface-base, #fff);
+  --composer-material-rim: rgb(54 57 51 / 18%);
+  --composer-material-shadow: rgb(0 0 0 / 12%);
+  --composer-material-light: rgb(255 255 255 / 80%);
+  --composer-material-recess: rgb(0 0 0 / 5%);
+}
+.cw-composer-frame { position: relative; isolation: isolate; min-width: 0; border-radius: 26px; }
+.cw-composer-frame[data-restored-layout="multiline"] { border-radius: 28px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface {
+  --composer-action-size: 36px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 52px;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 26px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface::before,
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface::after { display: none; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-restored-composer__material {
+  position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  /* Static charcoal material: raised rim, recessed inner lip, and fine grain.
+   * Keep all decoration on the existing animated layer, behind editable DOM. */
+  background: var(--composer-input-background);
+  outline: 1px solid var(--composer-material-rim);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 18%),
+    0 12px 22px -8px var(--composer-material-shadow),
+    inset 0 1px 1px var(--composer-material-light),
+    inset 0 -3px 5px var(--composer-material-recess);
+  overflow: hidden;
+  pointer-events: none; transform-origin: top left;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-restored-composer__material::before {
+  content: ""; display: block; position: absolute; inset: 4px; border-radius: inherit;
+  box-shadow: inset 0 1px 2px var(--composer-material-recess),
+    inset 16px 14px 28px -16px var(--composer-material-light),
+    0 1px 0 var(--composer-material-light);
+  pointer-events: none;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-restored-composer__material::after {
+  content: ""; position: absolute; inset: 4px; border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.8%22%20numOctaves%3D%223%22%20seed%3D%227%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23grain%29%22%20opacity%3D%22.8%22%2F%3E%3C%2Fsvg%3E");
+  background-size: 160px 160px; opacity: .035; pointer-events: none;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface:focus-within .cw-restored-composer__material {
+  outline-color: color-mix(in srgb, var(--composer-material-rim) 75%, var(--composer-muted));
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__add {
+  display: flex; align-items: center; align-self: end; grid-column: 1;
+  min-height: 36px; min-width: 0; gap: 0;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__editor {
+  grid-column: 2; order: 0; min-width: 0; min-height: 26px; padding: 0; box-sizing: border-box;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .sand-prompt-field {
+  min-height: 26px; max-height: min(40dvh, 320px); padding: 0; margin: 0;
+  font-family: inherit; font-size: 16px; line-height: 26px; letter-spacing: normal;
+  color: var(--composer-text); caret-color: var(--composer-text);
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__footer {
+  grid-column: 3; order: 0; align-self: end; justify-self: end;
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap;
+  width: auto; min-width: 0; min-height: 36px; max-width: 100%; margin: 0; padding: 0;
+  gap: 4px; container-type: normal;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .sand-prompt-actions-trailing { flex-wrap: nowrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+.cw-composer-inline-controls { display: flex; align-items: center; min-width: 0; gap: 0; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer .cw-composer-inline-controls :is(.cw-composer-model__trigger, .codex-home__model, .codex-home__action) {
+  display: inline-flex; align-items: center; min-height: 36px; height: 36px;
+  padding: 0 12px 0 16px; gap: 6px; border: 0; border-radius: 9999px;
+  background: transparent; color: var(--composer-muted);
+  font-family: inherit; font-size: 16px; font-weight: 400; line-height: 26px;
+  max-width: 180px; white-space: nowrap;
+}
+.cw-composer-inline-controls :is(.codex-home__model, .codex-home__action) > span { overflow: hidden; text-overflow: ellipsis; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer .cw-composer-inline-controls button:hover:not(:disabled) { background: rgb(255 255 255 / 7%); }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__button[data-composer-action] {
+  display: inline-flex; align-items: center; justify-content: center; align-self: center;
+  width: 36px; min-width: 36px; height: 36px; min-height: 36px; flex: 0 0 36px;
+  padding: 0; border-radius: 50%;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__button:not(.cw-chat-composer__button--metal) {
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+  color: var(--composer-muted); background: transparent; box-shadow: none;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__button:not(.cw-chat-composer__button--metal):hover:not(:disabled) { background: rgb(255 255 255 / 7%); }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__button > svg { display: block; width: 20px; height: 20px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__button--metal > svg { width: 16px; height: 16px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface[data-restored-layout="multiline"] { border-radius: 28px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface[data-restored-layout="multiline"] .cw-chat-composer__editor {
+  grid-column: 1 / -1; order: 1; padding: 7px 42px 16px 10px;
+}
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface[data-restored-layout="multiline"] .cw-chat-composer__add { order: 2; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface[data-restored-layout="multiline"] .cw-chat-composer__footer { grid-column: 2 / -1; order: 2; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface > :is(.cw-composer-attachments, .codex-home__attachment-inset, .sand-prompt-reply-pill, .sand-prompt-attachment-notice, .cw-composer-selections) { grid-column: 1 / -1; min-width: 0; padding: 4px 10px 8px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .codex-home__attachment-inset:empty { display: none; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface > :is(.sand-prompt-voice-error, .sand-prompt-voice-status) { grid-column: 1 / -1; order: 3; margin: 4px 10px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"][data-voice-busy="true"] .cw-chat-composer__editor { grid-column: 2 / -1; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"][data-voice-busy="true"] .cw-chat-composer__footer { grid-column: 1 / -1; }
+.cw-composer-expand { position: absolute; top: 10px; right: 10px; z-index: 3; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--composer-muted); cursor: pointer; }
+.cw-composer-expand:hover { background: rgb(255 255 255 / 7%); }
+.cw-composer-expand:focus-visible { outline: 2px solid var(--cursor-stroke-focus-ring); outline-offset: 2px; }
+.cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-chat-composer__surface[data-composer-expanded] .sand-prompt-field { min-height: min(48dvh, 420px); max-height: min(60dvh, 560px); }
+/* Permission controls remain in the plus menu and retain their requested accent. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-theme="cursor-dark"] .cw-composer-add-menu .sand-permission-selector[data-permission="always"] { --sand-permission-accent: var(--claude-accent, #52AEF7); }
+}
+@container chatgpt-composer (max-width: 420px) {
+  .cw-composer-inline-controls :is(.codex-home__model, .cw-composer-model__trigger, .codex-home__action) { max-width: 120px !important; padding-inline: 8px !important; font-size: 14px !important; }
+}
+@media (forced-colors: active) {
+  .cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] { --composer-text: CanvasText; --composer-muted: CanvasText; --composer-placeholder: GrayText; --composer-input-background: Canvas; }
+  .cw-composer-frame { outline: 1px solid CanvasText; }
+  .cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-restored-composer__material { outline: none; box-shadow: none; }
+  .cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-restored-composer__material::before,
+  .cw-shell .cw-chat-composer.cw-chatgpt-composer[data-slot="chat-input"] .cw-restored-composer__material::after { display: none; }
+}

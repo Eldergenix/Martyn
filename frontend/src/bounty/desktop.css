@@ -1,0 +1,96 @@
+/* Muse desktop-shell, desktop-tokens, desktop-tabs and desktop-dark-glass measurements.
+   Scope the styles to the workspace so the original reference renderer remains independent. */
+@import "./reports.css";
+@import "./settings.css";
+html:has(.nw), body:has(.nw) { margin: 0; overflow: hidden; font-size: 15px; }
+.nw {
+  --bg: #f5f5f5; --fg: #18181b; --surface: #fff; --fill: #ebebec; --muted: #71717a;
+  --subtle: #92929c; --line: #e4e4e7; --stroke: #dedee0; --accent: #0485f7; --danger: #c52b39;
+  --hover: #ebebec80; --shadow: 0 2px 4px #0000000a, 0 1px 2px #0000000f, 0 0 1px #0000000f;
+  --float: 0 12px 40px #0002, 0 1px 4px #0001;
+  font: 400 13.125px/1.45 "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-optical-sizing: auto; -webkit-font-smoothing: antialiased;
+  color: var(--fg); background: var(--bg); color-scheme: light;
+  height: 100dvh; width: 100%; overflow: hidden; user-select: none;
+}
+html[data-theme=dark] .nw {
+  --bg: oklch(.209 0 0); --fg: oklch(.955 0 0); --surface: oklch(.249 0 0);
+  --muted: oklch(.955 0 0 / .62); --subtle: oklch(.955 0 0 / .52); --danger: #ff9498;
+  --line: #ffffff14; --stroke: #ffffff20; --fill: #ffffff14; --hover: #ffffff0e; --shadow: none;
+  --float: 0 12px 40px #0007; color-scheme: dark;
+}
+html[data-theme=dark] .nw main { background: oklch(.191 0 0); }
+html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklch(.955 0 0 / .76); }
+.nw * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
+.nw :is(button, input, textarea, select) {
+  background: none; color: inherit; border: 0; font: inherit; letter-spacing: inherit; outline: none; padding: 0; margin: 0;
+  -webkit-app-region: no-drag;
+}
+.nw :is(input, textarea) { user-select: text; min-width: 0; }
+.nw ::placeholder { color: var(--subtle); }
+.nw :is(h1, h2, h3, p, pre) { margin: 0; }
+.nw h1 { font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
+.nw h2, .nw strong { font-size: 13.125px; font-weight: 550; }
+.nw p, .nw small { color: var(--muted); font-size: 12px; }
+.nw svg { width: 16px; height: 16px; stroke-width: 1.8; flex-shrink: 0; }
+.nw button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  cursor: pointer; border-radius: 9px; white-space: nowrap; font-weight: 500;
+  transition: background-color .15s, color .15s, transform .1s;
+}
+.nw button:hover:not(:disabled) { background: var(--fill); color: var(--fg); }
+.nw button:active:not(:disabled) { transform: scale(.97); }
+.nw button:disabled { opacity: .46; cursor: default; }
+.nw button:focus-visible, .nw .control:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nw .icon { width: 30px; height: 30px; border-radius: 8px; color: var(--muted); flex-shrink: 0; }
+.nw :is(.primary,.secondary,.subtle) { padding: 0 12px; min-height: 32px; font-size: 12.5px; }
+.nw .primary { background: var(--accent); color: white; }
+.nw .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 91%, black); color: white; }
+.nw .secondary { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.nw .subtle { color: var(--muted); }
+.nw .spacer { flex: 1; }
+.nw .grow { flex: 1; min-width: 0; }
+.nw .layout { display: flex; height: 100%; }
+.nw .drag { -webkit-app-region: drag; }
+.nw .tools { height: 44px; flex: 0 0 44px; display: flex; gap: 2px; align-items: center; }
+.nw aside {
+  flex: 0 0 240px; min-width: 0; padding: 0 16px 14px;
+  display: flex; flex-direction: column; overflow: hidden; transition: flex-basis .2s ease, padding .2s ease, opacity .15s;
+}
+.nw .collapsed aside { flex-basis: 0; padding-inline: 0; opacity: 0; }
+.nw.darwin .collapsed .bar { padding-left: 86px; }
+/* macOS keeps the window controls top-left, so mirrored (RTL) layouts reserve that corner on the top bar. */
+[dir=rtl] .nw.darwin .bar { padding-left: 86px; }
+/* Keyboard shortcuts read left to right in every language. */
+.nw kbd, .nw aside nav small { direction: ltr; unicode-bidi: isolate; }
+.nw .identity {
+  background: var(--surface); color: var(--fg); min-height: 36px; padding: 0 10px; gap: 8px;
+  margin: 4px 0 12px; border-radius: 12px; box-shadow: var(--shadow); font-weight: 600;
+}
+.nw .identity > svg { color: var(--muted); width: 14px; }
+.nw .brand { display: grid; place-items: center; width: 20px; height: 20px; color: #fff; background: var(--accent); border-radius: 6px; }
+.nw .brand svg { width: 14px; height: 14px; stroke-width: 2; }
+.nw nav { display: flex; flex-direction: column; gap: 2px; }
+.nw nav button { padding: 0 8px; width: 100%; gap: 12px; min-height: 32px; border-radius: 12px; justify-content: flex-start; }
+.nw nav button svg { color: var(--muted); margin-inline: 2px; }
+.nw nav [aria-current=page] { background: var(--fill); color: var(--fg); }
+.nw nav [aria-current=page] svg { color: inherit; }
+.nw h3 { font-size: 11.5px; font-weight: 550; color: var(--muted); padding: 0 9px 6px; }
+.nw :is(.tab, .picker) button span, .nw .reportRow strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .canvas { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 8px; }
+.nw .tabs { display: flex; gap: 4px; overflow: auto; scrollbar-width: none; padding: 4px; -webkit-app-region: no-drag; }
+.nw .tab { height: 32px; flex: 0 1 196px; width: 196px; min-width: 112px; border-radius: 10px; display: flex; align-items: center; color: var(--muted); }
+.nw .tab[data-active=true], .nw .pinned[aria-pressed=true] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+.nw .pinned { width: 36px; height: 32px; border-radius: 10px; }
+.nw .tab button:first-child { flex: 1; min-width: 0; height: 100%; justify-content: flex-start; padding: 0 10px; font-size: 12.2px; }
+.nw .tab button:last-child { width: 22px; height: 22px; margin-right: 5px; color: var(--muted); }
+.nw .tab button:last-child svg { width: 13px; }
+.nw main { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--surface); animation: nw-in .18s ease-out; }
+.nw .scroll { flex: 1; min-height: 0; overflow: auto; }
+.nw .actions { display: flex; align-items: center; gap: 8px; }
+.nw .toast { position: fixed; z-index: 5; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: var(--surface); box-shadow: var(--float); }
+.nw [role=alert], .nw .danger { color: var(--danger); }
+.nw .spin { animation: nw-spin 1s linear infinite; }
+@keyframes nw-spin { to { transform: rotate(360deg); } }
+@keyframes nw-in { from { opacity: .2; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .nw * { animation: none !important; transition: none !important; } }

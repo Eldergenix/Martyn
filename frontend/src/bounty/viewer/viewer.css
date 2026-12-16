@@ -1,0 +1,49 @@
+.nw .nwViewer .vwTools {
+  display: flex; align-items: center; gap: 3px; padding: 8px 10px; flex-shrink: 0;
+  color: var(--muted); border-bottom: 1px solid var(--line);
+}
+.nw .nwViewer .segments button { font-size: 12px; }
+.nw .nwViewer .vwMessage { padding: 8px 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.nw .nwViewer .vwUrl {
+  display: flex; flex: 1; min-width: 0; align-items: center; gap: 3px;
+  background: var(--hover); border-radius: 10px; height: 32px; padding: 0 1px 0 10px;
+}
+.nw .vwUrl:focus-within { box-shadow: 0 0 0 1px var(--accent); }
+.nw .nwViewer .vwUrl input { flex: 1; font-size: 12px; color: var(--fg); text-overflow: ellipsis; }
+.nw .nwViewer .vwBrowser { display: flex; position: relative; flex: 1; min-height: 0; margin: 8px; overflow: auto; }
+.nw .nwViewer .vwTools:has(+ .vwBrowser[aria-busy=true]) { border-color: var(--accent); }
+.nw .nwViewer .vwPaper { padding: clamp(16px, 5cqw, 46px); user-select: text; }
+.nw .nwViewer .vwPaper > * { max-width: 760px; margin-inline: auto; }
+.nw .nwViewer .vwPaper > pre { font: 12.5px/1.65 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nw .nwViewer .vwPaper h1 { font-size: 22px; }
+.nw .nwViewer .vwPaper blockquote { margin-inline: 0; border-left: 3px solid var(--stroke); padding-left: 14px; }
+.nw .nwViewer .vwFilename {
+  font-weight: 500; font-size: 12px; flex: 1; min-width: 0; overflow: hidden;
+  color: var(--fg); white-space: nowrap; text-overflow: ellipsis;
+}
+.nw .nwViewer :is(.vwCounter, .vwZoom) { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nw .nwViewer .vwZoom { min-width: 41px; height: 30px; }
+.nw .nwViewer .vwDocument { background: var(--bg); padding: 14px; scrollbar-gutter: stable; }
+.nw .nwViewer .vwSheet { position: relative; width: fit-content; margin-inline: auto; background: #fff; box-shadow: var(--shadow); }
+.nw .nwViewer canvas { display: block; }
+.nw .nwViewer .vwSelectable {
+  position: absolute; inset: 0; overflow: clip; text-align: initial; line-height: 1;
+  user-select: text; cursor: text; transform-origin: top left; --scale-round-x: 1px; --scale-round-y: 1px;
+}
+.nw .vwSelectable :is(span, br) { color: transparent; position: absolute; white-space: pre; transform-origin: 0 0; }
+.nw .vwSelectable .markedContent { top: 0; height: 0; }
+.nw .vwSelectable ::selection { background: #2c88fd46; }
+.nw .vwSelectable[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.nw .vwSelectable[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.nw .vwSelectable[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+@container (max-width: 400px) {
+  .nw .nwViewer .vwTools .icon { width: 26px; height: 28px; }
+}
+
+.nw .vwTools select { width: 100%; min-width: 0; cursor: pointer; text-overflow: ellipsis; padding: 4px; }
+
+.nw .vwFiles { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.nw .vwFileMarks { display: flex; justify-content: center; gap: 8px; color: var(--muted); margin-bottom: 13px; }
+.nw .vwFileMarks svg { width: 26px; height: 26px; stroke-width: 1.5; }
+.nw .vwPagination { justify-content: center; }
+.nw .vwFiles [role=alert] { color: var(--danger); }

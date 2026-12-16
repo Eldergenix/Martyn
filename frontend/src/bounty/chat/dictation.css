@@ -1,0 +1,33 @@
+/* Recovered view.css voice rules with the desktop theme tokens mapped locally. */
+.nw .chatBox {
+  --cursor-text-primary: var(--fg);
+  --cursor-text-secondary: var(--muted);
+  --cursor-stroke-secondary: var(--line);
+  --cursor-icon-primary: var(--fg);
+  --cursor-icon-accent-primary: var(--accent);
+  --cursor-radius-xs: 2px;
+  --cursor-font-size-lg: 13px;
+  --cursor-line-height-lg: 18px;
+  --cursor-letter-spacing-lg: normal;
+  --sand-fill-secondary: var(--fill);
+  --sand-text-primary: var(--fg);
+  --sand-text-danger: var(--danger);
+  --sand-border-default: var(--line);
+}
+.sand-prompt-voice-error { margin: 8px 6px 0; color: var(--sand-text-danger); font-size: 10px; }
+.sand-prompt-voice-status { display: block; margin: 2px 6px 8px; color: var(--cursor-text-secondary); font-size: 10px; }
+.sand-prompt-voice-processing { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; color: var(--cursor-text-secondary); background: var(--sand-fill-secondary); border-radius: 999px; font-size: 10px; }
+.sand-recording-chip { display: inline-flex !important; align-items: center; gap: 8px; width: auto !important; min-width: 116px; padding: 0 10px !important; color: var(--sand-text-primary) !important; background: var(--sand-fill-secondary) !important; border: 1px solid var(--sand-border-default) !important; border-radius: 999px !important; }
+/* Immutable i6n recording-chip geometry/colors: stop 10px neutral mark, 18x13 spectrum, tokenized light/dark foregrounds. */
+.sand-recording-chip__stop { width: 10px; height: 10px; background: var(--cursor-text-primary); border-radius: var(--cursor-radius-xs); }
+.sand-recording-chip__timer { color: var(--cursor-text-primary); font-variant-numeric: tabular-nums; font-size: var(--cursor-font-size-lg); line-height: var(--cursor-line-height-lg); letter-spacing: var(--cursor-letter-spacing-lg); }
+.sand-recording-chip__waveform { display: inline-flex; width: 18px; height: 13px; color: var(--cursor-text-secondary); }
+.nw .chatBox .sand-recording-chip { min-height: 32px; }
+/* The recovered canvas paints black bars in Chromium's 2D context. */
+html[data-theme=dark] .nw canvas.sand-recording-chip__waveform { filter: invert(1); }
+.nw .chatBox .sand-prompt-voice-processing { gap: 6px; font-size: 12px; white-space: nowrap; }
+.nw .chatBox .sand-prompt-voice-error { color: var(--danger); }
+.nw .chatBox .sand-prompt-voice-status { color: var(--muted); }
+@container chatgpt-composer (max-width: 350px) {
+  .nw .chatBox [data-voice-busy] .picker { display: none; }
+}

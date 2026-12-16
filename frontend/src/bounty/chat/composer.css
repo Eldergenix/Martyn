@@ -1,0 +1,70 @@
+/* ChatGPT desktop composer geometry. Keep layout local to the composer,
+   including in the narrower workspace beside the artifact viewer. */
+.nw .chatBox { container: chatgpt-composer / inline-size; }
+.nw .gptComposer {
+  --button: 36px;
+  --inset: 8px;
+  --paper: light-dark(#fff, #282828);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--button) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: var(--inset);
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px #0000000a, 0 2px 8px #0000000a, 0 4px 80px 8px #00000006;
+}
+html[data-theme=dark] .nw .gptComposer { box-shadow: inset 0 0 1px 0 #fff3; }
+.nw .gptComposer .taskLabels { grid-column: 1 / -1; margin: 5px 10px 0; }
+.nw .gptComposer .gptRound {
+  height: var(--button); width: var(--button); flex: none; border-radius: 50%; color: var(--fg);
+}
+.nw .gptRound svg { width: 22px; height: 22px; stroke-width: 2; }
+.nw .gptRound.gptMic svg { width: 19px; height: 19px; }
+.nw .gptRound.gptPrimary { background: light-dark(#0d0d0d, #fff); color: light-dark(#fff, #0d0d0d); }
+.nw .gptRound.gptPrimary:hover:not(:disabled) {
+  background: light-dark(#303030, #e8e8e8); color: light-dark(#fff, #0d0d0d);
+}
+.nw .gptRound.gptPrimary svg { stroke-width: 2.25; }
+.nw .gptRound.gptPrimary .lucide-square { width: 14px; height: 14px; }
+.nw .gptEditor { display: flex; align-items: flex-start; min-width: 0; }
+.nw .gptEditor textarea, .nw .gptMeasure {
+  font: 400 16px/26px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: normal;
+}
+.nw .gptEditor textarea {
+  width: 100%; field-sizing: content; resize: none; padding: 0; color: var(--fg);
+  min-height: 26px; max-height: min(26vh, 240px); overflow-y: auto; overflow-wrap: anywhere;
+}
+.nw .gptEditor textarea::placeholder { color: light-dark(#737373,#aaa); }
+.nw .gptMeasure { position: absolute; inset: 0; visibility: hidden; overflow: hidden; pointer-events: none; }
+.nw .gptMeasure span { display: inline-block; white-space: pre; }
+.nw .gptActions { display: flex; align-items: center; justify-self: end; gap: 4px; min-width: 0; max-width: calc(100cqw - 60px); }
+.nw .gptActions .picker { max-width: min(40cqw, 280px); }
+.nw .gptActions .picker .mpTrigger { max-width: 100%; }
+.nw .gptComposer[data-layout=stacked] { border-radius: calc(var(--button) / 2 + var(--inset)); }
+.nw .gptComposer[data-layout=stacked] .gptEditor { grid-column: 1 / -1; grid-row: 1; margin: 6px 6px 0 12px; }
+.nw .gptComposer:has(.taskLabels) .gptEditor { grid-row: 2; }
+.nw .gptComposer[data-expanded=true] textarea { height: min(43vh, 560px); max-height: none; }
+.nw .gptComposer[data-layout=stacked] .gptActions { grid-column: 2 / -1; }
+.nw .gptComposer .gptExpand { margin-top: -2px; }
+.nw .gptComposer .sand-prompt-voice-error { grid-column: 1 / -1; margin: 0 10px 6px; font-size: 12px; }
+@container chatgpt-composer (max-width: 480px) {
+  .nw .gptActions .mpTrigger :is(.modelCVP, .mpEffortValue) { display: none; }
+}
+
+.nw .composerMenu[popover] {
+  margin: 0; inset: auto; height: auto; overscroll-behavior: contain; text-align: left;
+  border-radius: 13px; padding: 5px; font-size: 13.5px;
+}
+.nw .composerMenu[popover]:not(:popover-open) { display: none; }
+.nw .composerMenu button { gap: 10px; min-height: 30px; }
+.nw .composerMenu button > svg { width: 16px; height: 16px; color: var(--muted); }
+.nw .composerMenu button:is(:hover,:focus-visible) svg { color: var(--fg); }
+.nw .composerMenu button > :is(kbd,small,svg:last-child:not(:first-child)) { margin-left: auto; }
+.nw .composerMenu button small + svg:last-child { margin-left: -6px; }
+.nw .composerMenu button .lucide-chevron-right { width: 13px; }
+.nw .composerMenu button[role=menuitemradio] { white-space: normal; text-align: left; padding-block: 7px; }
+.nw .composerMenu button[role=menuitemradio] small { display: block; font-size: 12px; }
+.nw .composerMenu button[aria-checked=true] svg { color: var(--fg); }
+.nw .composerMenu button[aria-checked=true] { background: var(--hover); }

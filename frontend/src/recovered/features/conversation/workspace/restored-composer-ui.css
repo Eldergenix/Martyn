@@ -1,0 +1,330 @@
+/* The active Cursor theme owns composer materials; explicit appearance choices
+   override its semantic colors without changing material opacity or geometry. */
+.cw-chat-composer {
+  --composer-text: var(--praxa-composer-text, var(--cursor-text-primary));
+  --composer-muted: var(--praxa-composer-muted, var(--cursor-text-secondary));
+  --composer-icon: var(--praxa-composer-icon, var(--cursor-icon-primary, var(--composer-text)));
+  --composer-placeholder: var(--praxa-composer-placeholder, var(--composer-muted));
+  --composer-surface-base: var(--composer-input-base);
+  --composer-surface: color-mix(in srgb, var(--composer-surface-base) var(--composer-surface-opacity, 98%), transparent);
+  --composer-palette-base: var(--praxa-composer-surface-base, var(--cursor-bg-elevated));
+  --composer-input-base: var(--praxa-composer-surface-base, var(--glass-context-sidebar-tint, var(--cursor-bg-sidebar)));
+  --composer-input-tint: var(--composer-input-base);
+  /* Keep the selected palette and the appearance setting's material opacity. */
+  --composer-input-background: var(--composer-surface);
+  --composer-blur: none;
+  /* The context tray uses its own opacity while following the input palette. */
+  --composer-context-base: oklch(from var(--composer-input-base) calc(l + .04) c h);
+  --composer-context-surface: color-mix(in srgb, var(--composer-context-base) var(--composer-context-opacity, 96%), transparent);
+  --composer-border: var(--cursor-stroke-tertiary);
+  --composer-primary: var(--praxa-composer-primary, var(--cursor-button-primary-background));
+  --composer-action-background: var(--composer-primary);
+  --composer-action-foreground: var(--praxa-composer-primary-foreground, var(--cursor-button-primary-foreground));
+  --composer-shadow: none;
+  --composer-border-width: 1px;
+  /* Control paints its 1px rim at .825 zoom; keep that weight at Codex's size. */
+  --composer-edge-width: .825px;
+  --composer-radius: 22px;
+  color: var(--composer-text);
+  font-family: var(--praxa-composer-font, inherit);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 1px;
+  border: 0;
+  border-radius: var(--composer-radius);
+  background: transparent;
+  box-shadow: var(--composer-shadow);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::before,
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::before {
+  z-index: -1;
+  background: var(--composer-input-background);
+  -webkit-backdrop-filter: var(--composer-blur);
+  backdrop-filter: var(--composer-blur);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface::after {
+  z-index: 2;
+  border: var(--composer-edge-width) solid var(--composer-border);
+  box-shadow: none;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__surface:is(:hover, :focus-within)::after {
+  border-color: var(--cursor-stroke-secondary);
+}
+.cw-composer-glass { display: none; }
+.cw-shell .cw-chat-composer .cw-chat-composer__editor { min-width: 0; padding: 14px 12px 4px; }
+.cw-shell .cw-chat-composer .cw-chat-composer__surface:has(.cw-composer-attachments:not(:empty)) .cw-chat-composer__editor { padding-top: 0; }
+.cw-shell .cw-chat-composer .sand-prompt-field {
+  min-height: 44px;
+  max-height: 25dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--composer-text);
+  font-size: 14px;
+  line-height: 20px;
+  caret-color: var(--composer-text);
+  overflow-wrap: anywhere;
+}
+.cw-shell .cw-chat-composer .sand-prompt-field p { position: relative; margin: 0; font-size: inherit; line-height: inherit; }
+.cw-shell .cw-chat-composer .sand-prompt-field p + p { margin-top: 0; }
+.cw-shell .cw-chat-composer .sand-prompt-field .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--composer-placeholder);
+  opacity: 1;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 0;
+  padding: 0 8px 8px;
+  container-name: composer-footer;
+  container-type: inline-size;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__leading { display: inline-flex; flex: 1 1 auto; align-items: center; gap: 5px; min-width: 0; }
+.cw-shell .cw-chat-composer .sand-prompt-actions-trailing { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cw-chat-composer__leading .sand-permission-selector { min-width: 0; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--composer-text);
+  cursor: pointer;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__button > svg { width: 16px; height: 16px; color: var(--praxa-composer-icon, currentColor); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button:hover:not(:disabled) { background: var(--cursor-bg-tertiary); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button:disabled { opacity: .5; cursor: default; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send,
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send:hover:not(:disabled) { color: var(--composer-action-foreground); background: var(--composer-action-background); box-shadow: inset 0 1px #ffffff29, 0 1px 2px color-mix(in srgb, var(--composer-action-background) 15%, transparent); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send > svg { color: inherit; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button--send:disabled {
+  color: var(--composer-action-foreground);
+  background: var(--composer-action-background);
+  box-shadow: none;
+  opacity: .3;
+}
+.cw-chat-composer button:focus-visible { outline: 1px solid var(--cursor-stroke-focus-ring); outline-offset: -1px; }
+.cw-shell .cw-chat-composer .sand-prompt-attachments {
+  margin: 0; padding: 8px 8px 6px;
+}
+.cw-shell .cw-chat-composer .sand-prompt-attachment-notice { margin: 10px 14px 0; font-size: 12px; line-height: 18px; }
+.cw-shell .cw-chat-composer .sand-prompt-voice-error { margin: 0 14px 10px; font-size: 12px; }
+.cw-shell .cw-chat-composer .sand-prompt-voice-status { margin: 0 14px 8px; font-size: 12px; }
+.cw-shell .cw-chat-composer .codex-home__attachment-inset:empty { display: none; }
+.cw-shell .cw-chat-composer .codex-home__attachment-inset { padding: 8px 8px 6px; }
+.cw-composer-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 8px 8px;
+  padding: 12px;
+  color: var(--composer-text);
+  background: color-mix(in srgb, var(--composer-surface) var(--glass-composer-opacity, 75%), transparent);
+  border: 1px solid var(--composer-border);
+  border-radius: 14px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.cw-composer-goal__icon { flex: 0 0 18px; padding-top: 1px; color: var(--composer-muted); }
+.cw-composer-goal__content { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; padding: 0; color: inherit; background: none; border: 0; text-align: left; font: inherit; cursor: text; }
+.cw-composer-goal__heading { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; line-height: 18px; }
+.cw-composer-goal__heading > span { color: var(--composer-muted); font-size: 11px; font-weight: 400; }
+.cw-composer-goal__objective { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 19px; }
+.cw-composer-goal__hint { color: var(--composer-muted); font-size: 11px; line-height: 16px; }
+.cw-composer-goal__remove { display: grid; place-items: center; flex: 0 0 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; color: var(--composer-muted); background: none; cursor: pointer; }
+.cw-composer-goal__remove:hover:not(:disabled) { color: var(--composer-text); background: color-mix(in srgb, var(--composer-text) 7%, transparent); }
+.cw-composer-goal button:disabled { cursor: default; opacity: .5; }
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-shell .cw-chat-composer :is(.cw-chat-composer__surface, .cw-composer-goal) { background: var(--composer-surface); border-color: var(--composer-border); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-high-contrast="true"] .cw-shell .cw-chat-composer :is(.cw-chat-composer__surface, .cw-composer-goal) { border-color: color-mix(in srgb, var(--composer-text) 60%, transparent); }
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-composer-glass { display: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cw-shell .cw-chat-composer .cw-chat-composer__surface, .cw-composer-goal { background: var(--composer-surface); border-color: var(--composer-border); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .cw-composer-glass { display: none; }
+}
+@media (prefers-contrast: more) {
+  .cw-shell .cw-chat-composer .cw-chat-composer__surface, .cw-composer-goal { border-color: color-mix(in srgb, var(--composer-text) 60%, transparent); }
+}
+
+/* File drops are scoped to the composer and never obscure other chat controls. */
+.cw-chat-composer__drop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 8px; border: var(--composer-border-width) dashed var(--composer-muted); border-radius: inherit; background: color-mix(in srgb, var(--composer-surface) 90%, transparent); color: var(--composer-text); font-size: 13px; line-height: 20px; pointer-events: none; }
+.codex-home__composer > .cw-composer-goal { margin-bottom: 8px; }
+
+/* Keep the material readable when translucency or contrast is restricted. */
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-chat-composer {
+  --composer-surface: var(--composer-surface-base);
+  --composer-input-background: var(--composer-input-tint);
+  --composer-context-surface: var(--composer-context-base);
+  --composer-blur: none;
+}
+html:is([data-reduced-transparency="true"], [data-high-contrast="true"]) .cw-shell .cw-chat-composer .cw-chat-composer__surface::before {
+  background: var(--composer-input-tint);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-high-contrast="true"] .cw-chat-composer {
+  --composer-placeholder: var(--composer-muted);
+  --composer-icon: var(--composer-text);
+  --composer-border: color-mix(in srgb, var(--composer-text) 60%, transparent);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cw-chat-composer { --composer-surface: var(--composer-surface-base); --composer-input-background: var(--composer-input-tint); --composer-context-surface: var(--composer-context-base); --composer-blur: none; }
+  .cw-shell .cw-chat-composer .cw-chat-composer__surface::before { background: var(--composer-input-tint); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .cw-chat-composer { --composer-placeholder: var(--composer-muted); --composer-icon: var(--composer-text); --composer-border: color-mix(in srgb, var(--composer-text) 60%, transparent); }
+}
+
+/* Preserve the 32px action boxes; Metal FX paints the shared add, voice and send decoration. */
+.cw-chat-composer {
+  --composer-material-face: var(--cursor-button-secondary-background);
+  --composer-material-ink: var(--composer-icon);
+  --composer-material-send-ink: var(--composer-text);
+  --composer-material-shadow: none;
+  --composer-material-inset: none;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  line-height: 0;
+  color: var(--composer-material-ink);
+  background: var(--composer-material-face);
+  box-shadow: var(--composer-material-shadow);
+  transition: background-color var(--desktop-motion-feedback) ease-out, opacity var(--desktop-motion-feedback) ease-out;
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action="send"] {
+  --composer-material-face: var(--composer-action-background);
+  color: var(--composer-action-foreground);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action]:hover:not(:disabled) { --composer-material-face: var(--cursor-button-secondary-hover-background); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action="send"]:hover:not(:disabled) { --composer-material-face: var(--praxa-composer-primary, var(--cursor-button-primary-hover-background)); }
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action]:active:not(:disabled) { opacity: .8; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action]:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+/* The chrome face stays neutral like the reference; Praxa's accent owns focus. */
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal:is([data-composer-action="add"], [data-composer-action="voice"], [data-composer-action="send"]) {
+  --composer-material-face: linear-gradient(#3b3b3b, #343434 52%, #2c2c2c);
+  --composer-material-inner: #333;
+  overflow: visible;
+  border: 1px solid rgb(255 255 255 / 9%);
+  color: #bdbdbd;
+  background: var(--composer-material-face);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), inset 0 -1px 1.5px rgb(0 0 0 / 15%), 0 3px 5px rgb(0 0 0 / 16%), 0 12px 20px -8px rgb(0 0 0 / 30%), 0 20px 28px -18px rgb(0 0 0 / 35%);
+}
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal:is([data-composer-action="add"], [data-composer-action="voice"], [data-composer-action="send"]):hover:not(:disabled) {
+  --composer-material-inner: #3b3b3b;
+}
+html:is([data-theme="light"], [data-theme="cursor-light"]) .cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal:is([data-composer-action="add"], [data-composer-action="voice"], [data-composer-action="send"]) {
+  --composer-material-face: linear-gradient(#fff, #fdfdfd 52%, #f7f7f7);
+  --composer-material-inner: #f3f3f3;
+  color: #c8c8c8;
+  border-color: rgb(0 0 0 / 8.6%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 98%), inset 0 -1px 1.5px rgb(0 0 0 / 3.5%), 0 1px 1px rgb(255 255 255 / 85%), 0 3px 5px rgb(0 0 0 / 7.5%), 0 12px 20px -8px rgb(0 0 0 / 20%), 0 20px 28px -18px rgb(0 0 0 / 28%);
+}
+html:is([data-theme="light"], [data-theme="cursor-light"]) .cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action]:hover:not(:disabled) {
+  --composer-material-inner: #fafafa;
+}
+.cw-composer-action-material {
+  position: absolute;
+  inset: -1px;
+  overflow: visible;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  isolation: isolate;
+}
+/* A measured host and a CSS rim share the button's exact box. The rim is also
+ * visible during lazy loading, disabled states and unavailable WebGL. */
+.cw-composer-action-material::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from 35deg, #a5a9b0, #f5f6f9 12%, #8b929c 24%, #626872 39%, #d7dce7 53%, #acbbd4 65%, #f1f2f4 78%, #737b87 91%, #a5a9b0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.cw-composer-action-material .cw-composer-action-material__shader {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--composer-material-face);
+  pointer-events: none;
+}
+.cw-composer-action-material .cw-composer-action-material__host {
+  display: block;
+  width: var(--composer-action-size, 32px);
+  height: var(--composer-action-size, 32px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.cw-composer-action-material .metal-fx-content,
+.cw-composer-action-material .metal-fx-content > .cw-composer-action-material__host { pointer-events: none; }
+.cw-composer-action-material__face {
+  position: absolute;
+  inset: 2.5px;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--composer-material-inner);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 8%);
+}
+/* Share the important control layer so its inset ring cannot cover this one. */
+@layer praxa-desktop-controls {
+  .cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal:is([data-composer-action="add"], [data-composer-action="voice"], [data-composer-action="send"]):focus-visible {
+    outline: 2px solid var(--cursor-stroke-focus-ring) !important;
+    outline-offset: 3px !important;
+  }
+}
+/* The library supplies its own fade-in; explicit reduced motion also stops it. */
+.cw-composer-action-material .metal-fx-root[data-paused="true"] { transition: none !important; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action] > :not(.cw-composer-action-material) { position: relative; z-index: 2; }
+.cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action] > svg { display: block; width: 15.66px; height: 15.66px; color: inherit; }
+.cw-composer-action-icon--voice { fill: currentColor; stroke: none; }
+.cw-composer-action-icon--stop { width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+html[data-praxa-reduce-motion="on"] .cw-chat-composer__button--metal[data-composer-action] { transition: none !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-praxa-reduce-motion="off"]) .cw-chat-composer__button--metal[data-composer-action] { transition: none !important; transform: none !important; }
+}
+@media (forced-colors: active) {
+  .cw-shell .cw-chat-composer .cw-chat-composer__button.cw-chat-composer__button--metal[data-composer-action] { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; }
+  .cw-composer-action-material { display: none; }
+}

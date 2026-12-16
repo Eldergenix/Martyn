@@ -1,0 +1,114 @@
+.nw .modelCVP, .nw .mpFree {
+  display: inline-block; color: var(--muted); background: var(--fill); padding: 1px 5px;
+  flex-shrink: 0; border-radius: 5px; font: 500 11px/15px -apple-system,sans-serif;
+}
+.nw .mpFree {
+  --lime: #c8ff01;
+  color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 14%, light-dark(#222, transparent));
+}
+.nw .picker .mpTrigger {
+  min-width: 0; min-height: 28px; gap: 6px; padding-inline: 8px; color: var(--fg);
+  font: 450 13px/18px -apple-system,sans-serif; border-radius: 7px;
+}
+.nw .mpName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nw .mpTrigger > svg { width: 13px; height: 13px; color: var(--muted); }
+.nw .picker .mpTrigger[aria-expanded=true] { background: light-dark(#404044, #ffffff17); color: white; }
+.nw .mpTrigger[aria-expanded=true] :is(svg,small,.modelCVP) { color: #fff; }
+.nw .mpMenu {
+  display: flex; position: fixed; flex-direction: column; z-index: 50; overflow: auto;
+  border-radius: 14px; padding: 6px; color: var(--fg); background: light-dark(white,#303030);
+  border: 1px solid light-dark(#00000019,#404040); box-shadow: 0 2px 5px #0001, 0 8px 24px #0002;
+  font: 400 14px/20px -apple-system, BlinkMacSystemFont, sans-serif;
+  outline: none; -webkit-app-region: no-drag;
+}
+.nw .mpMenu h3, .nw .mpMenu p { color: var(--muted); padding: 5px 9px; font: 400 13px/18px -apple-system,sans-serif; }
+.nw .mpMenu h3.mpProvider { display: flex; align-items: center; gap: 7px; }
+.nw .mpMenu button {
+  width: 100%; min-height: 28px; border-radius: 7px; padding: 4px 9px; gap: 7px; justify-content: flex-start;
+  font: inherit; flex-shrink: 0; transition: none;
+}
+.nw .mpMenu button:is(:hover,:focus-visible,[aria-expanded=true]):enabled {
+  background: light-dark(#efefef, #ffffff10); color: var(--fg); outline: none;
+}
+.nw .mpMenu button:active:enabled { transform: none; }
+.nw .mpMenu button:disabled { opacity: 1; color: light-dark(#969696,#888); }
+.nw .mpMenu button:disabled img { filter: grayscale(1); opacity: .55; }
+.nw .mpModelRow {
+  position: relative; display: flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 7px;
+}
+.nw .mpModelRow:has(.mpModel:enabled:is(:hover,:focus-visible)) { background: light-dark(#efefef, #ffffff10); }
+.nw .mpMenu .mpModelRow .mpModel {
+  width: auto; min-width: 0; flex-shrink: 1; padding: 4px 0; white-space: nowrap; background: none; transform: none;
+}
+.nw .mpMenu .mpModelRow .mpModel::after { position: absolute; inset: 0; content: ""; }
+.nw .mpMenu .mpPinned { font-size: 13px; }
+.nw .mpMenu .mpPinned .mpName { white-space: normal; text-align: left; }
+.nw .mpMenu .mpPinned .lucide-lock-keyhole { width: 13px; height: 13px; }
+.nw .mpMenu .mpProviderGroup + .mpProviderGroup { margin-top: 4px; }
+.nw .mpMenu .mpProviderGroup .mpProvider { font-size: 12px; font-weight: 500; }
+.nw .mpMenu .mpProviderGroup :is(.mpModelRow,.mpAddKey,.mpPinned) { padding-left: 31px; }
+.nw .mpMenu .mpModelRow .rankBadge { position: relative; margin: 0; }
+.nw .mpMenu .lucide-chevron-right { width: 14px; height: 14px; color: var(--muted); }
+.nw .mpMenu button[aria-expanded=true]:enabled { background: light-dark(#414145, #ffffff10); color: #fff; }
+.nw .mpMenu button[aria-expanded=true] :is(small,svg) { color: #fff; }
+.nw .mpMenu .mpCheck {
+  width: 16px; height: 16px; border-radius: 50%; stroke-width: 2; color: white;
+  background: light-dark(#404044,transparent); padding: 0;
+}
+html[data-theme=light] .nw .mpMenu .mpCheck { padding: 2px; }
+.nw .mpMenu kbd { border: none; padding: 0 3px; }
+.nw .mpMenu kbd, .nw .mpMenu small { color: var(--muted); font: 400 13px/18px -apple-system,sans-serif; }
+.nw .mpMenu hr { height: 1px; flex: none; margin: 4px; background: var(--line); border: 0; }
+.nw .mpSub { z-index: 51; }
+.nw .mpMenu small.mpAgentValue, .nw .mpSub .mpModel small { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .mpSearch { display: flex; flex: none; gap: 7px; align-items: center; padding: 5px 9px 8px; color: var(--muted); }
+.nw .mpSearch input { flex: 1; font: inherit; color: var(--fg); }
+.nw .mpList { overflow-y: auto; overscroll-behavior: contain; }
+.nw .mpDefaults h3 { padding-block: 3px; }
+.nw .mpMenu .mpDefaults button:not(.rankBadge,.nwObliterate) { min-height: 26px; padding-block: 3px; }
+.nw .mpMenu[data-compact] .mpTop h3 { display: none; }
+.nw .mpMenu[data-compact] hr { margin-block: 2px; }
+.nw .mpMenu[data-compact] .mpDefaults button:not(.rankBadge,.nwObliterate) { min-height: 24px; padding-block: 2px; }
+.nw .mpMenu .mpAddKey .lucide-plus { width: 16px; height: 16px; color: var(--muted); }
+.nw .mpMenu .mpAddKey:is(:hover,:focus-visible) .lucide-plus { color: currentColor; }
+.nw .mpKeyForm { display: grid; gap: 10px; padding: 8px; }
+.nw .mpKeyForm strong { display: flex; align-items: center; gap: 8px; font-weight: 550; }
+.nw .mpKeyForm label { display: grid; gap: 5px; font-size: 13px; }
+.nw .mpKeyForm input { height: 35px; border: 1px solid var(--stroke); border-radius: 8px; padding: 0 9px; background: var(--hover); }
+.nw .mpKeyForm input:focus { border-color: var(--muted); }
+.nw .mpKeyForm small { color: var(--muted); font-size: 12px; line-height: 16px; }
+.nw .mpKeyForm small[role=alert] { color: var(--danger); }
+.nw .mpKeyForm > div { display: flex; gap: 8px; justify-content: flex-end; }
+.nw .mpKeyForm button { width: auto; padding-inline: 12px; min-height: 32px; font-size: 13px; }
+.nw .mpKeyForm button.primary { background: var(--fg); color: var(--bg); }
+.nw .mpKeyForm button.primary:is(:hover,:focus-visible):enabled { background: color-mix(in srgb, var(--fg) 88%, var(--bg)); color: var(--bg); }
+.nw .mpKeyForm button:focus-visible { outline: 1px solid var(--fg); outline-offset: 1px; }
+.nw .modelLibrary.group { padding-top: 14px; padding-bottom: 12px; }
+.nw .modelLibrary .search { margin: 0 0 8px; }
+.nw .mlFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.nw .mlFilters .subtle { background: var(--hover); }
+.nw .mlFilters > .subtle { min-height: 28px; border-radius: 7px; }
+.nw .mlFilters button[aria-pressed=true] { color: #fff; background: light-dark(#39393d, #ffffff19); }
+.nw .modelLibrary :is(.mlCount,[role=alert]) { margin-block: 12px 8px; font-size: 12px; }
+.nw .modelLibrary .mlRow { border-top: 1px solid var(--line); padding-block: 11px; }
+.nw .mlRow strong { overflow-wrap: anywhere; user-select: text; }
+.nw .mlRow .modelCVP { margin-left: 6px; }
+.nw .mlActivate { margin: 0 0 14px 29px; }
+.nw .mlActivate > div { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
+.nw .mlActivate input { flex: 1; }
+.nw .mlActivate input:focus { border-color: var(--muted); }
+.nw .mlActivate p[role=alert] { margin: 6px 0 0; }
+.nw .mlRow > button { flex-shrink: 0; min-width: 82px; }
+.nw .mlRow .subtle { color: var(--fg); background: var(--hover); }
+.nw .modelLibrary .mlMore { width: 100%; margin: 8px 0 4px; }
+.nw .mlSort { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.nw .mlSort > span:first-child { padding-inline: 3px; }
+.nw .mlSort .subtle[aria-expanded=true] { background: light-dark(#39393d,#ffffff19); color: white; }
+.nw .mlSort .mpTrigger { max-width: 172px; }
+.nw .mlLimits { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 14px 0; }
+.nw .mlLimits label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.nw .mlLimits input { padding: 7px 9px; border-radius: 8px; background: var(--hover); color: var(--fg); border: 1px solid var(--line); }
+.nw .mlLimits input:focus { border-color: var(--muted); }
+.nw .mlLimits p { grid-column: 1 / -1; }
+.nw .mlMetrics { font-variant-numeric: tabular-nums; color: var(--fg); }

@@ -1,0 +1,259 @@
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, shell } from "electron";
+import { join, basename } from "node:path";
+import { pathToFileURL } from "node:url";
+import { writeFile } from "node:fs/promises";
+import { clouds } from "../../shared/nullwright.js";
+import { createPanelWindows } from "./panelWindows.js";
+import { createViewer, exportArtifact } from "./viewer.js";
+import { importVault } from "./vault.js";
+import { listResources, readResource } from "./extensions.js";
+import { literature } from "./literature.js";
+import { renderChart } from "./ChartCard.js";
+import { createDictation } from "./dictation.js";
+import { findSkill } from "./skillSearch.js";
+import { sponsoredModels } from "./sponsored.js";
+import { benchmarkRanks, benchmarkDetails } from "./benchmarks.js";
+import { providerLogin } from "./login.js";
+import { Providers } from "./providers.js";
+import { combine, serialized } from "./agentTools.js";
+import { desktopExecutable, desktopTools } from "./desktopControl.js";
+import { ApprovalGrants, gatedConfirm } from "./approvals.js";
+import { createControlOverlay } from "./controlOverlay.js";
+import { sandboxTools } from "./sandboxes/index.js";
+import { sandboxKeySettings } from "./sandboxCredentials.js";
+import { hfRecipes } from "./hfEndpoints.js";
+import type { HFAction } from "../../shared/deployments.js";
+import { Obliterations } from "./obliteratus.js";
+import { Artex } from "./artex.js";
+import { ArtexServer, artexAdmin, artexRelease } from "./artexServer.js";
+import { artexAgentTools } from "./artexTools.js";
+import { artexLocalUrl, type ArtexModelDraft, type ArtexSignIn, type ArtexTaskDraft } from "../../shared/artex.js";
+
+export function startNullwright(dist: string) {
+  app.setName("Nullwright");
+  app.setPath("userData", join(app.getPath("appData"), "Nullwright"));
+  if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+  const html = join(dist, "renderer", "index.html");
+  const dictation = createDictation(dist);
+  const rendererURL = pathToFileURL(html).href;
+  let win: BrowserWindow | undefined;
+  let panels: ReturnType<typeof createPanelWindows> | undefined;
+  const viewer = createViewer(() => win, id => panels?.get(id));
+  let login: ReturnType<typeof providerLogin>;
+  function open() {
+    if (win) { win.restore(); win.focus(); return; }
+    win = new BrowserWindow({
+      title: "Nullwright", width: 1230, height: 810, minWidth: 820, minHeight: 600,
+      // Create an alpha-capable surface before the first macOS vibrancy repaint.
+      transparent: process.platform === "darwin",
+      backgroundColor: process.platform === "darwin" ? "#00000000" : nativeTheme.shouldUseDarkColors ? "#181818" : "#f5f5f5",
+      ...(process.platform === "darwin" ? { visualEffectState: "active" as const, titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 15, y: 15 } } : { autoHideMenuBar: true }),
+      webPreferences: {
+        preload: join(dist, "electron-preload", "preload.cjs"), sandbox: true,
+        contextIsolation: true, nodeIntegration: false, additionalArguments: [
+          "--nullwright-workspace", ...(dictation.available ? ["--nullwright-dictation"] : []),
+        ],
+      },
+    });
+    const page = win.webContents;
+    // Microphone capture belongs to the local composer. Remote views use a
+    // separate session with all device permissions denied.
+    page.session.setPermissionCheckHandler((contents, permission, _origin, details) =>
+      contents === page && details.isMainFrame && page.getURL() === rendererURL &&
+      (permission === "clipboard-sanitized-write" ||
+       (permission === "media" && dictation.available && details.mediaType === "audio")));
+    page.session.setPermissionRequestHandler((contents, permission, allow, details) => {
+      const trusted = contents === page && details.isMainFrame && details.requestingUrl === rendererURL;
+      allow(trusted && (permission === "clipboard-sanitized-write" ||
+        (permission === "media" && dictation.available && "mediaTypes" in details &&
+         details.mediaTypes?.length === 1 && details.mediaTypes[0] === "audio")));
+    });
+    page.on("render-process-gone", () => { login.cancel(); dictation.cancel(); });
+    page.on("did-start-loading", () => { login.cancel(); dictation.cancel(); });
+    panels = createPanelWindows(win, rendererURL, viewer.transfer);
+    win.webContents.on("will-navigate", event => event.preventDefault());
+    win.on("closed", () => { login.cancel(); dictation.cancel(); win = undefined; });
+    void win.loadFile(html);
+  }
+  void app.whenReady().then(() => {
+    // Developer keys from .env.local reach unpackaged builds only. Shipped
+    // builds stay bring-your-own-key.
+    // Agents ask before they start a sandbox or see or control the desktop. "Always allow"
+    // answers are remembered per scope and can be revoked in Settings → Permissions.
+    const grants = new ApprovalGrants(app.getPath("userData"));
+    const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return "deny";
+      const always = offerAlways && approval.scope
+        ? "\n\nAlways allow skips this question for “" + approval.scope.title + "” in every chat, for every model. " +
+          "You can revoke it in Settings → Permissions."
+        : "";
+      const buttons = offerAlways ? ["Don't allow", "Always allow", approval.label] : ["Don't allow", approval.label];
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message: approval.message, detail: approval.detail + always,
+        buttons, defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (owner !== win || owner.isDestroyed()) return "deny";
+      const chosen = buttons[result.response];
+      return chosen === "Always allow" ? "always" : result.response > 0 ? "once" : "deny";
+    }));
+    // Shows on screen, and in the main window, when a reply sees or controls the desktop.
+    const overlay = createControlOverlay(activity => {
+      if (win && !win.isDestroyed()) win.webContents.send("nullwright:agentActivity", activity);
+    });
+    const desktopBinary = desktopExecutable(dist);
+    const store = new Providers(app.getPath("userData"), safeStorage,
+      !app.isPackaged && process.env.HINOKI_API_KEY ? { hinoki: process.env.HINOKI_API_KEY } : {},
+      async (agent, _signal, stopReply) => combine([
+        sandboxTools({ folder: app.getPath("userData"), vault: safeStorage, confirm: confirmAgent, agent }),
+        await desktopTools({ executable: desktopBinary, confirm: confirmAgent, agent, monitor: overlay.monitor, stopReply }),
+        // Created below; a chat cannot start before the window, so it exists by then.
+        await artexAgentTools(artex),
+      ]), {
+        // NotHoly's port scan, file analysis and skill run ask before every call.
+        confirm: confirmAgent,
+        async pickFile() {
+          const owner = win;
+          if (!owner || owner.isDestroyed()) return undefined;
+          const picked = await dialog.showOpenDialog(owner, {
+            title: "Choose a file for NotHoly to analyze", buttonLabel: "Choose", properties: ["openFile"],
+            message: "The model asked NotHoly to analyze a file. You confirm the upload next.",
+          });
+          return picked.canceled || owner !== win ? undefined : picked.filePaths[0];
+        },
+      });
+    const obliterations = new Obliterations({
+      folder: app.getPath("userData"),
+      emit: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:obliteration", run); },
+      token: () => store.huggingfaceToken(),
+    });
+    function handle<T extends unknown[]>(channel: string, action: (...args: T) => unknown) {
+      ipcMain.handle("nullwright:" + channel, (event, ...args) => {
+        if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
+          event.senderFrame.url !== rendererURL) throw new Error("Invalid window.");
+        return action(...args as T);
+      });
+    }
+    handle("dictationLanguages", dictation.languages);
+    handle("transcribeAudio", dictation.transcribe);
+    handle("cancelDictation", dictation.cancel);
+    handle("findSkill", findSkill);
+    handle("sponsoredModels", sponsoredModels);
+    handle("benchmarkRanks", benchmarkRanks);
+    handle("benchmarkDetails", benchmarkDetails);
+    handle("openBenchmark", (url: string) => {
+      if (typeof url !== "string" || !/^https:\/\/benchlm\.ai\/(models\/[a-z0-9-]+(#[a-z0-9-]+)?|benchmarks\/bug-hunt-bench|api\/data\/benchmarks\?model=[a-z0-9-]+|terms)?$/.test(url) &&
+          url !== "https://creativecommons.org/licenses/by-nc/4.0/") throw new Error("Unknown benchmark source.");
+      return shell.openExternal(url);
+    });
+    handle("sandboxKeys", sandboxKeySettings(app.getPath("userData"), safeStorage));
+    handle("modelCatalog", store.modelCatalog.bind(store));
+    handle("hfRecipes", hfRecipes);
+    handle("hfDeployments", (action?: HFAction) => store.hfDeployments(action, async (message, detail, label) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return false;
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message, detail, buttons: ["Cancel", label], defaultId: 0, cancelId: 0,
+        noLink: true,
+      });
+      return result.response === 1 && owner === win && !owner.isDestroyed();
+    }));
+    handle("renderChart", renderChart);
+    handle("literature", literature);
+    handle("importVault", (repo?: string) => importVault(repo));
+    handle("listResources", listResources);
+    handle("readResource", readResource);
+    const askArtex = async (message: string, detail: string, label: string) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return false;
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message, detail, buttons: ["Cancel", label], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      return result.response === 1 && owner === win && !owner.isDestroyed();
+    };
+    const artexServer = new ArtexServer(app.getPath("userData"), safeStorage);
+    const artex = new Artex(app.getPath("userData"), safeStorage, askArtex, url => shell.openExternal(url), () => artexServer.managed);
+    const signInLocal = (password: string) => artex.connect(artexLocalUrl, { username: artexAdmin, password });
+    handle("artexStatus", () => artex.status());
+    handle("artexConnect", (url: string, credentials: ArtexSignIn) => artex.connect(url, credentials));
+    handle("artexDisconnect", () => artex.disconnect());
+    handle("artexTasks", () => artex.tasks());
+    handle("artexFindings", (taskId?: string) => artex.findings(taskId));
+    handle("artexReport", (taskId: string) => artex.report(taskId));
+    handle("artexCreateTask", (draft: ArtexTaskDraft) => artex.createTask(draft));
+    handle("artexRetest", (findingId: string, notes?: string) => artex.retest(findingId, notes));
+    handle("artexCoverage", (taskId: string) => artex.coverage(taskId));
+    handle("artexSurface", (taskId: string) => artex.surface(taskId));
+    handle("artexExploration", (taskId: string) => artex.exploration(taskId));
+    handle("artexOpen", () => artex.open());
+    handle("artexSetup", async () => {
+      if (artexServer.state().state === "running") return artexServer.state();
+      const agreed = await askArtex("Set up ARTEX on this computer?",
+        "Nullwright will download ARTEX " + artexRelease.version + " (BaaRai, AGPL-3.0) and run it in Docker:\n\n" +
+        "• Its Docker images come from GitHub Container Registry: a few GB the first time.\n" +
+        "• Docker Desktop is started if it is not running, and ARTEX keeps running in it until you stop it.\n" +
+        "• The server listens only on this computer, at " + artexLocalUrl + ".\n" +
+        "• Its account password is generated and kept in Nullwright's secure storage.\n\n" +
+        "ARTEX runs real security tools. Only test systems you own or are authorized to test.", "Set up");
+      return agreed ? artexServer.start(signInLocal) : artexServer.state();
+    });
+    handle("artexSetupState", () => artexServer.state());
+    handle("artexServer", async (action: "start" | "stop" | "docker") => {
+      if (action === "docker") { await shell.openExternal("https://www.docker.com/products/docker-desktop/"); return artex.status(); }
+      if (action === "stop") { await artexServer.stop(); return artex.status(); }
+      if (action !== "start") throw new Error("Unknown ARTEX server action.");
+      await artexServer.resume();
+      const status = await artex.status();
+      const password = artexServer.adminPassword();
+      return !status.signedIn && password ? signInLocal(password) : status;
+    });
+    handle("artexModel", () => artex.model());
+    handle("artexSetModel", (draft: ArtexModelDraft) => artex.setModel(draft));
+    handle("viewer", viewer.dispatch);
+    handle("panelWindow", (id: string, action: "focus" | "release") => panels?.control(id, action));
+    handle("exportArtifact", (title: string, content: string, format: string) => exportArtifact(win, title, content, format));
+    handle("glass", (dark: boolean) => {
+      if (!win || process.platform !== "darwin") return false;
+      const enabled = dark === true && !nativeTheme.prefersReducedTransparency;
+      win.setVibrancy(enabled ? "sidebar" : null);
+      // The renderer supplies the opaque background for light and reduced-transparency modes.
+      return enabled;
+    });
+    login = providerLogin(store, url => shell.openExternal(url),
+      code => win?.webContents.send("nullwright:deviceCode", code));
+    handle("signIn", login.signIn);
+    handle("cancelSignIn", login.cancel);
+    app.on("before-quit", () => login.cancel());
+    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id))]));
+    handle("refresh", store.refresh.bind(store));
+    handle("configure", store.configure.bind(store));
+    handle("disconnect", store.disconnect.bind(store));
+    handle("chat", store.chat.bind(store));
+    handle("stop", store.stop.bind(store));
+    handle("approvalGrants", () => grants.list());
+    handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
+    handle("stopAgentControl", () => overlay.stop());
+    handle("agentActivity", () => overlay.current());
+    app.on("before-quit", () => { store.stopAll(); obliterations.stopAll(); overlay.dispose(); });
+    handle("obliterations", () => obliterations.list());
+    handle("obliterate", (repo: string) => obliterations.start(repo));
+    handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
+    handle("proofread", store.proofread.bind(store));
+    handle("export", async (filename: string, content: string) => {
+      if (!win || typeof content !== "string" || !/^REPORT-(cantina|immunefi)\.md$/.test(filename)) throw new Error("Invalid report.");
+      const file = await dialog.showSaveDialog(win, {
+        defaultPath: basename(filename), filters: [{ name: "Markdown", extensions: ["md"] }],
+      });
+      if (file.canceled || !file.filePath) return false;
+      await writeFile(file.filePath, content, { mode: 0o600 });
+      return true;
+    });
+    app.on("activate", open);
+    app.on("second-instance", open);
+    open();
+  }).catch(error => {
+    dialog.showErrorBox("Could not open Nullwright", error instanceof Error ? error.message : "Startup failed.");
+    app.quit();
+  });
+  app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+}

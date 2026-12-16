@@ -1,0 +1,32 @@
+/* The workspace sets color-scheme to match its appearance setting. */
+.nw :is(
+  button[aria-pressed=true]:has(> svg),
+  nav button[aria-current=page],
+  .tab[data-active=true],
+  .nwPop button[aria-selected=true]:has(> svg),
+  .nwPop button:has(> .lucide-check),
+  .nwTrigger[aria-expanded=true],
+  .modeButton,
+  .ext-title[aria-expanded=true],
+  .taskLabels button
+) {
+  background: light-dark(#39393d, #ffffff19);
+  border-color: transparent;
+  color: #fff;
+  & svg { color: #fff; opacity: 1; }
+  & small { color: #ffffffc7; }
+  &:hover:not(:disabled) { background: light-dark(#48484c, #ffffff22); }
+}
+.nw .tab[data-active=true] > button:hover:not(:disabled) {
+  color: #fff;
+  background: #ffffff10;
+}
+
+/* Standalone interface glyphs stay neutral. Provider images, status colors
+   and focus indicators keep their own palettes. */
+.nw :is(button.chatTile > svg:first-child, .empty .paperIcon, .mlRow .subtle) {
+  color: light-dark(var(--fg), #fff);
+}
+.nw :is(.empty .paperIcon, .mlRow button.subtle) {
+  background: var(--hover);
+}

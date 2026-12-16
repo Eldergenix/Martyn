@@ -1,0 +1,47 @@
+.nw button.rankBadge, .nw .mpMenu button.rankBadge {
+  width: auto; min-height: 18px; padding: 1px 5px; margin-left: 6px; border-radius: 5px; flex: none;
+  vertical-align: 1px; background: var(--fill); color: var(--muted);
+  font: 550 11px/16px -apple-system, sans-serif; font-variant-numeric: tabular-nums;
+}
+.nw button.rankBadge:is(:focus-visible,:hover):enabled {
+  color: white; background: light-dark(#444448,#ffffff28);
+}
+.nw .rankTip, .nw .rankDialog {
+  border: 1px solid var(--stroke); background: light-dark(white,#303030); color: var(--fg);
+  box-shadow: var(--float); font: inherit; font-variant-numeric: tabular-nums; -webkit-app-region: no-drag;
+}
+.nw .rankTip {
+  position: fixed; z-index: 100; pointer-events: none; width: 266px; padding: 13px 15px 10px; border-radius: 14px;
+}
+.nw .rankMetrics { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin: 10px 0; }
+.nw .rankMetrics dt { color: var(--muted); }
+.nw .rankMetrics dd { margin: 0; text-align: right; font-weight: 550; }
+.nw .rankCredit, .nw .rankDialog footer {
+  display: flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted);
+  padding-top: 9px; margin-top: 10px; border-top: 1px solid var(--line);
+}
+.nw .rankCredit svg, .nw .rankDialog a svg { width: 12px; height: 12px; }
+.nw .rankDialog {
+  padding: 0; width: min(648px, 92vw); margin: auto; border-radius: 20px; max-height: min(760px, 88vh);
+}
+.nw .rankDialog[open] { display: flex; flex-direction: column; }
+.nw .rankDialog::backdrop { background: #0005; }
+.nw .rankDialog header { display: flex; align-items: center; padding: 18px 22px 15px; border-bottom: 1px solid var(--line); }
+.nw .rankBody { overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px; user-select: text; }
+.nw .rankDialog .rankMetrics { grid-template-columns: repeat(5,auto); justify-content: space-between; margin: 0 0 9px; }
+.nw .rankDialog dt { grid-row: 1; font-size: 12px; }
+.nw .rankDialog dd { grid-row: 2; text-align: left; font-size: 15px; }
+.nw .rankDialog h2 { margin: 22px 0 7px; font-size: 15px; }
+.nw .rankDialog [role] { margin-top: 16px; }
+.nw .rankCategory {
+  display: grid; align-items: center; grid-template-columns: 170px 1fr 60px 68px; gap: 12px; padding: 5px 0;
+}
+.nw .rankCategory > div { height: 5px; background: var(--fill); border-radius: 4px; }
+.nw .rankCategory > div > div { background: var(--fg); border-radius: inherit; height: 100%; opacity: .75; }
+.nw .rankDialog b, .nw .rankCategory small { font-weight: 500; text-align: right; }
+.nw .rankResult { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; }
+.nw .rankResult + .rankResult { border-top: 1px solid var(--line); }
+.nw .rankResult b { flex: none; }
+.nw .rankDialog a { display: inline-flex; align-items: center; gap: 3px; color: inherit; text-decoration: none; }
+.nw .rankDialog a:hover { text-decoration: underline; color: var(--fg); }
+.nw .rankDialog footer { margin: 0; flex-wrap: wrap; gap: 10px; padding: 14px 22px; }
