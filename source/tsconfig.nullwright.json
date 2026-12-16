@@ -1,0 +1,5 @@
+{
+  // Nullwright's main process and preload, and everything they import.
+  "extends": "./tsconfig.json",
+  "include": ["electron-main/nullwright/**/*.ts", "electron-preload/nullwright.ts", "shared/flight.d.ts"]
+}

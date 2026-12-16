@@ -38,5 +38,6 @@ await buildRenderer({
   configFile: join(root, "frontend/vite.config.ts"), mode: "nullwright", publicDir: false,
   build: { outDir: join(dist, "renderer"), sourcemap: false, emptyOutDir: true },
 });
-const child = spawn(electron, [app], { stdio: "inherit" });
-child.once("exit", code => { process.exitCode = code ?? 1; });
+// CI builds the app the same way without launching it.
+if (process.argv.includes("--build-only")) console.log("Built Nullwright in " + app);
+else spawn(electron, [app], { stdio: "inherit" }).once("exit", code => { process.exitCode = code ?? 1; });

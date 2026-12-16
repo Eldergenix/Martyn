@@ -32,11 +32,12 @@ async function vendorLogin(provider: "cloudflare" | "huggingface", signal: Abort
       if (opened) return;
       text += chunk.toString();
       const match = text.match(/open (https:\/\/huggingface\.co\/\S+) in a browser and enter the code ([A-Za-z0-9-]{4,32})\./);
-      if (!match || signal.aborted) return;
-      const url = URL.parse(match[1]);
+      const [, href, code] = match ?? [];
+      if (!href || !code || signal.aborted) return;
+      const url = URL.parse(href);
       if (url?.origin !== "https://huggingface.co") return;
       opened = true;
-      showCode(match[2]);
+      showCode(code);
       void open(url.href).catch(() => { child.kill(); reject(new Error("Could not open the sign-in page.")); });
     };
     child.stdout?.on("data", read);

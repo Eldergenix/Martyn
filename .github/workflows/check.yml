@@ -27,11 +27,21 @@ jobs:
         with:
           node-version: 26.5.0
           cache: npm
+      # package.json links two Praxa SDKs from ../../development, outside this repository.
+      # Nullwright does not use them, so CI installs empty placeholders and checks
+      # Nullwright only; the full `npm run check` needs the real SDKs.
+      - name: Add placeholders for the Praxa SDKs
+        run: |
+          for pkg in praxa-ai-IOS/packages/agent-sdk:@praxa/agent-sdk praxa-agent-platform/packages/sdk:@praxa/sdk; do
+            dir="../../development/${pkg%%:*}"
+            mkdir -p "$dir"
+            printf '{"name":"%s","version":"0.1.0","private":true}\n' "${pkg#*:}" > "$dir/package.json"
+          done
       - name: Install the locked dependency graph
         run: npm ci --no-audit --no-fund
-      - name: Run source and publication checks
-        run: npm run check
-      - name: Build the editable frontend
-        run: npm run frontend:build
+      - name: Typecheck and test Nullwright
+        run: npm run check:nullwright
+      - name: Build Nullwright
+        run: npm run nullwright:build
       - name: Verify a fresh clean-history export is lossless
         run: npm run publication:check

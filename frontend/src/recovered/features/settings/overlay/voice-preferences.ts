@@ -1,4 +1,3 @@
-import type { AgentDesktopBridge } from "../../../contracts/desktop-bridge";
 
 export const VOICE_PREFERENCES_KEY = "sand.voice-preferences.v1";
 export const VOICE_LANGUAGE_OPTIONS = [
@@ -41,7 +40,12 @@ export interface VoicePreferences {
   dictationSounds: boolean;
 }
 export const DEFAULT_VOICE_PREFERENCES: Readonly<VoicePreferences> = Object.freeze({ language: "auto", microphoneId: null, dictationSounds: true });
-type VoicePersistence = Pick<AgentDesktopBridge["clientPersistence"], "read" | "write">;
+// The read/write subset of the desktop bridge's clientPersistence, declared here so this
+// module does not depend on the full bridge contract.
+type VoicePersistence = {
+  read(key: string): Promise<string | null>;
+  write(key: string, value: string): Promise<void>;
+};
 interface VoicePreferencesSnapshot {
   preferences: Readonly<VoicePreferences>;
   ready: boolean;

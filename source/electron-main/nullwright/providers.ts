@@ -11,7 +11,7 @@ import { subscription, subscriptionReply, subscriptionEdit } from "./subscriptio
 import { gatedTools, notholyTools, type Gate, type Toolset } from "./notholy.js";
 import { combine, type AgentTools } from "./agentTools.js";
 
-type RecordEntry = { signedIn?: boolean; encrypted: string; namespace: string; gateway?: Required<GatewayOptions> };
+type RecordEntry = { signedIn?: boolean; encrypted: string; namespace: string; gateway?: Required<GatewayOptions> | undefined };
 type Credentials = Partial<Record<Account, RecordEntry>>;
 const isCustomAccount = (id: string): id is CustomAccount =>
   typeof id === "string" && /^custom@[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
