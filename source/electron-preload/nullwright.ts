@@ -4,6 +4,13 @@ export function exposeNullwright() {
   const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
   const workspace = {
     platform: process.platform,
+    checkUpdate: () => ipcRenderer.invoke("nullwright:checkUpdate"),
+    downloadUpdate: version => ipcRenderer.invoke("nullwright:downloadUpdate", version),
+    onUpdateProgress: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, percent: number) => listener(percent);
+      ipcRenderer.on("nullwright:updateProgress", receive);
+      return () => { ipcRenderer.removeListener("nullwright:updateProgress", receive); };
+    },
     sandboxSample: provider => ipcRenderer.invoke("nullwright:sandboxSample", provider),
     sandboxKeys: change => ipcRenderer.invoke("nullwright:sandboxKeys", change),
     revokeApproval: id => ipcRenderer.invoke("nullwright:revokeApproval", id),

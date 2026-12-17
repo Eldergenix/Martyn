@@ -33,6 +33,8 @@ Open the disk image and drag Martyn into Applications on macOS. Run the installe
 On Linux, install the Debian package or mark the AppImage executable and open it.
 Both Mac builds of Martyn 0.18.2 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
 
+When a newer stable release is available, click the download arrow beside **Settings**. Martyn verifies the installer and opens the Mac disk image or shows the file in your Windows or Linux file manager. Right-click the arrow to get a reminder in one hour.
+
 The downloadable research workspace includes chat, projects, the knowledge graph, document panels and reports.
 Connect Claude Code, Codex, OpenRouter, Hugging Face, a supported AI gateway or a custom endpoint.
 
