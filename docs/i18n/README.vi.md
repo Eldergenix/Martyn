@@ -33,7 +33,7 @@ Trên máy Mac, mở tệp DMG rồi kéo Martyn vào thư mục Ứng dụng. T
 
 **Trước khi cài đặt**
 
-Cả hai bản Martyn 0.18.1 cho Mac đều được ký bằng Developer ID và được Apple công chứng. Trình cài đặt Windows chưa được ký nên có thể xuất hiện cảnh báo. [Đối chiếu mã SHA-256 của tệp tải xuống](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Cả hai bản Martyn 0.18.2 cho Mac đều được ký bằng Developer ID và được Apple công chứng. Trình cài đặt Windows chưa được ký nên có thể xuất hiện cảnh báo. [Đối chiếu mã SHA-256 của tệp tải xuống](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Dự án đầu tiên của bạn
 
@@ -65,6 +65,8 @@ Cả hai bản Martyn 0.18.1 cho Mac đều được ký bằng Developer ID và
 
 Ghi chú, cuộc trò chuyện và báo cáo được lưu trong hồ sơ trên máy tính của bạn. Bạn có thể viết ghi chú và báo cáo mà không cần tài khoản của nhà cung cấp mô hình. Ứng dụng không kèm khóa API. Mô hình từ xa có thể nhận các tin nhắn gần đây, bộ nhớ dự án, tệp đính kèm và đoạn trích bạn chọn. Danh mục mô hình, tính năng tìm tài liệu và trình kết nối từ xa cũng sử dụng mạng.
 
-Hướng dẫn này dành cho phiên bản nghiên cứu có thể tải xuống. Phiên bản này không bao gồm kiểm thử bảo mật tự động, nhà cung cấp chuyên biệt, sửa đổi mô hình, điều khiển máy tính hay chạy mã trong môi trường cách ly.
+Trong phần cài đặt, bạn có thể phê duyệt phép tính thống kê trong môi trường cách ly.
+
+Hướng dẫn này dành cho phiên bản nghiên cứu có thể tải xuống. Phiên bản này không bao gồm kiểm thử bảo mật tự động, nhà cung cấp chuyên biệt, sửa đổi mô hình, điều khiển máy tính hay chạy lệnh tùy ý.
 
 [Hướng dẫn về mã nguồn bằng tiếng Anh](../../README.md) · [Báo cáo vấn đề bảo mật](../../SECURITY.md) · [Thông báo của dự án](../../NOTICE.md)

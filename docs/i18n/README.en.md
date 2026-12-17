@@ -33,7 +33,7 @@ On Mac, open the disk image and drag Martyn into Applications. On Windows, run t
 
 **Before you install**
 
-Both Mac builds of Martyn 0.18.1 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning. [Check the SHA-256 checksums](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Both Mac builds of Martyn 0.18.2 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning. [Check the SHA-256 checksums](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Your first project
 
@@ -65,6 +65,8 @@ Both Mac builds of Martyn 0.18.1 are signed with Developer ID and notarized by A
 
 Your profile stores notes, chats and reports locally. You can work on notes and reports without a model account. No API keys are included. A remote model can receive recent messages, project memory, attachments and selected passages. Catalogs, literature searches and remote connectors also use the network.
 
-The downloadable research edition excludes automated security testing, specialist providers, model modification, desktop control and sandbox execution.
+Open Settings → Sandboxes to connect a provider and approve a sample calculation. Provider charges may apply.
+
+The downloadable research edition excludes automated security testing, specialist providers, model modification, desktop control and arbitrary commands.
 
 [English source guide](../../README.md) · [Report a security issue](../../SECURITY.md) · [Project notices](../../NOTICE.md)

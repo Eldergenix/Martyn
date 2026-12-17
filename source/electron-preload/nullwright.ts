@@ -4,6 +4,14 @@ export function exposeNullwright() {
   const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
   const workspace = {
     platform: process.platform,
+    sandboxSample: provider => ipcRenderer.invoke("nullwright:sandboxSample", provider),
+    sandboxKeys: change => ipcRenderer.invoke("nullwright:sandboxKeys", change),
+    revokeApproval: id => ipcRenderer.invoke("nullwright:revokeApproval", id),
+    approvalGrants: () => ipcRenderer.invoke("nullwright:approvalGrants"),
+    chatFolder: (scope, action) => ipcRenderer.invoke("nullwright:chatFolder", scope, action),
+    branchFiles: source => ipcRenderer.invoke("nullwright:branchFiles", source),
+    branchCommits: source => ipcRenderer.invoke("nullwright:branchCommits", source),
+    branchFile: (source, path) => ipcRenderer.invoke("nullwright:branchFile", source, path),
     panelWindow: (id, action) => ipcRenderer.invoke("nullwright:panelWindow", id, action),
     onPanelChanged: listener => {
       const receive = (_event: Electron.IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state);
@@ -24,6 +32,9 @@ export function exposeNullwright() {
     modelCatalog: () => ipcRenderer.invoke("nullwright:modelCatalog"),
     glass: dark => ipcRenderer.invoke("nullwright:glass", dark),
     importVault: repo => ipcRenderer.invoke("nullwright:importVault", repo),
+    pullRequest: url => ipcRenderer.invoke("nullwright:pullRequest", url),
+    pullChanges: url => ipcRenderer.invoke("nullwright:pullChanges", url),
+    openPullRequest: url => ipcRenderer.invoke("nullwright:openPullRequest", url),
     listResources: endpoint => ipcRenderer.invoke("nullwright:listResources", endpoint),
     readResource: (endpoint, uri) => ipcRenderer.invoke("nullwright:readResource", endpoint, uri),
     viewer: action => ipcRenderer.invoke("nullwright:viewer", action),
@@ -46,7 +57,21 @@ export function exposeNullwright() {
     sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
     disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
     refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
-    chat: (requestId, model, messages, notes, effort) => ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort),
+    chat: async (requestId, model, messages, notes, effort, onText, onCost) => {
+      const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
+        if (requestId === id) onText?.(delta);
+      };
+      const record = (_event: Electron.IpcRendererEvent, id: string, cost: import("../shared/sessionCost.js").CostEntry) => {
+        if (requestId === id) onCost?.(cost);
+      };
+      if (onText) ipcRenderer.on("nullwright:replyText", receive);
+      if (onCost) ipcRenderer.on("nullwright:replyCost", record);
+      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost); }
+      finally {
+        if (onText) ipcRenderer.removeListener("nullwright:replyText", receive);
+        if (onCost) ipcRenderer.removeListener("nullwright:replyCost", record);
+      }
+    },
     cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),
     proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
     exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
@@ -70,9 +95,6 @@ export function exposeNullwright() {
     artexServer: action => ipcRenderer.invoke("nullwright:artexServer", action),
     artexModel: () => ipcRenderer.invoke("nullwright:artexModel"),
     artexSetModel: draft => ipcRenderer.invoke("nullwright:artexSetModel", draft),
-    sandboxKeys: change => ipcRenderer.invoke("nullwright:sandboxKeys", change),
-    approvalGrants: () => ipcRenderer.invoke("nullwright:approvalGrants"),
-    revokeApproval: id => ipcRenderer.invoke("nullwright:revokeApproval", id),
     stopAgentControl: () => ipcRenderer.invoke("nullwright:stopAgentControl"),
     onAgentActivity: listener => {
       const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/agentControl.js").AgentActivity | undefined) => listener(value);

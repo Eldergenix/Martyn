@@ -33,7 +33,7 @@ Di Mac, buka berkas DMG dan seret Martyn ke folder Aplikasi. Di Windows, jalanka
 
 **Sebelum memasang**
 
-Kedua versi Martyn 0.18.1 untuk Mac ditandatangani dengan Developer ID dan telah melalui proses notarisasi Apple. Pemasang Windows tidak ditandatangani dan mungkin memicu peringatan. [Periksa nilai SHA-256 berkas unduhan](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Kedua versi Martyn 0.18.2 untuk Mac ditandatangani dengan Developer ID dan telah melalui proses notarisasi Apple. Pemasang Windows tidak ditandatangani dan mungkin memicu peringatan. [Periksa nilai SHA-256 berkas unduhan](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Proyek pertama Anda
 
@@ -65,6 +65,8 @@ Kedua versi Martyn 0.18.1 untuk Mac ditandatangani dengan Developer ID dan telah
 
 Martyn menyimpan catatan, obrolan, dan laporan di profil lokal Anda. Anda dapat mengelola catatan dan laporan tanpa akun penyedia model. Aplikasi ini tidak menyertakan kunci API. Model jarak jauh dapat menerima pesan terbaru, memori proyek, lampiran, dan kutipan yang Anda pilih. Katalog, pencarian literatur, dan konektor jarak jauh juga menggunakan jaringan.
 
-Panduan ini membahas edisi riset yang tersedia untuk diunduh. Edisi ini tidak menyertakan pengujian keamanan otomatis, penyedia khusus, modifikasi model, kendali desktop, maupun eksekusi di sandbox.
+Di Pengaturan, Anda dapat menyetujui perhitungan statistik dalam sandbox.
+
+Panduan ini membahas edisi riset yang tersedia untuk diunduh. Edisi ini tidak menyertakan pengujian keamanan otomatis, penyedia khusus, modifikasi model, kendali desktop, maupun eksekusi perintah sembarang.
 
 [Panduan kode sumber dalam bahasa Inggris](../../README.md) · [Laporkan masalah keamanan](../../SECURITY.md) · [Pemberitahuan proyek](../../NOTICE.md)

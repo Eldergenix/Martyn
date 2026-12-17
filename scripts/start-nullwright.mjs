@@ -1,6 +1,6 @@
 import { buildDictation } from "./build-nullwright-dictation.mjs";
 import { spawn } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -13,7 +13,7 @@ const research = process.argv.includes("--research");
 const define = { "process.env.MARTYN_RESEARCH": String(research) };
 // Some optional modules initialize tool definitions at import time. Exclude
 // their side effects and reject any live reference left in the public bundle.
-const optional = /[\\/](artex[^/\\]*|notholy|obliteratus|desktopControl|controlOverlay|sandboxCredentials|sandboxes[\\/][^/\\]+)\.[jt]s$/i;
+const optional = /[\\/](artex[^/\\]*|notholy|obliteratus|desktopControl|controlOverlay|sandboxes[\\/]index)\.[jt]s$/i;
 const researchBoundary = {
   name: "martyn-research",
   setup(builder) {
@@ -36,6 +36,7 @@ if (research) {
 }
 const dist = join(app, "dist");
 await mkdir(dist, { recursive: true });
+await cp(join(root, "src/app/assets/nullwright"), join(dist, "icons"), { recursive: true });
 await buildDictation(dist, research ? process.env.MARTYN_MAC_ARCH : undefined);
 if (!research) await copyAgentDesktop(dist);
 await writeFile(join(app, "package.json"), JSON.stringify({

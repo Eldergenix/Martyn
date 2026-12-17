@@ -1,12 +1,15 @@
-import { useMemo } from "react";
-import { ChevronRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, ChevronRight, Copy } from "lucide-react";
 import { renderer } from "./markdown";
 import "./diffSummary.css";
 
 type Counts = { added: number; removed: number };
 type DiffFile = Counts & { path: string; kind: "created" | "edited" | "deleted" };
 
-function patchLines(text: string) {
+type Hunk = { header: string; lines: string[]; before: number; after: number };
+type FilePatch = DiffFile & { hunks: Hunk[] };
+
+function patchLines(text: string, skipFenced: boolean) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   if (!text.includes("```") && !text.includes("~~~")) return lines;
 
@@ -15,7 +18,7 @@ function patchLines(text: string) {
     if (token.type !== "fence" || !token.map) continue;
     const [start, end] = token.map;
     lines.fill("", start, end);
-    if (/^(?:diff|patch)(?:\s|$)/i.test(token.info.trim())) lines[start] = token.content;
+    if (!skipFenced && /^(?:diff|patch)(?:\s|$)/i.test(token.info.trim())) lines[start] = token.content;
   }
   return lines.join("\n").split("\n");
 }
@@ -39,24 +42,38 @@ function readHunk(lines: string[], start: number) {
     if (before < 0 || after < 0) return;
   }
   if (lines[end] === "\\ No newline at end of file") end++;
-  return { added, removed, end };
+  const [, oldLine, newLine] = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(lines[start])!;
+  const hunk: Hunk = { header: lines[start], before: Number(oldLine), after: Number(newLine), lines: lines.slice(start + 1, end) };
+  return { added, removed, end, hunk };
 }
 
-export function diffFiles(text: string): DiffFile[] {
-  if (!text.includes("@@ -") || !text.includes("--- ") || !text.includes("+++ ")) return [];
-  const files = new Map<string, DiffFile>();
-  const lines = patchLines(text);
+function patches(lines: string[], strict = false) {
+  const files = new Map<string, FilePatch>();
+  let awaitingHeader = false;
   for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].startsWith("--- ") || !lines[i + 1]?.startsWith("+++ ")) continue;
+    if (!lines[i].startsWith("--- ") || !lines[i + 1]?.startsWith("+++ ")) {
+      if (strict && lines[i].startsWith("diff --git ")) {
+        if (awaitingHeader) return [];
+        awaitingHeader = true;
+      }
+      if (strict && lines[i].trim() && !/^(diff --git |index [a-f\d]+\.\.[a-f\d]+|(?:new|deleted) file mode )/.test(lines[i])) return [];
+      continue;
+    }
+    awaitingHeader = false;
     const oldPath = headerPath(lines[i]), newPath = headerPath(lines[i + 1]);
-    if (!oldPath || !newPath || (oldPath === "/dev/null" && newPath === "/dev/null")) continue;
+    if (!oldPath || !newPath || (oldPath === "/dev/null" && newPath === "/dev/null")) {
+      if (strict) return [];
+      continue;
+    }
     const kind = oldPath === "/dev/null" ? "created" : newPath === "/dev/null" ? "deleted" : "edited";
     const path = kind === "deleted" ? oldPath.replace(/^a\//, "") : newPath.replace(/^b\//, "");
-    if (!path) continue;
+    if (!path) { if (strict) return []; continue; }
     let hunk = readHunk(lines, i + 2);
+    if (strict && (!hunk || !(hunk.added || hunk.removed))) return [];
     while (hunk) {
       if (hunk.added || hunk.removed) {
-        const file = files.get(path) ?? { path, kind, added: 0, removed: 0 };
+        const file: FilePatch = files.get(path) ?? { path, kind, added: 0, removed: 0, hunks: [] };
+        file.hunks.push(hunk.hunk);
         file.added += hunk.added;
         file.removed += hunk.removed;
         files.set(path, file);
@@ -65,10 +82,18 @@ export function diffFiles(text: string): DiffFile[] {
       hunk = readHunk(lines, hunk.end);
     }
   }
-  return [...files.values()];
+  return awaitingHeader ? [] : [...files.values()];
 }
 
-function LineCounts({ added, removed }: Counts) {
+export function diffFiles(text: string): DiffFile[] {
+  return patches(patchLines(text, false)).map(({ path, kind, added, removed }) => ({ path, kind, added, removed }));
+}
+
+export function fencedPatch(content: string) {
+  return patches(content.split("\n"), true);
+}
+
+export function LineCounts({ added, removed }: Counts) {
   return <span className="diffCounts" dir="ltr">
     <span className="diffAdded">+{added}</span>
     <span className="diffRemoved">−{removed}</span>
@@ -77,24 +102,63 @@ function LineCounts({ added, removed }: Counts) {
 
 const action = { created: "Create", edited: "Edit", deleted: "Delete" };
 
-export function DiffSummary({ text }: { text: string }) {
-  const files = useMemo(() => diffFiles(text), [text]);
+function HunkLines({ hunks }: { hunks: Hunk[] }) {
+  return <div className="patchView" tabIndex={0} dir="ltr">
+    {hunks.map((hunk, i) => {
+      let left = hunk.before, right = hunk.after;
+      return <div key={i}>
+        <div className="patchHeader">{hunk.header}</div>
+        {hunk.lines.map((line, n) => {
+          const note = line.startsWith("\\");
+          const oldLine = note || line[0] === "+" ? "" : left++;
+          const newLine = note || line[0] === "-" ? "" : right++;
+          return <div className="patchLine" data-line={line[0]} key={n}>
+            <span aria-hidden>{oldLine}</span><span aria-hidden>{newLine}</span>{line}
+          </div>;
+        })}
+      </div>;
+    })}
+  </div>;
+}
+
+function FileRow({ file }: { file: FilePatch }) {
+  const [open, setOpen] = useState(false);
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>
+      <ChevronRight aria-hidden/><span>{action[file.kind]}</span>
+      <bdi className="diffLabel" title={file.path}>{file.path}</bdi>
+      <LineCounts {...file}/>
+    </summary>
+    {open && <HunkLines hunks={file.hunks}/>}
+  </details>;
+}
+
+export function PatchSummary({ files, patch }: { files: FilePatch[]; patch?: string }) {
+  const [copied, setCopied] = useState("");
   if (!files.length) return null;
-  const label = `Proposed changes to ${files.length} ${files.length === 1 ? "file" : "files"}`;
+  const label = "Proposed changes to " + files.length + (files.length === 1 ? " file" : " files");
   const added = files.reduce((sum, file) => sum + file.added, 0);
   const removed = files.reduce((sum, file) => sum + file.removed, 0);
+  async function copy() {
+    try { await navigator.clipboard.writeText(patch!); setCopied("Copied"); }
+    catch { setCopied("Copy failed"); }
+    setTimeout(() => setCopied(""), 1600);
+  }
   return <details className="diffSummary">
-    <summary title={label}>
+    <summary title="View changes">
       <span className="diffLabel">{label}</span>
-      <LineCounts added={added} removed={removed} />
-      <ChevronRight aria-hidden="true" />
+      <LineCounts added={added} removed={removed}/><ChevronRight aria-hidden/>
     </summary>
-    <ul>
-      {files.map(file => <li key={file.path}>
-        <span>{action[file.kind]}</span>
-        <bdi className="diffLabel" title={file.path}>{file.path}</bdi>
-        <LineCounts {...file} />
-      </li>)}
-    </ul>
+    <div className="patchFiles">
+      {files.map(file => <FileRow key={file.path} file={file}/>)}
+      {patch && <button className="subtle" onClick={copy}>
+        {copied === "Copied" ? <Check/> : <Copy/>}{copied || "Copy patch"}
+      </button>}
+    </div>
   </details>;
+}
+
+export function DiffSummary({ text, skipFenced = false }: { text: string; skipFenced?: boolean }) {
+  const files = useMemo(() => text.includes("@@ -") ? patches(patchLines(text, skipFenced)) : [], [text, skipFenced]);
+  return <PatchSummary files={files}/>;
 }

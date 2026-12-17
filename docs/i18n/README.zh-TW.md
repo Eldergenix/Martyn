@@ -33,7 +33,7 @@
 
 **安裝前須知**
 
-Martyn 0.18.1 的兩個 Mac 版本均已使用 Developer ID 簽署，並通過 Apple 公證。Windows 安裝程式未經簽署，系統可能會顯示警告。[核對 SHA-256 校驗碼](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
+Martyn 0.18.2 的兩個 Mac 版本均已使用 Developer ID 簽署，並通過 Apple 公證。Windows 安裝程式未經簽署，系統可能會顯示警告。[核對 SHA-256 校驗碼](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
 
 ## 建立第一個專案
 
@@ -65,6 +65,8 @@ Martyn 0.18.1 的兩個 Mac 版本均已使用 Developer ID 簽署，並通過 A
 
 筆記、聊天和報告都儲存在本機的使用者設定檔中。即使沒有模型服務帳號，也能編輯筆記和報告。應用程式未隨附 API 金鑰。遠端模型可能會收到最近的訊息、專案記憶、附件和選取的段落。存取目錄、搜尋文獻和使用遠端連接器也需要網路連線。
 
-本指南介紹可供下載的研究版。此版本不包含自動化安全測試、專業服務供應商、模型修改、桌面控制或沙箱執行。
+你可以在設定中核准在沙箱內進行統計運算。
+
+本指南介紹可供下載的研究版。此版本不包含自動化安全測試、專業服務供應商、模型修改、桌面控制或執行任意指令。
 
 [英文原版指南](../../README.md) · [回報安全性問題](../../SECURITY.md) · [專案聲明](../../NOTICE.md)

@@ -33,7 +33,7 @@ Sur Mac, ouvrez l’image disque et faites glisser Martyn dans le dossier Applic
 
 **Avant l’installation**
 
-Les deux versions de Martyn 0.18.1 pour Mac sont signées avec un certificat Developer ID et notariées par Apple. Le programme d’installation Windows n’est pas signé et peut déclencher un avertissement. [Vérifiez les sommes de contrôle SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Les deux versions de Martyn 0.18.2 pour Mac sont signées avec un certificat Developer ID et notariées par Apple. Le programme d’installation Windows n’est pas signé et peut déclencher un avertissement. [Vérifiez les sommes de contrôle SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Votre premier projet
 
@@ -65,6 +65,8 @@ Les deux versions de Martyn 0.18.1 pour Mac sont signées avec un certificat Dev
 
 Vos notes, discussions et rapports sont enregistrés localement dans votre profil. Vous pouvez travailler sur vos notes et vos rapports sans compte auprès d’un fournisseur de modèles. Aucune clé API n’est fournie. Un modèle distant peut recevoir des messages récents, la mémoire du projet, des pièces jointes et les extraits sélectionnés. Les catalogues, les recherches bibliographiques et les connecteurs distants utilisent également le réseau.
 
-Ce guide porte sur l’édition de Martyn dédiée à la recherche et disponible en téléchargement. Cette édition n’inclut pas les tests de sécurité automatisés, les fournisseurs spécialisés, la modification des modèles, le contrôle du bureau ni l’exécution en bac à sable.
+Dans les paramètres, vous pouvez autoriser le calcul de statistiques dans un bac à sable.
+
+Ce guide porte sur l’édition de Martyn dédiée à la recherche et disponible en téléchargement. Cette édition n’inclut pas les tests de sécurité automatisés, les fournisseurs spécialisés, la modification des modèles, le contrôle du bureau ni l’exécution de commandes arbitraires.
 
 [Guide original en anglais](../../README.md) · [Signaler un problème de sécurité](../../SECURITY.md) · [Mentions légales du projet](../../NOTICE.md)

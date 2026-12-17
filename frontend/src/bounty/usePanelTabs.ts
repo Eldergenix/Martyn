@@ -47,6 +47,13 @@ function readLayout(owner: string): Layout {
   return { root, floating, focused, hidden: !!saved.hidden, expanded: !!saved.expanded, width: saved.width };
 }
 
+export async function forgetThreadPanels(owner: string) {
+  const layout = readLayout(owner);
+  const tabs = [...groups(layout.root).flatMap(g => g.tabs), ...layout.floating.map(f => f.tab)];
+  await Promise.all(tabs.map(tab => forgetTab(tab.id)));
+  localStorage.removeItem(prefix + owner);
+}
+
 function load(owner: string) {
   try { return { owner, layout: readLayout(owner), issue: "" }; }
   catch { return { owner, layout: blank(), issue: "Could not open saved tabs for this conversation." }; }
@@ -104,8 +111,9 @@ export function usePanelTabs(owner: string, bridge: NullwrightBridge) {
       ({ ...g, tabs: [...g.tabs, { ...panel, id, number }], active: id })) }));
     return id;
   }
-  function view(panel: Panel) {
-    const matches = (t: Tab) => t.kind === panel.kind && (!panel.turnId || t.turnId === panel.turnId);
+  function view(panel: Panel & Pick<Tab, "title">) {
+    const matches = (t: Tab) => t.kind === panel.kind && (panel.turnId || panel.kind === "reports"
+      ? t.turnId === panel.turnId : true);
     const existing = tabs.find(t => t.id === selected && matches(t)) ?? tabs.find(t => visible.has(t.id) && matches(t)) ?? tabs.findLast(matches);
     if (!existing || panel.url) return add(panel);
     select(existing.id);

@@ -1,5 +1,5 @@
 import { SandboxHttpError, sandboxFetch, sandboxJson } from "./http.js";
-import type { ExecResult, SandboxAdapter, SandboxKey } from "./types.js";
+import type { CreateOptions, ExecResult, SandboxAdapter, SandboxKey } from "./types.js";
 
 // DeepInfra Sandboxes: Bearer key (needs the compute:sandbox scope). No image
 // is passed, so the default Ubuntu image (python, node, git) is used. The docs
@@ -19,7 +19,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function create(key: SandboxKey, options: { internet: boolean; minutes: number }, signal: AbortSignal): Promise<string> {
+async function create(key: SandboxKey, options: CreateOptions, signal: AbortSignal): Promise<string> {
   // timeout_seconds is DeepInfra's idle timeout, the closest thing to a lifetime it offers.
   const body = await sandboxJson(NAME, API, {
     method: "POST", headers: headers(key),
@@ -27,10 +27,12 @@ async function create(key: SandboxKey, options: { internet: boolean; minutes: nu
   }, signal);
   const id = typeof body.sandbox_id === "string" ? body.sandbox_id : "";
   if (!id) throw new Error(NAME + " did not return a sandbox ID.");
+  options.onAllocated?.(id);
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const info = await sandboxJson(NAME, sandboxUrl(id), { headers: headers(key) }, signal);
     if (info.state === "running") return id;
     if (info.state === "failed") throw new Error(NAME + " could not start the sandbox.");
+    signal.throwIfAborted();
     await delay(1000, signal);
   }
   throw new Error(NAME + " sandbox did not become ready in time.");

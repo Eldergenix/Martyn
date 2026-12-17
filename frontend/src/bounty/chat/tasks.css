@@ -1,75 +1,133 @@
 .nw .taskScroll { scrollbar-gutter: stable; scroll-padding-block: 10px; }
 .nw .taskBody {
   --task-fill: color-mix(in srgb, var(--fg) 3%, transparent);
-  display: flex; flex-direction: column; gap: 2rem;
-  padding: .75rem; max-width: 760px; margin: auto;
+  display: flex; flex-direction: column; gap: 22px;
+  padding: 8px 12px 22px; max-width: 760px; margin: auto;
 }
-.nw .taskBody > section, .nw .taskDetails { display: flex; flex-direction: column; gap: .5rem; }
+.nw .taskBody > section, .nw .taskDetails { display: flex; flex-direction: column; gap: 4px; }
 .nw .taskBody :is(h3, .taskHeading, .taskLine, .taskRow, .taskRow label, .taskAdd) {
   display: flex; align-items: center; gap: .5rem; min-width: 0;
 }
 .nw .taskBody h3, .nw .taskBody h3 button {
   justify-content: flex-start; gap: 4px; min-height: 20px; padding: 0;
-  font-weight: 500; font-size: .8125rem; line-height: 1.0625rem; color: var(--muted);
+  font-weight: 550; font-size: 13px; line-height: 18px; color: var(--activity-text);
 }
 .nw .taskBody h3 button { margin-inline: -6px; padding-inline: 6px; border-radius: 6px; }
-.nw .taskBody h3 span { font-variant-numeric: tabular-nums; font-weight: 400; }
+.nw .taskBody h3 span { font-variant-numeric: tabular-nums; font-weight: 400; color: var(--activity-muted); }
 .nw .taskBody .taskHeading { justify-content: space-between; flex-wrap: wrap; }
 .nw .taskHeading h3 { margin-right: auto; }
 .nw .taskBody .icon { width: 24px; height: 24px; border-radius: 6px; }
 .nw .taskBody .icon svg { width: 14px; height: 14px; }
 .nw .taskBody .taskLink { align-self: flex-start; min-height: 20px; color: var(--muted); font-size: .8125rem; gap: 3px; }
 .nw .taskBody button.taskLink:hover:enabled { text-decoration: underline; background: none; }
-.nw .taskBody :is(.taskActivity, .taskRow, .taskAdd, .nwGenerated) {
-  background: var(--task-fill); border-radius: 10px;
-}
-.nw .taskBody :is(.taskFailure, [role=alert], [data-status=failed] small) { color: var(--danger); }
-.nw .taskBody :is(.taskDisclosure, .taskAdd, .taskRow) { min-height: 44px; font-size: .875rem; line-height: 1.25rem; }
+.nw .taskBody :is(.taskActivity, .taskRow, .taskAdd) { border-radius: 8px; }
+.nw .taskBody :is(.taskActivity:has(.taskDetails), .taskRow:hover, .taskAdd) { background: var(--task-fill); }
+.nw .taskBody :is([role=alert], [data-status=failed] small, [data-status=failed] .taskDisclosure > svg:first-child) { color: var(--danger); }
+.nw .taskBody :is(.taskDisclosure, .taskAdd, .taskRow) { min-height: 32px; font-size: 13px; line-height: 18px; }
 .nw .taskLine { position: relative; }
 .nw .taskLine .taskDisclosure {
-  justify-content: flex-start; gap: 4px; padding-inline: .75rem; width: 100%; min-width: 0;
-  font-weight: 400; border-radius: 10px;
+  justify-content: flex-start; gap: 9px; padding: 7px 8px; width: 100%; min-width: 0;
+  font-weight: 400; border-radius: 8px; color: var(--activity-text);
 }
-.nw .taskDisclosure > span { text-align: left; overflow: hidden; text-overflow: ellipsis; }
-.nw .taskDisclosure small { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
-.nw .taskBody [aria-expanded] > svg { color: var(--muted); width: 14px; height: 14px; }
-.nw .taskBody [aria-expanded=true] > svg { transform: rotate(90deg); }
+.nw .taskDisclosure > span { flex: 1; min-width: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; }
+.nw .taskDisclosure[aria-expanded=true] > span { white-space: normal; overflow-wrap: anywhere; }
+.nw .taskDisclosure small { display: block; font-weight: 400; color: var(--activity-muted); }
+.nw .taskBody [aria-expanded] > svg { color: var(--activity-muted); width: 14px; height: 14px; }
+.nw .taskBody [aria-expanded=true] > .lucide-chevron-right { transform: rotate(90deg); }
 .nw .taskActivity[data-status=pending] .taskDisclosure { font-weight: 500; }
 .nw .taskLine:has(.taskStop) .taskDisclosure { padding-inline-end: 44px; }
 .nw .taskBody .taskStop { position: absolute; right: 10px; border: 1px solid var(--stroke); border-radius: 50%; color: var(--fg); }
 .nw .taskBody .taskStop svg { width: 10px; height: 10px; }
-.nw .taskDetails { padding: 0 .75rem .75rem; user-select: text; overflow-wrap: anywhere; }
-.nw .taskDetails :is(p, button) { font-size: .8125rem; line-height: 1.25rem; }
+.nw .taskDetails { padding: 0 10px 10px 31px; user-select: text; overflow-wrap: anywhere; }
+.nw .taskDetails :is(p, button) { font-size: 13px; line-height: 19px; }
 .nw .taskDetails p { white-space: pre-wrap; }
-.nw .taskOutput { border-top: 1px solid var(--line); }
+.nw .taskOutput { border-top: 1px solid var(--activity-line); }
 .nw .taskOutput button {
-  min-height: 36px; width: 100%; justify-content: space-between; padding-inline: 4px;
-  text-align: left; white-space: normal; font-weight: 400; color: var(--muted);
+  min-height: 30px; width: 100%; justify-content: space-between; padding-inline: 4px;
+  text-align: start; white-space: normal; font-weight: 400; color: var(--activity-muted);
 }
 .nw .taskOutput button[aria-expanded=true] { color: var(--fg); }
 
-.nw .taskBody :is(.taskAdd, .taskRow) { padding: 4px 8px 4px .75rem; }
+.nw .taskBody :is(.taskAdd, .taskRow) { padding: 2px 8px; }
 .nw .taskAdd:focus-within { box-shadow: inset 0 0 0 1px var(--muted); }
-.nw .taskAdd input, .nw .taskRow label { flex: 1; min-width: 0; min-height: 36px; }
+.nw .taskAdd input, .nw .taskRow label { flex: 1; min-width: 0; min-height: 28px; }
 .nw .taskRow label, .nw .taskBody .nwGenerated { overflow-wrap: anywhere; }
 .nw .taskRow label, .nw .nwGenerated input { cursor: pointer; }
-.nw .nwTasks input[type=checkbox], .nw .nwGenerated input[type=checkbox] {
-  width: 15px; height: 15px; accent-color: var(--fg); cursor: pointer; flex: none;
-}
-.nw :is(.taskRow, .nwGenerated) input:checked + span { text-decoration: line-through; color: var(--muted); }
+.nw :is(.taskRow, .taskChecklist) input:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 @media (hover: hover) {
   .nw .taskRow:not(:hover, :focus-within) .icon { opacity: 0; }
 }
-.nw .taskBody .nwGenerated { margin: 0; padding-bottom: 6px; border: none; box-shadow: none; }
-.nw .taskBody .nwGenerated header { padding: .75rem; margin: 0; background: none; }
-.nw .taskBody .nwGenerated header small { flex-shrink: 0; }
-.nw .taskBody .nwGenerated label { min-height: 36px; padding: 4px .75rem; }
+.nw .taskBody .taskChecklist { margin: 0; padding: 12px; background: none; border: 1px solid var(--activity-line); border-radius: 12px; box-shadow: none; }
+.nw .taskBody .taskChecklist header { padding: 0; margin: 0 0 10px; background: none; font: 400 14px/20px var(--activity-face); }
+.nw .taskChecklist header strong { font: inherit; overflow-wrap: anywhere; }
+.nw .taskChecklist header small { flex: none; color: var(--activity-muted); font-variant-numeric: tabular-nums; }
+.nw .taskBody .taskChecklist label { padding: 4px 0; align-items: flex-start; font: 400 13.5px/20px var(--activity-face); }
 .nw .taskHint {
   display: flex; align-items: center; flex-direction: column; gap: .5rem; text-align: center;
   color: var(--muted); padding-block: 1rem; font-size: .875rem;
 }
 .nw .taskHint svg { width: 24px; height: 24px; }
 @container (width < 296px) {
-  .nw .taskActivity:is([data-status=answered], [data-status=verified], [data-status=pending]) .taskDisclosure small { display: none; }
+  .nw .taskDetails { padding-inline-start: 10px; }
   .nw .taskBody .taskHeading { row-gap: 3px; }
 }
+
+/* Chat keeps the circular checklist. The activity and task panes use a continuous rail. */
+.nw .stepList li:not([data-state=done]) > span { background: transparent; }
+.nw .stepList li:not([data-state=done]) > span svg {
+  width: 14px; height: 14px; color: var(--activity-muted); stroke-width: 2;
+}
+.nw .stepList li[data-state=attention] > span svg { color: var(--danger); }
+.nw .stepList li[data-state=working] > span {
+  border: 1.5px solid var(--stroke); border-top-color: var(--activity-text);
+  width: 12px; height: 12px; margin: 4px 1px 0;
+}
+.nw .sessionDetail:has(.stepRail) { border-left: none; }
+.nw .stepList.stepRail li {
+  position: relative; gap: 10px; padding-block: 6px; font-size: 13px;
+}
+.nw .stepList.stepRail li::before {
+  content: ""; position: absolute; inset: 0 auto 0 9px; width: 2px; background: var(--stroke);
+}
+.nw .stepList.stepRail li[data-state=done]::before { background: var(--activity-muted); }
+.nw .stepList.stepRail li[data-state=done]:last-child::before { height: 16px; }
+.nw .stepList.stepRail li[data-state=working]::before {
+  background: linear-gradient(var(--activity-muted) 16px, var(--stroke) 16px);
+}
+.nw .stepList.stepRail li > span {
+  position: relative; width: 14px; height: 14px; margin: 3px 3px 0;
+  border: 0; background: transparent;
+}
+.nw .stepList.stepRail li[data-state=done]:last-child > span { background: var(--activity-muted); }
+.nw .stepList.stepRail li[data-state=attention] > span { background: var(--bg); }
+.nw .stepList.stepRail li[data-state=working] > span::after {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--activity-text);
+}
+.nw button.stepFold {
+  display: flex; align-items: center; justify-content: flex-start; gap: 5px;
+  color: var(--activity-muted); font: 400 12px/18px var(--activity-face); min-height: 26px;
+}
+.nw button.stepFold::before {
+  content: ""; width: 20px; height: 26px; margin-inline-end: 5px;
+  background: repeating-linear-gradient(transparent 0 2px, currentColor 2px 6px) center / 2px 100% no-repeat;
+  mask-image: linear-gradient(transparent, black);
+}
+.nw button.stepFold[aria-expanded=true]::before { background-image: linear-gradient(currentColor,currentColor); }
+.nw button.stepFold svg { width: 12px; height: 12px; }
+.nw button.stepFold[aria-expanded=true] > svg { transform: rotate(180deg); }
+.nw .childThreads :is(summary, .childRunning) { min-height: 26px; }
+.nw .childThreads > .showChildren {
+  min-height: 26px; margin-inline-start: 13px; padding-inline: 4px; font: inherit; color: var(--activity-muted);
+}
+.nw .childThreads .childDots { flex: none; }
+@media (hover: hover) {
+  .nw button.stepFold[aria-expanded=false]:not(:hover,:focus-visible) > svg { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nw .stepList:not(.stepRail) li[data-state=working] > span { animation: taskStepTurn 1s linear infinite; }
+  .nw .taskBody [aria-expanded] > .lucide-chevron-right { transition: transform .15s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nw .taskDisclosure .spin { animation: none; }
+}
+@keyframes taskStepTurn { to { transform: rotate(1turn); } }

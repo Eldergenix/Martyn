@@ -8,6 +8,8 @@ export type CreateOptions = {
   internet: boolean;
   /** The sandbox should stop by itself after this many minutes, as a cost guard. */
   minutes: number;
+  /** Report an allocated resource before readiness polling so the owner can clean it up on failure. */
+  onAllocated?: (id: string) => void;
 };
 
 export type ExecResult = { exitCode: number; stdout: string; stderr: string };

@@ -42,7 +42,6 @@ export function Settings(props: Props) {
       <button className="back" onClick={props.back}><ArrowLeft/>{t("settings.title")}</button>
       <nav>
         {sections.filter(([id]) =>
-          (!process.env.MARTYN_RESEARCH || (id !== "sandboxes" && id !== "permissions")) &&
           (id !== "voice" || props.bridge.dictationAvailable)).map(([id, title, Icon]) => <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => { setDeployRepo(""); props.step(id); }}><Icon/>{t(title)}</button>)}
       </nav>
     </aside>
@@ -52,13 +51,13 @@ export function Settings(props: Props) {
         update={props.update} sponsored={props.sponsored} bridge={props.bridge} connections={props.connections}/> :
         section === "deployments" ? <Deployments initial={deployRepo} bridge={props.bridge} account={props.connections.find(c => c.provider === "huggingface")}
           update={props.update} providers={() => props.step("providers")} choose={model => { includeForChat(model); props.choose(model.id); }}/> :
-        !process.env.MARTYN_RESEARCH && section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
+        section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
         section === "voice" ? <VoiceSettings bridge={props.bridge}/> :
         section === "chat" ? <ChatSettings/> :
         section === "skills" || section === "plugins" || section === "connectors"
           ? <Extensions key={section} section={section} bridge={props.bridge} attach={props.attach}/> :
         section === "language" ? <LanguageSettings/> :
-        !process.env.MARTYN_RESEARCH && section === "permissions" ? <PermissionSettings bridge={props.bridge}/> :
+        section === "permissions" ? <PermissionSettings bridge={props.bridge}/> :
         section === "appearance" ? <>
         <h1>{t("settings.appearance")}</h1>
         <div className="group"><div className="row"><strong>{t("appearance.theme")}</strong><span className="spacer"/>
@@ -220,9 +219,9 @@ function PermissionSettings({ bridge }: { bridge: NullwrightBridge }) {
   return <>
     <h1>{t("settings.permissions")}</h1>
     <div className="group">
-      <header><h2>{t("permissions.title")}</h2><p>{t("permissions.hint")}</p></header>
+      <header><h2>{t("permissions.title")}</h2><p>{process.env.MARTYN_RESEARCH ? "You approve every sandbox calculation. You can also revoke permissions saved by earlier builds." : t("permissions.hint")}</p></header>
       {error && <p role="alert">{error}</p>}
-      {grants?.length === 0 && <div className="row"><p className="grow">{t("permissions.empty")}</p></div>}
+      {grants?.length === 0 && <div className="row"><p className="grow">{process.env.MARTYN_RESEARCH ? "No saved permissions." : t("permissions.empty")}</p></div>}
       {grants?.map(grant => <div className="row grantRow" key={grant.id}>
         <div className="grow"><strong>{grant.title}</strong>
           <time dateTime={new Date(grant.granted).toISOString()}>{t("permissions.granted", { date: new Date(grant.granted).toLocaleDateString(locale, { dateStyle: "medium" }) })}</time></div>

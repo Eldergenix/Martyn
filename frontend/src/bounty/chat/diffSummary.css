@@ -3,10 +3,10 @@
   color: light-dark(var(--muted), #999); background: transparent;
   font: 400 15px/21px "Inter Variable", -apple-system, sans-serif;
 }
-.nw .diffSummary :is(summary, li, .diffCounts) {
+.nw .diffSummary summary, .nw .diffCounts {
   display: flex; align-items: center; gap: 8px; white-space: nowrap;
 }
-.nw details.diffSummary > summary {
+.nw details.diffSummary summary {
   width: fit-content; max-width: 100%; list-style: none; cursor: pointer;
   padding-block: 2px; color: inherit; font: inherit; user-select: none;
 }
@@ -14,16 +14,28 @@
 .nw .diffSummary summary:hover { color: var(--fg); }
 .nw .diffSummary summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nw .diffSummary summary svg { width: 14px; height: 14px; transition: transform .15s; }
-.nw .diffSummary[open] summary svg { transform: rotate(90deg); }
+.nw .diffSummary[open] > summary svg, .nw .diffSummary details[open] > summary svg { transform: rotate(90deg); }
 .nw .diffSummary .diffLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.nw .diffSummary .diffCounts { flex: none; font-variant-numeric: tabular-nums; }
-.nw .diffSummary .diffAdded { color: light-dark(#157637, #27d54b); }
-.nw .diffSummary .diffRemoved { color: light-dark(var(--danger), #ff8585); }
-.nw .diffSummary ul {
-  margin: 5px 0; padding: 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--stroke);
-  font-size: 13px; line-height: 23px; list-style: none;
+.nw .diffCounts { flex: none; font-variant-numeric: tabular-nums; }
+.nw .diffAdded { color: light-dark(#157637, #27d54b); }
+.nw .diffRemoved { color: light-dark(var(--danger), #ff8585); }
+.nw .patchFiles {
+  margin: 5px 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--stroke);
+  font-size: 13px; line-height: 23px;
 }
-.nw .diffSummary li bdi { color: var(--fg); user-select: text; }
+.nw .patchFiles bdi { color: var(--fg); user-select: text; }
+.nw .patchFiles > details { min-width: 0; }
+.nw .patchView {
+  margin: 4px 0 8px; white-space: pre; tab-size: 4; overflow: auto; max-height: min(42vh, 380px);
+  border: 1px solid var(--line); border-radius: 9px; color: var(--fg); user-select: text;
+  font: 12px/20px ui-monospace, monospace; letter-spacing: normal;
+}
+.nw .patchView > div { min-width: 100%; width: max-content; }
+.nw .patchHeader { background: var(--hover); color: var(--muted); padding-inline: 10px; }
+.nw .patchLine { padding-right: 12px; }
+.nw .patchLine > span { display: inline-block; min-width: 4ch; text-align: right; padding-right: 1ch; color: var(--muted); user-select: none; }
+.nw .patchLine[data-line="+"] { background: light-dark(#2386361a, #23863640); }
+.nw .patchLine[data-line="-"] { background: light-dark(#cf222e14, #da363332); }
 @media (prefers-reduced-motion: reduce) {
   .nw .diffSummary summary svg { transition: none; }
 }

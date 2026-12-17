@@ -6,7 +6,7 @@
 .nw .sideScroll nav button { font-weight: 450; }
 .nw .quiet { color: var(--muted); }
 .nw .icon[aria-pressed=true] { color: white; background: light-dark(#39393d, #ffffff19); }
-.nw :is(.sideScroll button, .threadName, .projectPicker button, .reportProject, .historyOpen) span,
+.nw :is(.sideScroll button, .threadName, .reportProject, .historyOpen) span,
 .nw .historyOpen :is(strong,small), .nw .history header h1 {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -14,33 +14,32 @@
 .nw .conversation.fresh { justify-content: safe center; padding-bottom: 8vh; overflow-y: auto; }
 .nw .threadHead { display: flex; align-items: center; gap: 4px; padding: 10px 14px; }
 .nw .threadName { min-width: 0; padding: 7px 10px; font-weight: 570; }
-.nw .threadName svg { opacity: 0; width: 13px; }
-.nw .threadName:is(:hover, :focus-visible) svg { opacity: .7; }
 .nw .chatDock, .nw .transcript { width: min(90%, 700px); margin-inline: auto; }
 .nw .chatDock { padding: 12px 0 15px; }
 
-/* Fade the scrolling ink, so both the glass and opaque themes show through.
-   At either scroll limit that edge is fully legible. */
-@property --nw-top-fade { syntax: "<number>"; inherits: false; initial-value: 0; }
+/* The title floats over the transcript. Only the composer fade tracks scroll distance. */
 @property --nw-bottom-fade { syntax: "<number>"; inherits: false; initial-value: 0; }
-@keyframes nwTopFade { from { --nw-top-fade: 0; } to { --nw-top-fade: 1; } }
 @keyframes nwBottomFade { from { --nw-bottom-fade: 1; } to { --nw-bottom-fade: 0; } }
 @supports (animation-timeline: scroll(self)) {
+  .nw .conversation:not(.fresh) { --header-overlap: 53px; }
+  .nw .conversation .threadHead { flex: 0 0 var(--header-overlap); z-index: 1; }
   .nw .conversation:not(.fresh) > .scroll {
-    --head-fade: 32px;
+    --head-fade: calc(var(--header-overlap) + 12px);
     --foot-fade: 48px;
-    margin-block: -8px -24px;
+    /* Extend past the dock's 12px top inset, just under the composer rim. */
+    --dock-overlap: 16px;
+    margin-block: calc(-1 * var(--header-overlap)) calc(-1 * var(--dock-overlap));
     scroll-padding-block: var(--head-fade) var(--foot-fade);
-    animation: nwTopFade linear both, nwBottomFade linear both;
+    animation: nwBottomFade linear both;
     animation-duration: auto;
     animation-timeline: scroll(self);
-    animation-range: 0px var(--head-fade), calc(100% - var(--foot-fade)) 100%;
+    animation-range: calc(100% - var(--foot-fade)) 100%;
+    /* Invert the desktop Codex surface gradient to mask just the messages. */
     mask-image:
       linear-gradient(to bottom,
-        rgb(0 0 0 / calc(1 - var(--nw-top-fade))),
-        rgb(0 0 0 / calc(1 - .85 * var(--nw-top-fade))) calc(.13 * var(--head-fade)),
-        rgb(0 0 0 / calc(1 - .5 * var(--nw-top-fade))) calc(.4 * var(--head-fade)),
-        rgb(0 0 0 / calc(1 - .15 * var(--nw-top-fade))) calc(.7 * var(--head-fade)),
+        rgb(0 0 0 / 5%),
+        rgb(0 0 0 / 8%) calc(var(--header-overlap) - 16px),
+        rgb(0 0 0 / 40%) calc(var(--header-overlap) - 4px),
         black var(--head-fade)),
       linear-gradient(to top,
         rgb(0 0 0 / calc(1 - var(--nw-bottom-fade))),
@@ -50,8 +49,6 @@
         black var(--foot-fade));
     mask-composite: intersect;
   }
-  .nw .conversation .transcript { padding-block: 28px 48px; }
-  .nw .conversation .threadHead { z-index: 1; }
   .nw .conversation:not(.fresh) .chatDock { position: relative; }
   @media (prefers-reduced-transparency: no-preference) {
     .nw .conversation:not(.fresh) .gptComposer {
@@ -67,17 +64,6 @@
   font: 400 clamp(18px,3.3cqw,28.5px)/1.15 Georgia, serif; letter-spacing: -.03em;
 }
 .nw .chatBox:has(.nwPop) { z-index: 2; }
-.nw .projectLine { display: flex; align-items: center; gap: 3px; margin: 6px 6px 0 0; }
-.nw .projectLine .subtle { padding: 0 8px; max-width: 100%; }
-.nw .projectLine small { text-align: right; font-size: 11.5px; }
-.nw .projectPicker { position: relative; max-width: 45%; }
-.nw .folderMenu {
-  position: absolute; z-index: 1; bottom: calc(100% + 4px); left: 0; background: var(--surface);
-  width: min(248px, 78cqw); border: 1px solid var(--stroke); box-shadow: var(--float); border-radius: 14px;
-  max-height: 40vh; overflow-y: auto; padding: 4px;
-}
-.nw .folderMenu button { justify-content: start; width: 100%; padding: 8px; }
-.nw .folderMenu svg { color: var(--muted); }
 .nw .chatPrompts { display: flex; justify-content: center; flex-wrap: wrap; margin-top: 22px; gap: 8px; }
 .nw .chatPrompts button { border: 1px solid var(--line); border-radius: 99px; font-weight: 450; }
 .nw .chatPrompts svg { width: 14px; }
@@ -130,5 +116,4 @@
   .nw .library .reportRow { gap: 8px; padding-inline: 6px; }
   .nw .library .reportRow > small:last-child { display: none; }
   .nw .chatPrompts { margin-top: 12px; }
-  .nw .projectLine small { max-width: 48%; }
 }

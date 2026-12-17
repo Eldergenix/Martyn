@@ -1,5 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
-import { ArrowUpRight, ChevronRight, Plus, Square, Trash2, UsersRound } from "lucide-react";
+import { useId, useState, useSyncExternalStore } from "react";
+import {
+  ArrowUpRight, Check, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleDashed,
+  CircleStop, LoaderCircle, MessageSquare, Plus, Square, Trash2, UsersRound,
+} from "lucide-react";
 import { parseCard, type Checklist } from "../../../../source/shared/chart";
 import { documentEvidence, outcomeLabel, type Thread, type Turn } from "./history";
 import { useReadingPosition, useTabField } from "../TabState";
@@ -36,12 +39,72 @@ export function blockText(part: string) {
 
 export function SavedChecklist({ data, id }: { data: Checklist; id: string }) {
   const { items: done, save, error } = useItems<number>("nullwright:checklist:" + id);
-  return <section className="nwGenerated">
-    <header><strong>{data.title}</strong><small>{done.length} of {data.items.length}</small></header>
+  const complete = data.items.filter((_, i) => done.includes(i)).length;
+  return <section className="nwGenerated taskChecklist">
+    <header><strong>{data.title}</strong><small>{complete} of {data.items.length}</small></header>
     {data.items.map((m,i) => <label key={i}><input type="checkbox" checked={done.includes(i)}
       onChange={e => save(e.target.checked ? [...done,i] : done.filter(n => n!==i))}/><span>{m.label}</span></label>)}
     {error && <p role="alert">{error}</p>}
   </section>;
+}
+
+type Step = { label: string; state: "done" | "working" | "waiting" | "attention" };
+function checklist(turn: Turn): Step[] {
+  const running = turn.status === "pending";
+  const received = !running && turn.status !== "failed" && turn.status !== "stopped" && !!turn.response?.trim();
+  const current = running ? "working" : "attention";
+  const rows: Step[] = [];
+  if (turn.kind === "Artifact" && (running || turn.requiredSections)) {
+    rows.push({ label: "Write the Markdown document", state: received ? "done" : current });
+    rows.push({ label: "Save and reopen the document", state: turn.status === "verified" ? "done" : running ? "waiting" : "attention" });
+    rows.push({ label: turn.requiredSections?.length ? "Check the title, body and sections — " + turn.requiredSections.join(", ") : "Check the title and body",
+      state: turn.status === "verified" ? "done" : running ? "waiting" : "attention" });
+  }
+  if (turn.swarm) {
+    const { replies, plan, total } = turn.swarm;
+    rows.push({ label: "Prepare the review plan", state: plan ? "done" : current });
+    rows.push({ label: "Collect reviews · " + replies.length + " of " + total,
+      state: replies.length === total ? "done" : plan ? current : "waiting" });
+    rows.push({ label: "Combine the replies", state: received ? "done" : replies.length === total ? current : "waiting" });
+  }
+  if (turn.kind === "Research" && turn.readings) {
+    const total = turn.sources?.filter(x => x.index).length ?? 0;
+    if (!total) return rows;
+    rows.push({ label: "Read journal records · " + turn.readings.length + " of " + total,
+      state: turn.readings.length === total ? "done" : current });
+    rows.push({ label: "Write the brief", state: received ? "done" : turn.readings.length === total ? current : "waiting" });
+  }
+  return rows;
+}
+
+const stepStates = { done: "Done", working: "In progress", waiting: "Not started", attention: "Needs attention" };
+
+export function StepList({ turn, inline = false }: { turn: Turn; inline?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const rows = checklist(turn);
+  if (!rows.length) return null;
+
+  // The panel folds only the leading completed run, leaving two recent steps in view.
+  const next = rows.findIndex(row => row.state !== "done");
+  const earlier = inline ? 0 : Math.max(0, (next < 0 ? rows.length : next) - 2);
+  return <>
+    {earlier > 0 && <button className="stepFold" aria-controls={listId} aria-expanded={expanded}
+      onClick={() => setExpanded(!expanded)}>
+      {expanded ? "Hide earlier steps" : earlier + (earlier === 1 ? " earlier step" : " earlier steps")}<ChevronUp/>
+    </button>}
+    <ul id={listId} className={inline ? "stepList" : "stepList stepRail"} aria-label="Progress">
+      {rows.map((row, index) => !expanded && index < earlier ? null :
+        <li key={index} data-state={row.state} aria-current={row.state === "working" ? "step" : undefined}>
+          <span role="img" aria-label={stepStates[row.state]}>
+            {row.state === "done" && (inline || index === rows.length - 1) && <Check/>}
+            {row.state === "waiting" && inline && <CircleDashed/>}
+            {row.state === "attention" && <CircleAlert/>}
+          </span>
+          {row.label}
+        </li>)}
+    </ul>
+  </>;
 }
 
 type Task = { id: string; title: string; done: boolean };
@@ -55,6 +118,16 @@ function TaskOutput({ id, label, text }: { id: string; label: string; text: stri
   </div>;
 }
 
+function TaskStatus({ turn }: { turn: Turn }) {
+  switch (turn.status) {
+    case "pending": return <LoaderCircle className="spin"/>;
+    case "failed": case "review": return <CircleAlert/>;
+    case "stopped": return <CircleStop/>;
+    case "verified": return <CircleCheck/>;
+    default: return <MessageSquare/>;
+  }
+}
+
 function Activity({ turn, open, stop }: Actions & { turn: Turn }) {
   const running = turn.status === "pending";
   const [expanded, setExpanded] = useTabField("activity:" + turn.id, running);
@@ -63,16 +136,18 @@ function Activity({ turn, open, stop }: Actions & { turn: Turn }) {
   return <div className="taskActivity" data-status={turn.status}>
     <div className="taskLine">
       <button className="taskDisclosure" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        <span title={turn.prompt}>{turn.prompt}</span><ChevronRight/>
-        <small>{label}</small>
+        <TaskStatus turn={turn}/>
+        <span title={turn.prompt}>{turn.prompt}<small>{stopping && running ? "Stop requested…" : label}</small></span>
+        <ChevronRight/>
       </button>
       {running && stop && <button className="icon taskStop" title={stopping ? "Stopping…" : "Stop this task"}
         disabled={stopping} onClick={() => { setStopping(true); stop(turn); }}><Square fill="currentColor"/></button>}
     </div>
     {expanded && <div className="taskDetails">
       <p>{turn.model} · {turn.kind || "Chat"}</p>
-      {turn.status === "verified" && <p>{documentEvidence(turn)}</p>}
-      {running && <p role="status">{stopping ? "Stop requested…" : (turn.progress || "Working") + "…"}</p>}
+      {turn.status === "verified" && !turn.requiredSections && <p>{documentEvidence(turn)}</p>}
+      {running && !stopping && turn.progress && <p role="status">{turn.progress}</p>}
+      {turn.status !== "failed" && turn.status !== "stopped" && <StepList turn={turn}/>}
       {turn.detail && <p>{turn.detail}</p>}
       {turn.kind === "Research" && <p>{turn.sources?.length ?? 0} sources approved</p>}
       {turn.readings?.map(row => <TaskOutput key={row.source} id={turn.id + ":reading:" + row.source}

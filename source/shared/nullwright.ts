@@ -8,6 +8,15 @@ export type Account = Cloud | CustomAccount;
 export type GatewayOptions = { endpoint?: string; modelIds?: string[] };
 export type Local = "claude" | "codex";
 export type Provider = Cloud | Local;
+export type PullRequest = {
+  url: string; number: number; title: string; checkedAt: number;
+  state: "open" | "closed" | "draft" | "merged" | "conflicting";
+  checks: "running" | "passing" | "failed" | "none" | "unknown";
+  summary?: { added: number; removed: number; files: number; commits: number; head: string; base: string };
+};
+export type ChangedFile = { path: string; added: number; removed: number; binary?: boolean };
+export type Commit = { sha: string; title: string; date: number; files?: ChangedFile[] };
+export type PullChanges = { files: ChangedFile[]; commits: Commit[] };
 export type LoginProvider = Local | "openrouter" | "huggingface" | "litellm" | "cloudflare" | "vercel";
 export type LoginOptions = { manageEndpoints?: boolean; gateway?: GatewayOptions; namespace?: string; requiredModel?: string; clientId?: string };
 export const names: Record<Provider, string> = {
@@ -87,7 +96,17 @@ import type { SandboxSettingsBridge } from './sandboxCredentials.js';
 import type { ArtexBridge } from './artex.js';
 import type { AgentControlBridge } from './agentControl.js';
 
+export type ChatFolder = {
+  id: string; name: string; path: string;
+  branches: string[]; current?: string; issue?: string;
+};
+export type BranchSource = { scope: string; folderId: string; branch: string };
+
 export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexBridge, SandboxSettingsBridge, AgentControlBridge {
+  chatFolder(scope: string, action?: "choose" | "forget"): Promise<ChatFolder | undefined>;
+  branchFiles(source: BranchSource): Promise<string[]>;
+  branchCommits(source: BranchSource): Promise<Commit[]>;
+  branchFile(source: BranchSource, path: string): Promise<string>;
   panelWindow(id: string, action: "focus" | "release"): Promise<void>;
   onPanelChanged(listener: (event: { id: string; bounds?: ViewerBounds }) => void): () => void;
   readonly dictationAvailable: boolean;
@@ -102,6 +121,9 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   hfDeployments(action?: import("./deployments.js").HFAction): Promise<import("./deployments.js").HFOverview>;
   modelCatalog(): Promise<{ models: Model[]; issues: string[] }>;
   importVault(repo?: string): Promise<import('./vault.js').VaultImport>;
+  pullRequest(url: string): Promise<PullRequest>;
+  pullChanges(url: string): Promise<PullChanges>;
+  openPullRequest(url: string): Promise<void>;
   glass(dark: boolean): Promise<boolean>;
   renderChart(block: string): Promise<string>;
   literature(query: string, index?: JournalIndex): Promise<SourceExcerpt[]>;
@@ -113,7 +135,8 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   configure(provider: Account, key: string, namespace: string, options?: GatewayOptions, requiredModel?: string): Promise<Connection>;
   disconnect(provider: Account): Promise<Connection>;
   refresh(provider: Account | Local): Promise<Connection>;
-  chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string): Promise<string>;
+  chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string, onText?: (delta: string) => void,
+    onCost?: import("./sessionCost.js").RecordCost): Promise<string>;
   cancelChat(requestId: string): Promise<void>;
   proofread(id: string, summary: string): Promise<string>;
   exportMarkdown(filename: string, content: string): Promise<boolean>;

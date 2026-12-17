@@ -1,0 +1,86 @@
+.nw .threadTip { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+.nw .threadTip .threadHint[popover] {
+  position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(326px, calc(100vw - 16px));
+  border: 1px solid #ffffff14; border-radius: 8px; background: light-dark(#242424, #393939);
+  box-shadow: 0 2px 8px #0002, 0 1px 2px #0001; color: #fafafa; padding: 5px 9px;
+  font: 450 12px/17px -apple-system, BlinkMacSystemFont, sans-serif; text-align: start;
+  white-space: normal; overflow-wrap: anywhere; pointer-events: none;
+}
+.nw .threadTip .threadHint small { display: block; color: #ffffffb3; margin-top: 2px; }
+.nw .threadRow { position: relative; min-width: 0; }
+.nw .threadRow .threadOpen { padding: 0 9px; border-radius: 8px; gap: 10px; min-height: 32px; font-size: 14px; font-weight: 400; }
+.nw .threadRow .threadOpen:active:not(:disabled) { transform: none; }
+.nw .threadRow .threadOpen .threadTitle { flex: 1; min-width: 0; justify-content: start; }
+.nw .threadRow .threadOpen .threadLabel {
+  text-align: start; text-overflow: clip; padding-inline-end: 15px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+.nw .threadRow .threadOpen .threadLabel:dir(rtl) { mask-image: linear-gradient(to left, #000 calc(100% - 16px), transparent); }
+.nw :is(.historyOpen,.threadOpen,.threadHead) .threadTip > svg { width: 14px; height: 14px; margin: 0; color: var(--muted); }
+.nw .threadRow button[aria-current=page] .threadTip > svg { color: inherit; }
+.nw :is(.historyOpen,.threadOpen) .threadTip:first-child { width: 16px; height: 18px; }
+.nw .threadSignal { display: block; width: 6px; height: 6px; border-radius: 50%; }
+.nw .threadSignal[data-state=idle] { border: 1px solid currentColor; opacity: .45; }
+.nw .threadSignal[data-state=ready] { background: #257de0; }
+.nw .threadSignal[data-state=review] { background: light-dark(#c5621b, #fa832e); }
+.nw .threadSignal[data-state=error] { background: light-dark(#ff3a30, #ff6159); }
+.nw .threadSignal[data-state=running] { background: currentColor; animation: threadPulse 1.2s ease-in-out infinite; }
+@keyframes threadPulse {
+  0%, 5.6%, 94.4%, 100% { opacity: .317; animation-timing-function: cubic-bezier(.393,.145,.607,.855); }
+  44.4%, 55.6% { opacity: .983; animation-timing-function: cubic-bezier(.393,.145,.607,.855); }
+}
+@media (prefers-reduced-motion: reduce) { .nw .threadSignal[data-state=running] { animation: none; } }
+.nw .threadTip .threadPR { display: flex; position: relative; color: light-dark(#1e9e3c,#32d74b); overflow: visible; }
+.nw .threadPR[data-state=merged] { color: light-dark(#8e6bd9,#b796ff); }
+.nw .threadPR[data-state=closed] { color: light-dark(#ff3a30,#ff6159); }
+.nw .threadPR[data-state=draft] { color: light-dark(#737373,#a6a6a6); }
+.nw .threadPR[data-state=conflicting] { color: light-dark(#c5621b,#fa832e); }
+.nw button .threadTip .threadPR > svg { width: 16px; height: 16px; color: inherit; margin: 0; }
+.nw button .threadTip .threadPR svg[data-checks] {
+  position: absolute; right: -2px; bottom: -1px; width: 10px; height: 10px; stroke-width: 2.8;
+  border-radius: 50%; color: light-dark(#1e9e3c,#32d74b); background: light-dark(white,#252525);
+}
+.nw button .threadTip .threadPR svg[data-checks=failed] { color: light-dark(#ff3a30,#ff6159); }
+.nw button .threadTip .threadPR svg[data-checks=running] { color: light-dark(#c5621b,#fa832e); }
+.nw .threadRow .threadOpen > .threadTip { overflow: visible; }
+.nw .threadRow > .threadTip { position: absolute; top: 3px; inset-inline-end: 3px; opacity: 0; pointer-events: none; }
+.nw .threadRow:is(:hover,:focus-within,[data-open=true],:has([aria-current=page])) > .threadTip { opacity: 1; pointer-events: auto; }
+.nw .threadRow:is(:hover,:focus-within,[data-open=true],:has([aria-current=page])) .threadOpen { padding-inline-end: 34px; }
+.nw .threadRow:has([aria-current=page]) .threadDots svg { color: white; }
+.nw .threadHead { gap: 6px; }
+.nw .threadHead .threadName { padding-inline: 7px; font-size: 14px; margin-right: -6px; }
+.nw .threadHead .threadLink { margin-left: auto; color: var(--muted); padding: 4px 7px; font-size: 12px; }
+.nw .threadTip .threadDots {
+  min-height: 0; height: 26px; width: 26px; padding: 0; border-radius: 7px; justify-content: center;
+}
+.nw .threadDots[aria-expanded=true] { background: var(--fill); color: var(--fg); }
+.nw .threadTip .threadDots svg { width: 16px; height: 16px; stroke-width: 2.5; }
+.nw .mpMenu.threadMenu { border-radius: 12px; padding: 5px; }
+.nw .mpMenu.threadMenu button { min-height: 29px; padding: 5px 9px; font-size: 13.5px; }
+.nw .threadMenu button span { overflow: hidden; text-overflow: ellipsis; }
+.nw .threadMenu button :is(kbd,svg:last-child) { margin-left: auto; font-size: 12px; }
+.nw .threadMenu .threadDanger:enabled { color: var(--danger); }
+.nw .chatDialog .threadConfirm { margin-block: 18px; font-size: 14px; overflow-wrap: anywhere; }
+.nw .chatDialog .threadDelete:enabled { color: white; background: #c52b39; }
+
+.nw .threadSection { margin-top: 12px; }
+.nw .threadSectionHead { display: flex; align-items: center; min-height: 32px; gap: 1px; color: var(--muted); }
+.nw .threadSectionHead button:first-child:not(.icon) {
+  padding: 6px 9px; gap: 5px; font-size: 12px; min-width: 0; font-weight: 500; text-align: start;
+}
+.nw .threadSectionHead button[aria-current=page] { color: var(--fg); }
+.nw .threadSectionHead .icon { width: 24px; height: 24px; }
+.nw .threadSectionHead > .threadTip { margin-inline-start: auto; }
+.nw .threadSectionHead .lucide-chevron-down { width: 11px; height: 11px; }
+.nw .threadSectionHead [aria-expanded=false] .lucide-chevron-down { transform: rotate(-90deg); }
+.nw .threadSection .threadMore { padding-inline-start: 35px; color: var(--muted); font-size: 12px; }
+.nw .threadSection nav { gap: 2px; }
+.nw .threadSection .threadOpen .threadTip:first-child > svg { width: 17px; height: 17px; }
+.nw .threadSection .threadOpen .threadTip:first-child { width: 17px; }
+.nw .threadRow .threadOpen .threadTip:first-child { flex-shrink: 0; }
+.nw .threadRow .threadOpen .threadTip.threadTitle { overflow: hidden; }
+.nw .threadSection .threadRow .threadTip .threadHint[popover] { white-space: normal; text-overflow: clip; }
+.nw .threadRow .threadTip .threadHint:popover-open { max-height: 45vh; }
+@media (min-width: 1150px) {
+  .nw .layout:not(.collapsed) aside:has(.threadSection) { flex-basis: 286px; padding-inline: 8px; }
+}
