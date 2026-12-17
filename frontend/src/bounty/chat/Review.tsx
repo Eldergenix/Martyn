@@ -110,7 +110,7 @@ export function Review({ options, models, model, draft, notes, bridge, manageMod
           <input maxLength={400} value={sections} onChange={e => setSections(e.target.value)}
             placeholder="Summary, Decisions, Next steps"/>
         </label>
-        <small>Separate headings with commas. Nullwright reads the saved document back and checks the title, body and each section. Review the facts yourself.</small>
+        <small>Separate headings with commas. Martyn reads the saved document back and checks the title, body and each section. Review the facts yourself.</small>
       </>}
       {options.skill && <details open><summary>/{options.skill.name}</summary><p>{options.skill.instructions}</p></details>}
       {council && <>

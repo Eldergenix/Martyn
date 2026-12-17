@@ -1,12 +1,12 @@
 /* The divider occupies the workspace gutter. Its hit area extends into both panes. */
 .nw .panelDivider {
-  position: relative; flex: none; z-index: 1; outline: none; cursor: col-resize;
+  position: relative; flex: none; z-index: 1; outline: none; cursor: col-resize; background: light-dark(var(--line), #2b2b2b);
   touch-action: none; -webkit-app-region: no-drag; user-select: none;
 }
 .nw .panelDivider::before { content: ""; position: absolute; inset: 0 -3px; }
 .nw .panelDivider::after {
   content: ""; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%;
-  width: 2px; height: 28px; background: var(--stroke); border-radius: 2px;
+  width: 2px; height: 0; background: var(--stroke); border-radius: 2px;
   transition: height .14s ease, background-color .12s ease;
 }
 .nw .panelDivider:is(:hover,:focus-visible,[data-dragging=true])::after {
@@ -20,27 +20,43 @@
   --program-mark: light-dark(#49494d, #fff);
   position: relative; flex: none; min-width: 0; overflow: hidden;
   container-type: inline-size; font-variant-numeric: tabular-nums;
-  background: var(--surface); border-radius: 14px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--surface);
 }
 .nw .artifactPanel[data-expanded=true] { flex: 1; }
 .nw .panelHeader, .nw .panelContent { position: absolute; container-type: inline-size; min-width: 0; }
 .nw .panelContent { min-height: 0; display: flex; flex-direction: column; overflow: auto; }
 .nw .panelHeader { overflow: hidden; }
-.nw .panelStrip[data-focused=true] .panelTab[data-current=true] { border-color: var(--stroke); }
+html[data-theme=dark] .nw .workspaceBody > .artifactPanel:not([hidden]),
+html[data-theme=dark] .nw.nwWindow .artifactPanel { background: #181818; --surface: #181818; --fg: #fafafa; --line: #2b2b2b; --muted: #aaa; }
+.nw .workspaceBody { min-width: 0; }
+.nw .workspaceBody:has(> .artifactPanel:not([hidden])) .canvas { padding: 0; }
+.nw .workspaceBody:has(> .artifactPanel:not([hidden])) main { border-radius: 0; }
+.nw .workspaceBody:has(> .artifactPanel:not([hidden])) .bar {
+  flex-basis: 45px; height: 45px; border-bottom: 1px solid light-dark(var(--line), #2b2b2b);
+  padding-inline-end: 8px; background: light-dark(var(--surface), #181818);
+}
+.nw .workspaceActions { display: flex; align-items: center; flex: none; gap: 6px; }
+.nw .workspaceActions .threadTip { -webkit-app-region: no-drag; }
+.nw .workspaceActions .panelAction { width: 28px; height: 28px; border-radius: 50%; color: light-dark(var(--fg), #fff); }
+.nw .workspaceActions .panelAction:is(:hover:enabled,[aria-expanded=true]) {
+  background: light-dark(#1a1c1f0d, #ffffff14); color: light-dark(var(--fg), #fff);
+}
+.nw .bar .panelAction svg { stroke-width: 1.55; }
+.nw .bar .panelAction svg:not(.lucide) { stroke-width: 1; }
+.nw .bar .toast { -webkit-app-region: no-drag; }
 .nw :is(.layout,.artifactPanel,.panelContent)[hidden] { display: none; }
-.nw .workspaceBody main:has(~ .artifactPanel[data-expanded=true]) { display: none; }
+.nw .workspaceBody .canvas:has(~ .artifactPanel[data-expanded=true]) { display: none; }
 
 .nw .panelStrip {
-  height: 100%; display: flex; align-items: center; padding-inline: 8px; gap: 2px;
-  background: light-dark(#18181b08, #ffffff04); border-bottom: 1px solid var(--line);
+  height: 100%; display: flex; align-items: center; padding-inline: 7px 9px; gap: 6px; -webkit-app-region: drag;
+  background: transparent; border-bottom: 1px solid var(--line);
 }
 .nw .panelTabs {
   display: flex; align-items: center; gap: 2px; min-width: 0;
-  overflow-x: auto; scrollbar-width: none; padding: 3px 1px;
+  overflow-x: auto; scrollbar-width: none; padding: 3px 0; -webkit-app-region: no-drag;
 }
 .nw .panelTab {
-  position: relative; display: flex; align-items: center; height: 29px;
+  position: relative; display: flex; align-items: center; height: 28px;
   min-width: 28px; border-radius: 8px; color: var(--muted);
 }
 .nw .panelTab:not([data-current=true]) {
@@ -48,38 +64,41 @@
   container: inactive-tab / inline-size; width: 126px;
 }
 .nw .panelTab[data-current=true] {
-  flex: none; max-width: 160px;
-  background: light-dark(var(--surface), #ffffff0a);
-  box-shadow: var(--shadow); color: light-dark(var(--fg), white);
-  border: 1px solid light-dark(transparent, var(--line));
+  flex: 0 1 238px; width: 238px; min-width: min(120px, 100%);
+  background: light-dark(#ededed, #2a2a2a); color: light-dark(var(--fg), white);
 }
 .nw .panelTab:not([data-current=true]):hover { background: var(--hover); color: var(--fg); }
 .nw .panelTab [role=tab] {
-  font-size: 12.5px; font-weight: 480; letter-spacing: -.01em;
-  justify-content: start; width: 100%; height: 100%; gap: 6px; padding: 0 9px;
+  font-size: 13px; font-weight: 400; letter-spacing: normal;
+  justify-content: start; width: 100%; height: 100%; gap: 6px; padding: 0 10px;
 }
 .nw .panelTab [role=tab]:hover:enabled { background: transparent; color: inherit; }
 .nw .panelTab [role=tab]:active:enabled { transform: none; }
 .nw .panelTab [role=tab] span { overflow: hidden; text-overflow: ellipsis; }
 .nw .panelTab .panelShortName { display: none; }
-.nw .panelTab[data-current=true] [role=tab] { padding-right: 27px; font-weight: 540; }
+.nw .panelTab[data-current=true] [role=tab] { padding-inline-end: 31px; }
 .nw .panelStrip svg, .nw .panelMenu svg { width: 15px; height: 15px; }
 .nw .panelTab .panelTabClose {
-  position: absolute; right: 4px; width: 18px; height: 18px; border-radius: 5px; color: var(--muted);
+  position: absolute; inset-inline-end: 7px; width: 20px; height: 20px; border-radius: 5px; color: light-dark(var(--muted), #999);
 }
 .nw .panelTabClose svg { width: 13px; height: 13px; }
 .nw .panelTab[data-current=false]:not(:hover,:focus-within) .panelTabClose { visibility: hidden; }
-.nw .panelTab[data-current=false]:is(:hover,:focus-within) [role=tab] { padding-right: 25px; }
+.nw .panelTab[data-current=false]:is(:hover,:focus-within) [role=tab] { padding-inline-end: 25px; }
 @container inactive-tab (width < 80px) {
   .nw .panelTab [role=tab] span, .nw .panelTab .panelTabClose { display: none; }
   .nw .panelTab[data-current=false] [role=tab],
   .nw .panelTab[data-current=false]:is(:hover,:focus-within) [role=tab] { padding: 0; justify-content: center; }
 }
-.nw .panelStrip small {
-  min-width: 0; margin-left: 8px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.nw .panelStrip .icon { width: 28px; height: 28px; border-radius: 7px; }
-.nw .panelStrip .icon:last-child svg { width: 16px; height: 16px; }
+.nw .panelStrip .icon { width: 28px; height: 28px; border-radius: 50%; color: var(--fg); }
+.nw .panelStrip .panelHide { background: light-dark(#ededed, #2a2a2a); }
+.nw .panelStrip .icon svg { width: 16px; height: 16px; stroke-width: 1.6; }
+.nw .panelStrip .icon svg:not(.lucide) { stroke-width: 1; }
+.nw .panelStrip .panelHide:hover:enabled { background: light-dark(#e3e3e3, #363636); }
+.nw .panelStrip .panelTabs:has(> :only-child) { width: 238px; }
+.nw .panelStrip .panelTabs:has(> :only-child) .panelTab { min-width: 100%; }
+.nw .panelTab [role=tab] > svg { width: 14px; height: 14px; }
+.nw .panelTab [role=tab] > .lucide-plus { width: 16px; height: 16px; margin-inline-end: -2px; stroke-width: 1.5; }
+.nw.darwin .collapsed .artifactPanel[data-expanded=true] .panelHeader:first-child .panelStrip { padding-left: 84px; }
 .nw .panelMenu button { min-height: 31px; gap: 10px; font-size: 13px; }
 .nw .panelMenu button > svg { color: var(--muted); }
 .nw .panelMenu button[aria-current=true] > svg { color: light-dark(var(--fg), white); }
@@ -94,7 +113,6 @@
   }
 }
 @container (width < 380px) {
-  .nw .panelStrip small { display: none; }
   .nw .nwReports [role=tablist] { padding-inline: 10px; gap: 10px; }
   .nw .nwReports [role=tab] { font-size: 11.5px; gap: 3px; }
   .nw .artifactPanel .taskBody { padding: 12px; }
@@ -179,13 +197,7 @@
 .nw .panelSlot { position: absolute; min-width: 0; min-height: 0; }
 .nw .panelSlot[hidden] { display: none; }
 .nw .panelContent { inset: 0; }
-.nw .panelStrip { gap: 3px; background: transparent; }
-.nw .panelStrip .icon, .nw .windowStrip .icon { border-radius: 6px; }
-.nw .panelStrip .icon svg { width: 15px; height: 15px; stroke-width: 1.65; }
-.nw .panelStrip .panelTabs:has(> :only-child) .panelTab {
-  border-color: transparent; background: none; box-shadow: none;
-}
-.nw .panelStrip .panelTabs:has(> :only-child) .panelTab [role=tab] { font-size: 13px; font-weight: 560; gap: 7px; }
+.nw .windowStrip .icon { border-radius: 6px; }
 .nw .panelTabs [role=tab] { cursor: grab; }
 .nw .panelTabs [role=tab]:active { cursor: grabbing; }
 .nw .panelReturn {
@@ -196,9 +208,9 @@
 }
 .nw.nwWindow { margin: 0; background: var(--surface); }
 .nw.nwWindow .artifactPanel { height: 100%; border-radius: 0; box-shadow: none; }
-.nw.nwWindow .panelContent { top: 44px; }
+.nw.nwWindow .panelContent { top: 45px; }
 .nw .windowStrip {
-  display: flex; align-items: center; gap: 8px; height: 44px; padding-inline: 10px;
+  display: flex; align-items: center; gap: 8px; height: 45px; padding-inline: 10px;
   -webkit-app-region: drag; background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .nw.darwin .windowStrip { padding-left: 84px; }
@@ -210,6 +222,5 @@
 .nw .windowTab svg:first-child { width: 13px; color: var(--muted); }
 .nw .windowTab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (width < 290px) {
-  .nw .panelStrip .panelPop { display: none; }
   .nw .panelStrip { gap: 0; }
 }

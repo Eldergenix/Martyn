@@ -2,8 +2,8 @@ import type { PullRequest, PullChanges } from "../../shared/nullwright.js";
 
 export function pullRequestURL(input: string) {
   const match = typeof input === "string" && /^https:\/\/github\.com\/([a-z0-9-]{1,39}\/[a-z0-9._-]{1,100})\/pull\/([1-9]\d{0,9})\/?$/i.exec(input.trim());
-  if (!match || /\/\.+$/.test(match[1])) throw new Error("Enter a public GitHub pull request URL.");
-  const [, repo, id] = match;
+  if (!match || !match[1] || !match[2] || /\/\.+$/.test(match[1])) throw new Error("Enter a public GitHub pull request URL.");
+  const repo = match[1], id = match[2];
   return { repo, number: Number(id), url: "https://github.com/" + repo + "/pull/" + id };
 }
 
@@ -39,7 +39,7 @@ export async function pullRequest(input: string): Promise<PullRequest> {
   const { url, repo, number } = pullRequestURL(input);
   const get = github(repo);
   const pr = await get("/pulls/" + number);
-  if (pr.number !== number || typeof pr.title !== "string" || !/^[a-f0-9]{40}$/i.test(pr.head?.sha) ||
+  if (pr.number !== number || typeof pr.title !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(pr.head?.sha) ||
       !["open","closed"].includes(pr.state)) throw new Error("Invalid pull request data.");
   const state = pr.merged ? "merged" : pr.state === "closed" ? "closed" : pr.draft ? "draft" :
     pr.mergeable === false ? "conflicting" : "open";
@@ -57,7 +57,7 @@ export async function pullRequest(input: string): Promise<PullRequest> {
       added: pr.additions, removed: pr.deletions, files: pr.changed_files, commits: pr.commits,
       head: pr.head.ref, base: pr.base.ref,
     } : undefined;
-  return { url, number, title: pr.title, state, checks, checkedAt: Date.now(), summary };
+  return { url, number, title: pr.title, state, checks, checkedAt: Date.now(), ...(summary && { summary }) };
 }
 
 // Load the first page only after the user opens the review. Keep patch contents
@@ -74,7 +74,7 @@ export async function pullChanges(input: string): Promise<PullChanges> {
       return { path: row.filename, added: row.additions, removed: row.deletions };
     }),
     commits: commits.map(row => {
-      if (!/^[a-f0-9]{40}$/i.test(row?.sha) || typeof row.commit?.message !== "string") throw new Error("Invalid commit data.");
+      if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(row?.sha) || typeof row.commit?.message !== "string") throw new Error("Invalid commit data.");
       return { sha: row.sha, title: row.commit.message.split("\n", 1)[0], date: Date.parse(row.commit.committer?.date) };
     }),
   };

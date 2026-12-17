@@ -1,4 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, shell } from "electron";
+import { desktopUpdates, installerFor } from "./updates.js";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, session, shell } from "electron";
 import { join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFile } from "node:fs/promises";
@@ -21,6 +24,7 @@ import { combine, serialized } from "./agentTools.js";
 import { desktopExecutable, desktopTools } from "./desktopControl.js";
 import { ApprovalGrants, gatedConfirm } from "./approvals.js";
 import { createControlOverlay } from "./controlOverlay.js";
+import { analysisTools } from "./sandboxes/analysis.js";
 import { sandboxTools } from "./sandboxes/index.js";
 import { sandboxKeySettings } from "./sandboxCredentials.js";
 import { hfRecipes } from "./hfEndpoints.js";
@@ -32,7 +36,8 @@ import { artexAgentTools } from "./artexTools.js";
 import { artexLocalUrl, type ArtexModelDraft, type ArtexSignIn, type ArtexTaskDraft } from "../../shared/artex.js";
 
 export function startNullwright(dist: string) {
-  app.setName("Nullwright");
+  app.setName("Martyn");
+  // Keep the original profile so existing projects, keys and conversations stay available.
   app.setPath("userData", join(app.getPath("appData"), "Nullwright"));
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
   const html = join(dist, "renderer", "index.html");
@@ -46,7 +51,7 @@ export function startNullwright(dist: string) {
   function open() {
     if (win) { win.restore(); win.focus(); return; }
     win = new BrowserWindow({
-      title: "Nullwright", width: 1230, height: 810, minWidth: 820, minHeight: 600,
+      title: "Martyn", width: 1230, height: 810, minWidth: 820, minHeight: 600,
       icon: appIcon(),
       // Create an alpha-capable surface before the first macOS vibrancy repaint.
       transparent: process.platform === "darwin",
@@ -86,10 +91,36 @@ export function startNullwright(dist: string) {
     };
     updateIcon();
     nativeTheme.on("updated", updateIcon);
-    // Developer keys from .env.local reach unpackaged builds only. Shipped
-    // builds stay bring-your-own-key.
-    // Agents ask before they start a sandbox or see or control the desktop. "Always allow"
-    // answers are remembered per scope and can be revoked in Settings → Permissions.
+    function handle<T extends unknown[]>(channel: string, action: (...args: T) => unknown) {
+      ipcMain.handle("nullwright:" + channel, (event, ...args) => {
+        if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
+          event.senderFrame.url !== rendererURL) throw new Error("Invalid window.");
+        return action(...args as T);
+      });
+    }
+    const installer = installerFor(process.platform, process.arch, !!process.env.APPIMAGE);
+    const updates = app.isPackaged && installer ? desktopUpdates({
+      current: app.getVersion(), name: installer, downloads: app.getPath("downloads"),
+      session: session.fromPartition("martyn-installer", { cache: false }),
+      progress: percent => {
+        if (win && !win.isDestroyed() && win.webContents.getURL() === rendererURL)
+          win.webContents.send("nullwright:updateProgress", percent);
+      },
+      async present(file) {
+        // Never execute downloaded binaries. macOS can open the verified disk image.
+        if (process.platform !== "darwin") { shell.showItemInFolder(file); return; }
+        const run = promisify(execFile);
+        await run("/usr/bin/codesign", ["--verify", "--strict", "-R",
+          '=anchor apple generic and certificate leaf[subject.OU] = "Y92483U7GL" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists', file]);
+        await run("/usr/sbin/spctl", ["--assess", "--type", "open", "--context", "context:primary-signature", file]);
+        if (await shell.openPath(file)) throw new Error("Could not open installer");
+      },
+    }) : undefined;
+    handle("checkUpdate", () => updates?.check());
+    handle("downloadUpdate", async (version: string) => {
+      if (!updates) return false;
+      try { await updates.install(version); return true; } catch { return false; }
+    });
     const grants = new ApprovalGrants(app.getPath("userData"));
     const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
       const owner = win;
@@ -107,6 +138,14 @@ export function startNullwright(dist: string) {
       const chosen = buttons[result.response];
       return chosen === "Always allow" ? "always" : result.response > 0 ? "once" : "deny";
     }));
+    handle("approvalGrants", () => grants.list());
+    handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
+    handle("sandboxKeys", sandboxKeySettings(app.getPath("userData"), safeStorage));
+    const analysis = { folder: app.getPath("userData"), vault: safeStorage, confirm: confirmAgent };
+    handle("sandboxSample", async (provider: string) => {
+      const tools = analysisTools({ ...analysis, agent: "Martyn" });
+      return tools?.call("sandbox_statistics", { provider, values: [2, 4, 6] }) ?? "Save a supported provider key first.";
+    });
     // Shows on screen, and in the main window, when a reply sees or controls the desktop.
     const overlay = createControlOverlay(activity => {
       if (win && !win.isDestroyed()) win.webContents.send("nullwright:agentActivity", activity);
@@ -137,58 +176,6 @@ export function startNullwright(dist: string) {
       emit: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:obliteration", run); },
       token: () => store.huggingfaceToken(),
     });
-    function handle<T extends unknown[]>(channel: string, action: (...args: T) => unknown) {
-      ipcMain.handle("nullwright:" + channel, (event, ...args) => {
-        if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
-          event.senderFrame.url !== rendererURL) throw new Error("Invalid window.");
-        return action(...args as T);
-      });
-    }
-    handle("dictationLanguages", dictation.languages);
-    handle("transcribeAudio", dictation.transcribe);
-    handle("cancelDictation", dictation.cancel);
-    const folders = chatFolders(app.getPath("userData"), async () => {
-      const owner = win;
-      if (!owner || owner.isDestroyed()) return;
-      const result = await dialog.showOpenDialog(owner, {
-        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
-        message: "Browse local branches and attach selected text files. Your checkout stays unchanged.",
-      });
-      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
-    });
-    handle("chatFolder", folders.folder);
-    handle("branchFiles", folders.files);
-    handle("branchCommits", folders.commits);
-    handle("branchFile", folders.file);
-    handle("findSkill", findSkill);
-    handle("sponsoredModels", sponsoredModels);
-    handle("benchmarkRanks", benchmarkRanks);
-    handle("benchmarkDetails", benchmarkDetails);
-    handle("openBenchmark", (url: string) => {
-      if (typeof url !== "string" || !/^https:\/\/benchlm\.ai\/(models\/[a-z0-9-]+(#[a-z0-9-]+)?|benchmarks\/bug-hunt-bench|api\/data\/benchmarks\?model=[a-z0-9-]+|terms)?$/.test(url) &&
-          url !== "https://creativecommons.org/licenses/by-nc/4.0/") throw new Error("Unknown benchmark source.");
-      return shell.openExternal(url);
-    });
-    handle("sandboxKeys", sandboxKeySettings(app.getPath("userData"), safeStorage));
-    handle("modelCatalog", store.modelCatalog.bind(store));
-    handle("hfRecipes", hfRecipes);
-    handle("hfDeployments", (action?: HFAction) => store.hfDeployments(action, async (message, detail, label) => {
-      const owner = win;
-      if (!owner || owner.isDestroyed()) return false;
-      const result = await dialog.showMessageBox(owner, {
-        type: "warning", message, detail, buttons: ["Cancel", label], defaultId: 0, cancelId: 0,
-        noLink: true,
-      });
-      return result.response === 1 && owner === win && !owner.isDestroyed();
-    }));
-    handle("renderChart", renderChart);
-    handle("literature", literature);
-    handle("importVault", (repo?: string) => importVault(repo));
-    handle("pullRequest", pullRequest);
-    handle("pullChanges", pullChanges);
-    handle("openPullRequest", (url: string) => shell.openExternal(pullRequestURL(url).url));
-    handle("listResources", listResources);
-    handle("readResource", readResource);
     const askArtex = async (message: string, detail: string, label: string) => {
       const owner = win;
       if (!owner || owner.isDestroyed()) return false;
@@ -235,6 +222,79 @@ export function startNullwright(dist: string) {
     });
     handle("artexModel", () => artex.model());
     handle("artexSetModel", (draft: ArtexModelDraft) => artex.setModel(draft));
+    handle("stopAgentControl", () => overlay.stop());
+    handle("agentActivity", () => overlay.current());
+    app.on("before-quit", () => { obliterations.stopAll(); overlay.dispose(); });
+    handle("obliterations", () => obliterations.list());
+    handle("obliterate", (repo: string) => obliterations.start(repo));
+    handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
+    app.on("before-quit", () => store.stopAll());
+    handle("dictationLanguages", dictation.languages);
+    handle("transcribeAudio", dictation.transcribe);
+    handle("cancelDictation", dictation.cancel);
+    const folders = chatFolders(app.getPath("userData"), async () => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return;
+      const result = await dialog.showOpenDialog(owner, {
+        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
+        message: "Browse local branches and attach selected text files. Your checkout stays unchanged.",
+      });
+      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
+    });
+    handle("chatFolder", folders.folder);
+    handle("branchFiles", folders.files);
+    handle("branchCommits", folders.commits);
+    handle("branchFile", folders.file);
+    handle("findSkill", findSkill);
+    handle("sponsoredModels", sponsoredModels);
+    handle("benchmarkRanks", benchmarkRanks);
+    handle("benchmarkDetails", benchmarkDetails);
+    handle("openBenchmark", (url: string) => {
+      if (typeof url !== "string" || !/^https:\/\/benchlm\.ai\/(models\/[a-z0-9-]+(#[a-z0-9-]+)?|benchmarks\/bug-hunt-bench|api\/data\/benchmarks\?model=[a-z0-9-]+|terms)?$/.test(url) &&
+          url !== "https://creativecommons.org/licenses/by-nc/4.0/") throw new Error("Unknown benchmark source.");
+      return shell.openExternal(url);
+    });
+    handle("modelCatalog", store.modelCatalog.bind(store));
+    handle("hfRecipes", hfRecipes);
+    handle("hfDeployments", (action?: HFAction) => store.hfDeployments(action, async (message, detail, label) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return false;
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message, detail, buttons: ["Cancel", label], defaultId: 0, cancelId: 0,
+        noLink: true,
+      });
+      return result.response === 1 && owner === win && !owner.isDestroyed();
+    }));
+    handle("renderChart", renderChart);
+    handle("literature", literature);
+    handle("importVault", (repo?: string) => importVault(repo));
+    handle("pullRequest", pullRequest);
+    handle("pullChanges", pullChanges);
+    // User-facing launcher only. The renderer cannot supply arguments, a path or a command.
+    handle("openTerminal", async () => {
+      if (process.platform === "darwin") {
+        const error = await shell.openPath("/System/Applications/Utilities/Terminal.app");
+        if (error) throw new Error(error);
+        return;
+      }
+      const candidates = process.platform === "win32" ? [
+        join(app.getPath("home"), "AppData", "Local", "Microsoft", "WindowsApps", "wt.exe"),
+        join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe"),
+      ]
+        : ["/usr/bin/x-terminal-emulator", "/usr/bin/gnome-terminal", "/usr/bin/konsole", "/usr/bin/xterm"];
+      for (const file of candidates) {
+        const opened = await new Promise<boolean>(resolve => {
+          const child = spawn(file, [], { detached: true, stdio: "ignore", cwd: app.getPath("home") });
+          child.once("error", () => resolve(false));
+          child.once("spawn", () => { child.unref(); resolve(true); });
+        });
+        if (opened) return;
+      }
+      throw new Error("No supported terminal was found.");
+    });
+    handle("openPullRequest", (url: string) => shell.openExternal(pullRequestURL(url).url));
+    handle("listResources", listResources);
+    handle("readResource", readResource);
     handle("viewer", viewer.dispatch);
     handle("panelWindow", (id: string, action: "focus" | "release") => panels?.control(id, action));
     handle("exportArtifact", (title: string, content: string, format: string) => exportArtifact(win, title, content, format));
@@ -265,14 +325,6 @@ export function startNullwright(dist: string) {
         meter === true ? entry => emit("replyCost", entry) : undefined, mode);
     });
     handle("stop", store.stop.bind(store));
-    handle("approvalGrants", () => grants.list());
-    handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
-    handle("stopAgentControl", () => overlay.stop());
-    handle("agentActivity", () => overlay.current());
-    app.on("before-quit", () => { store.stopAll(); obliterations.stopAll(); overlay.dispose(); });
-    handle("obliterations", () => obliterations.list());
-    handle("obliterate", (repo: string) => obliterations.start(repo));
-    handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
     handle("proofread", store.proofread.bind(store));
     handle("export", async (filename: string, content: string) => {
       if (!win || typeof content !== "string" || !/^REPORT-(cantina|immunefi)\.md$/.test(filename)) throw new Error("Invalid report.");
@@ -287,7 +339,7 @@ export function startNullwright(dist: string) {
     app.on("second-instance", open);
     open();
   }).catch(error => {
-    dialog.showErrorBox("Could not open Nullwright", error instanceof Error ? error.message : "Startup failed.");
+    dialog.showErrorBox("Could not open Martyn", error instanceof Error ? error.message : "Startup failed.");
     app.quit();
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

@@ -307,7 +307,7 @@ export class Providers {
     });
     if (length > contextLimit) throw new Error("This conversation is too long. Start a new chat.");
     const role = [
-      "You are Nullwright, a writing and research assistant. Answer the latest user message using the conversation.",
+      "You are Martyn, a writing and research assistant. Answer the latest user message using the conversation.",
       "Help organize existing reports, communicate risk and plan remediation. Never perform testing, target discovery, exploitation or provide offensive instructions. Do not generate code for those activities.",
     ];
     const plain = [...role, noTools].join("\n");
@@ -343,11 +343,13 @@ export class Providers {
           const key = route && await this.credential(account);
           if (!route || key === undefined) throw new Error("Select an available chat model.");
           // Sandboxes and desktop control run in Nullwright's own tool loop, so only cloud routes get them.
+          const approved = mode === "journal" ? undefined
+            : this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort()).catch(() => undefined);
           extra = mode === "journal" ? undefined : combine([tools && {
             tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
             // Gated calls include the time the user spends on the dialog.
             timeoutMs: name => gatedTools.has(name) ? 5 * 60000 : 60000, call: tools.call, close: async () => undefined,
-          }, this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort()).catch(() => undefined)]);
+          }, approved]);
           const system = extra ? [...role, extra.instruction, toolsClosing].join("\n") : plain;
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {

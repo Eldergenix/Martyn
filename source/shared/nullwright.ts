@@ -1,5 +1,6 @@
-export const clouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"] as const;
-export type Cloud = typeof clouds[number];
+const allClouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"] as const;
+export type Cloud = typeof allClouds[number];
+export const clouds: readonly Cloud[] = allClouds;
 export type CustomAccount = `custom@${string}`;
 export type Account = Cloud | CustomAccount;
 export type GatewayOptions = { endpoint?: string; modelIds?: string[] };
@@ -120,11 +121,15 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   importVault(repo?: string): Promise<import('./vault.js').VaultImport>;
   pullRequest(url: string): Promise<PullRequest>;
   pullChanges(url: string): Promise<PullChanges>;
+  openTerminal(): Promise<void>;
   openPullRequest(url: string): Promise<void>;
   glass(dark: boolean): Promise<boolean>;
   renderChart(block: string): Promise<string>;
   literature(query: string, index?: JournalIndex): Promise<SourceExcerpt[]>;
   platform: string;
+  checkUpdate(): Promise<string | undefined>;
+  downloadUpdate(version: string): Promise<boolean>;
+  onUpdateProgress(listener: (percent: number) => void): () => void;
   connections(): Promise<Connection[]>;
   signIn(provider: LoginProvider, options?: LoginOptions): Promise<Connection>;
   cancelSignIn(provider: LoginProvider): Promise<void>;

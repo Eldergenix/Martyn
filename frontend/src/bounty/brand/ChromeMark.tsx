@@ -6,7 +6,7 @@ import "./chrome-mark.css";
 const bleed = 1.0666667;
 const half = markExtent / 2;
 
-/** The Nullwright mark in polished metal. Shows the flat mark without WebGL. */
+/** The Martyn mark in polished metal. Shows the flat mark without WebGL. */
 export function ChromeMark({ className }: { className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);

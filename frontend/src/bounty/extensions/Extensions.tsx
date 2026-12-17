@@ -143,7 +143,7 @@ function Instructions({ section, bridge, attach }: Props) {
             </details> : <pre key={item.name}>{item.instructions}</pre>)}
             {pack.origin && <details className="ext-origin">
               <summary>Adapted from {pack.origin.source} · {pack.origin.license}</summary>
-              <p>{pack.origin.copyright} {pack.name === "agent-browser" ? "Adapted for text-only page reviews." : "Original instructions with a Nullwright header. Executables and hooks are unavailable."}</p>
+              <p>{pack.origin.copyright} {pack.name === "agent-browser" ? "Adapted for text-only page reviews." : "Original instructions with a Martyn header. Executables and hooks are unavailable."}</p>
               <p>https://github.com/{pack.origin.source}/blob/{pack.origin.revision}/skills/{pack.name}/SKILL.md</p>
               {pack.origin.license.split(" AND ").map(id => <pre key={id}>{licenses["./library/" + id + ".txt"]}</pre>)}
             </details>}
@@ -153,7 +153,7 @@ function Instructions({ section, bridge, attach }: Props) {
                 setBody(pack.skills[0]!.instructions); setEditor("edit");
               }}>Edit</button>}
               {!pack.bundled && <button className="secondary danger" onClick={() => {
-                if (window.confirm("Remove " + pack.name + " from Nullwright?")) update(pack, "remove");
+                if (window.confirm("Remove " + pack.name + " from Martyn?")) update(pack, "remove");
               }}>Remove</button>}
             </div>
           </div>}

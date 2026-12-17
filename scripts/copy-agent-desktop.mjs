@@ -9,14 +9,14 @@ import { dirname, join } from "node:path";
 
 const require = createRequire(import.meta.url);
 
-export async function copyAgentDesktop(dist) {
+export async function copyAgentDesktop(dist, arch = process.arch) {
   let root;
   try { root = dirname(require.resolve("agent-desktop/package.json")); }
   catch { console.warn("agent-desktop is not installed; desktop tools are off."); return; }
   const { resolve, helperNames } = require(join(root, "lib/platform.js"));
-  const entry = resolve(process.platform, process.arch);
+  const entry = resolve(process.platform, arch);
   if (!entry) { console.warn("agent-desktop does not support this platform; desktop tools are off."); return; }
-  const suffix = `-${process.platform}-${process.arch}`;
+  const suffix = `-${process.platform}-${arch}`;
   const files = [[entry.binaryName, entry.entries[0]], ...helperNames(entry).map(name => [name + suffix, name])];
   const target = join(dist, "electron-main", "agent-desktop");
   await mkdir(target, { recursive: true });

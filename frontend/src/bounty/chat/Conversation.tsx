@@ -160,7 +160,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
 
   useEffect(() => {
     const pane = scroll.current;
-    if (!pane || !pane.firstElementChild) return;
+    const transcript = pane?.querySelector(":scope > .transcript");
+    if (!pane || !transcript) return;
     // Late chart renders and split-panel resizing change the transcript's height.
     // Keep following the end unless the reader has scrolled back.
     let follow = true;
@@ -169,7 +170,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
       setAway(!follow);
     };
     const resize = new ResizeObserver(() => { if (follow) pane.scrollTop = pane.scrollHeight; });
-    resize.observe(pane.firstElementChild);
+    resize.observe(transcript);
     resize.observe(pane);
     pane.addEventListener("scroll", track);
     pane.scrollTop = pane.scrollHeight;

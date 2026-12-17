@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 // One composer per window. Only its validated PCM crosses the preload boundary.
 export function createDictation(dist: string) {
-  const executable = join(dist, "electron-main", "nullwright-dictation");
+  // execFile must launch the signed helper outside Electron's ASAR archive.
+  const executable = join(dist.replace(/([\\/])app\.asar([\\/])/, "$1app.asar.unpacked$2"), "electron-main", "nullwright-dictation");
   const available = process.platform === "darwin" && existsSync(executable);
   let active: ChildProcess | undefined;
 

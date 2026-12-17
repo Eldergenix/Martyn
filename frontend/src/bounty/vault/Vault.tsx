@@ -178,7 +178,7 @@ export function Vault({ bridge, attach }: Props) {
             onChange={e => setDialog({ ...dialog, title: e.target.value })}/></label>
           <label>Markdown<textarea rows={10} required value={dialog.text} placeholder="Connect a page with [[Note title]]…"
             onChange={e => setDialog({ ...dialog, text: e.target.value })}/></label>
-          {dialog.file && <p>These edits stay in Nullwright. Future imports preserve your local copy.</p>}
+          {dialog.file && <p>These edits stay in Martyn. Future imports preserve your local copy.</p>}
         </>}
         {error && <p role="alert">{error}</p>}
         <div className="actions"><span className="spacer"/><button type="button" className="secondary" disabled={busy} onClick={close}>Cancel</button>

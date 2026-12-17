@@ -166,7 +166,7 @@ export function ThreadMenu({ chats, thread, bridge, edit, open, history, view, c
         <header><h1>{dialog}</h1><button type="button" disabled={saving} className="icon" aria-label="Close" onClick={dismiss}><X/></button></header>
         {dialog === "Delete" ? <p className="threadConfirm">Permanently delete “{title}” and its saved panels from this device? Forks and exported files will remain.</p>
           : <label>Public GitHub pull request<input name="url" autoFocus type="url" required placeholder="https://github.com/owner/repo/pull/123"/>
-            <small>Nullwright will check GitHub when you open this conversation. Only public pull requests are supported.</small></label>}
+            <small>Martyn will check GitHub when you open this conversation. Only public pull requests are supported.</small></label>}
         {notice && <p role="alert">{notice}</p>}
         <div className="actions"><button className="secondary" disabled={saving} type="button" onClick={dismiss}>{t("dialog.cancel")}</button>
           <button className={dialog === "Delete" ? "primary threadDelete" : "primary"} disabled={saving}>{saving ? "Working…" : dialog === "Delete" ? "Delete" : "Link"}</button></div>

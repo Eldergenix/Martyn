@@ -1,5 +1,5 @@
 import { SandboxHttpError, sandboxFetch, sandboxJson } from "./http.js";
-import type { ExecResult, SandboxAdapter, SandboxKey } from "./types.js";
+import type { CreateOptions, ExecResult, SandboxAdapter, SandboxKey } from "./types.js";
 
 // Daytona: control plane at app.daytona.io/api (Bearer key). Commands go to the
 // toolbox proxy URL the API reports for the sandbox. No snapshot is named, so
@@ -23,7 +23,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function create(key: SandboxKey, options: { internet: boolean; minutes: number }, signal: AbortSignal): Promise<string> {
+async function create(key: SandboxKey, options: CreateOptions, signal: AbortSignal): Promise<string> {
   const minutes = Math.max(1, Math.round(options.minutes));
   // ttlMinutes is a hard wall-clock cap; autoStopInterval stops it sooner when idle.
   const body = await sandboxJson(NAME, API + "/sandbox", {
@@ -32,11 +32,13 @@ async function create(key: SandboxKey, options: { internet: boolean; minutes: nu
   }, signal);
   const id = typeof body.id === "string" ? body.id : "";
   if (!id) throw new Error(NAME + " did not return a sandbox ID.");
+  options.onAllocated?.(id);
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const info = attempt === 0 && body.state === "started" ? body
       : await sandboxJson(NAME, sandboxUrl(id), { headers: headers(key) }, signal);
     if (info.state === "started") return id;
     if (info.state === "error" || info.state === "build_failed") throw new Error(NAME + " could not start the sandbox.");
+    signal.throwIfAborted();
     await delay(1000, signal);
   }
   throw new Error(NAME + " sandbox did not become ready in time.");

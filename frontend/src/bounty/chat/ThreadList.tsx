@@ -37,9 +37,16 @@ export function ThreadList({ chats, bridge, edit, open, history, active, history
   const [more, setMore] = useState<string[]>([]);
   const { byId, groups, pinned } = useMemo(() => {
     const rows = searchHistory(chats.threads, "", false);
+    const groups = new Map<string, Thread[]>();
+    for (const row of rows) {
+      if (row.pinned) continue;
+      const group = groups.get(row.projectId);
+      if (group) group.push(row);
+      else groups.set(row.projectId, [row]);
+    }
     return {
       byId: new Map(chats.threads.map(row => [row.id, row])),
-      groups: Map.groupBy(rows.filter(row => !row.pinned), row => row.projectId),
+      groups,
       pinned: rows.filter(row => row.pinned),
     };
   }, [chats.threads]);

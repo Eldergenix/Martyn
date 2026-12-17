@@ -2,8 +2,19 @@ import type { NullwrightBridge } from "../shared/nullwright.js";
 
 export function exposeNullwright() {
   const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
-  const bridge: NullwrightBridge = {
+  const workspace = {
     platform: process.platform,
+    checkUpdate: () => ipcRenderer.invoke("nullwright:checkUpdate"),
+    downloadUpdate: version => ipcRenderer.invoke("nullwright:downloadUpdate", version),
+    onUpdateProgress: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, percent: number) => listener(percent);
+      ipcRenderer.on("nullwright:updateProgress", receive);
+      return () => { ipcRenderer.removeListener("nullwright:updateProgress", receive); };
+    },
+    sandboxSample: provider => ipcRenderer.invoke("nullwright:sandboxSample", provider),
+    sandboxKeys: change => ipcRenderer.invoke("nullwright:sandboxKeys", change),
+    revokeApproval: id => ipcRenderer.invoke("nullwright:revokeApproval", id),
+    approvalGrants: () => ipcRenderer.invoke("nullwright:approvalGrants"),
     chatFolder: (scope, action) => ipcRenderer.invoke("nullwright:chatFolder", scope, action),
     branchFiles: source => ipcRenderer.invoke("nullwright:branchFiles", source),
     branchCommits: source => ipcRenderer.invoke("nullwright:branchCommits", source),
@@ -30,26 +41,10 @@ export function exposeNullwright() {
     importVault: repo => ipcRenderer.invoke("nullwright:importVault", repo),
     pullRequest: url => ipcRenderer.invoke("nullwright:pullRequest", url),
     pullChanges: url => ipcRenderer.invoke("nullwright:pullChanges", url),
+    openTerminal: () => ipcRenderer.invoke("nullwright:openTerminal"),
     openPullRequest: url => ipcRenderer.invoke("nullwright:openPullRequest", url),
     listResources: endpoint => ipcRenderer.invoke("nullwright:listResources", endpoint),
     readResource: (endpoint, uri) => ipcRenderer.invoke("nullwright:readResource", endpoint, uri),
-    artexStatus: () => ipcRenderer.invoke("nullwright:artexStatus"),
-    artexConnect: (url, credentials) => ipcRenderer.invoke("nullwright:artexConnect", url, credentials),
-    artexDisconnect: () => ipcRenderer.invoke("nullwright:artexDisconnect"),
-    artexTasks: () => ipcRenderer.invoke("nullwright:artexTasks"),
-    artexFindings: taskId => ipcRenderer.invoke("nullwright:artexFindings", taskId),
-    artexReport: taskId => ipcRenderer.invoke("nullwright:artexReport", taskId),
-    artexCreateTask: draft => ipcRenderer.invoke("nullwright:artexCreateTask", draft),
-    artexRetest: (findingId, notes) => ipcRenderer.invoke("nullwright:artexRetest", findingId, notes),
-    artexCoverage: taskId => ipcRenderer.invoke("nullwright:artexCoverage", taskId),
-    artexSurface: taskId => ipcRenderer.invoke("nullwright:artexSurface", taskId),
-    artexExploration: taskId => ipcRenderer.invoke("nullwright:artexExploration", taskId),
-    artexOpen: () => ipcRenderer.invoke("nullwright:artexOpen"),
-    artexSetup: () => ipcRenderer.invoke("nullwright:artexSetup"),
-    artexSetupState: () => ipcRenderer.invoke("nullwright:artexSetupState"),
-    artexServer: action => ipcRenderer.invoke("nullwright:artexServer", action),
-    artexModel: () => ipcRenderer.invoke("nullwright:artexModel"),
-    artexSetModel: draft => ipcRenderer.invoke("nullwright:artexSetModel", draft),
     viewer: action => ipcRenderer.invoke("nullwright:viewer", action),
     exportArtifact: (title, content, format) => ipcRenderer.invoke("nullwright:exportArtifact", title, content, format),
     onViewerState: listener => {
@@ -65,7 +60,6 @@ export function exposeNullwright() {
       return () => { ipcRenderer.removeListener("nullwright:deviceCode", show); };
     },
     connections: () => ipcRenderer.invoke("nullwright:connections"),
-    sandboxKeys: change => ipcRenderer.invoke("nullwright:sandboxKeys", change),
     configure: (provider, key, namespace, options, requiredModel) => ipcRenderer.invoke("nullwright:configure", provider, key, namespace, options, requiredModel),
     findSkill: query => ipcRenderer.invoke("nullwright:findSkill", query),
     sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
@@ -87,8 +81,28 @@ export function exposeNullwright() {
       }
     },
     cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),
-    approvalGrants: () => ipcRenderer.invoke("nullwright:approvalGrants"),
-    revokeApproval: id => ipcRenderer.invoke("nullwright:revokeApproval", id),
+    proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
+    exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
+  } satisfies Partial<NullwrightBridge>;
+  const bridge = {
+    ...workspace,
+    artexStatus: () => ipcRenderer.invoke("nullwright:artexStatus"),
+    artexConnect: (url, credentials) => ipcRenderer.invoke("nullwright:artexConnect", url, credentials),
+    artexDisconnect: () => ipcRenderer.invoke("nullwright:artexDisconnect"),
+    artexTasks: () => ipcRenderer.invoke("nullwright:artexTasks"),
+    artexFindings: taskId => ipcRenderer.invoke("nullwright:artexFindings", taskId),
+    artexReport: taskId => ipcRenderer.invoke("nullwright:artexReport", taskId),
+    artexCreateTask: draft => ipcRenderer.invoke("nullwright:artexCreateTask", draft),
+    artexRetest: (findingId, notes) => ipcRenderer.invoke("nullwright:artexRetest", findingId, notes),
+    artexCoverage: taskId => ipcRenderer.invoke("nullwright:artexCoverage", taskId),
+    artexSurface: taskId => ipcRenderer.invoke("nullwright:artexSurface", taskId),
+    artexExploration: taskId => ipcRenderer.invoke("nullwright:artexExploration", taskId),
+    artexOpen: () => ipcRenderer.invoke("nullwright:artexOpen"),
+    artexSetup: () => ipcRenderer.invoke("nullwright:artexSetup"),
+    artexSetupState: () => ipcRenderer.invoke("nullwright:artexSetupState"),
+    artexServer: action => ipcRenderer.invoke("nullwright:artexServer", action),
+    artexModel: () => ipcRenderer.invoke("nullwright:artexModel"),
+    artexSetModel: draft => ipcRenderer.invoke("nullwright:artexSetModel", draft),
     stopAgentControl: () => ipcRenderer.invoke("nullwright:stopAgentControl"),
     onAgentActivity: listener => {
       const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/agentControl.js").AgentActivity | undefined) => listener(value);
@@ -97,8 +111,6 @@ export function exposeNullwright() {
       void ipcRenderer.invoke("nullwright:agentActivity").then(listener, () => undefined);
       return () => { ipcRenderer.removeListener("nullwright:agentActivity", receive); };
     },
-    proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
-    exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
     obliterations: () => ipcRenderer.invoke("nullwright:obliterations"),
     obliterate: repo => ipcRenderer.invoke("nullwright:obliterate", repo),
     cancelObliteration: repo => ipcRenderer.invoke("nullwright:cancelObliteration", repo),
@@ -107,6 +119,6 @@ export function exposeNullwright() {
       ipcRenderer.on("nullwright:obliteration", receive);
       return () => { ipcRenderer.removeListener("nullwright:obliteration", receive); };
     },
-  };
+  } satisfies NullwrightBridge;
   contextBridge.exposeInMainWorld("nullwright", bridge);
 }

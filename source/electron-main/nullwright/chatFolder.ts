@@ -66,7 +66,10 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
       if (!result.branches.length) result.issue = "No local branches with commits";
     } catch (e) {
       const message = (e as Error).message;
-      result.issue = /not a git repository/i.test(message) ? "Not a Git repository" : "Couldn’t read local branches";
+      const unsupported = /unknown (?:option|switch)[^\n]*no-lazy-fetch/i.test(message);
+      result.issue = unsupported || (e as NodeJS.ErrnoException).code === "ENOENT"
+        ? "Local branch browsing requires Git 2.45 or later"
+        : /not a git repository/i.test(message) ? "Not a Git repository" : "Couldn’t read local branches";
     }
     return result;
   }
@@ -100,12 +103,13 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
       const fields = log.split("\0");
       const commits: Commit[] = [];
       for (let i = 0; i < fields.length - 1;) {
-        if (fields[i++] !== "" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(fields[i])) throw new Error("Invalid Git history.");
-        const sha = fields[i++], date = Number(fields[i++]) * 1000, title = fields[i++];
+        const separator = fields[i++], sha = fields[i++], date = Number(fields[i++]) * 1000, title = fields[i++];
+        if (separator !== "" || !sha || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(sha) ||
+            !Number.isFinite(date) || title === undefined) throw new Error("Invalid Git history.");
         const files: ChangedFile[] = [];
         while (fields[i]) {
-          const stat = /^\n?(\d+|-)\t(\d+|-)\t([\s\S]+)$/.exec(fields[i++]);
-          if (!stat) throw new Error("Invalid Git change counts.");
+          const stat = /^\n?(\d+|-)\t(\d+|-)\t([\s\S]+)$/.exec(fields[i++]!);
+          if (!stat?.[3]) throw new Error("Invalid Git change counts.");
           files.push({ path: stat[3], added: Number(stat[1]) || 0, removed: Number(stat[2]) || 0, binary: stat[1] === "-" });
         }
         commits.push({ sha, title, date, files });

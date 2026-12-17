@@ -27,11 +27,14 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const records = useRef(new Map<string, Thread>());
   const swarms = useRef(new Map<string, AbortController>());
+  const deleting = useRef(new Set<string>());
+  const revisions = useRef(new Map<string, number>());
   const stopping = useRef(new Set<string>());
   const thread = threads.find(t => t.id === currentId);
   const project = projects.find(p => p.id === projectId);
   const draft = drafts[currentId] ?? "";
   const viewing = useRef("");
+  const selected = useRef("");
 
   useLayoutEffect(() => {
     viewing.current = visible ? currentId : "";
@@ -61,6 +64,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
   // depend on a debounce timer or an asynchronous unload callback.
   function changeDraft(value: string) {
     if (!currentId) return;
+    if (deleting.current.has(currentId)) return;
+    revisions.current.set(currentId, (revisions.current.get(currentId) ?? 0) + 1);
     setDrafts(old => ({ ...old, [currentId]: value }));
     try {
       if (value) localStorage.setItem(draftTextKey(currentId), value);
@@ -79,6 +84,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       if (!target) localStorage.setItem(key, id);
       localStorage.setItem(lastChat, target?.id ?? "new:" + group);
     } catch { setIssue("Couldn't remember the active chat on this device."); }
+    selected.current = id;
     setCurrentId(id);
     if (!restoring && target?.unread) update(id, { unread: false });
     if (!target && !keepPermission) setNewPermission("Manual");
@@ -90,12 +96,13 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     setThreads(Array.from(records.current.values()));
   }
   function save(record: Thread) {
+    if (deleting.current.has(record.id)) return Promise.reject(new Error("Deleting chat"));
     publish(record);
     return persist(record);
   }
   function update(id: string, patch: Partial<Omit<Thread, "turns" | "id" | "updated">>) {
     const current = records.current.get(id);
-    if (!current) return;
+    if (!current || deleting.current.has(id)) return;
     if (id === currentId && patch.projectId !== undefined) setProjectId(patch.projectId);
     void save({ ...current, ...patch }).catch(() => setIssue("Chat changes could not be saved on this device."));
   }
@@ -109,16 +116,19 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
   }
   async function remove(id: string) {
     const source = records.current.get(id);
-    if (!source || source.turns.some(turn => turn.status === "pending")) return;
-    await deleteThread(id);
-    localStorage.removeItem(draftTextKey(id));
+    if (!source || deleting.current.has(id) || source.turns.some(turn => turn.status === "pending")) return;
+    deleting.current.add(id);
+    try { await deleteThread(id); }
+    finally { deleting.current.delete(id); }
+    revisions.current.delete(id);
     records.current.delete(id);
     setThreads(Array.from(records.current.values()));
     setDrafts(old => { const next = { ...old }; delete next[id]; return next; });
-    const reservation = draftIdKey(source.projectId);
-    if (localStorage.getItem(reservation) === id) localStorage.removeItem(reservation);
-    if (id === currentId) open(undefined, source.projectId);
     try {
+      localStorage.removeItem(draftTextKey(id));
+      const reservation = draftIdKey(source.projectId);
+      if (localStorage.getItem(reservation) === id) localStorage.removeItem(reservation);
+      if (selected.current === id) open(undefined, source.projectId);
       localStorage.removeItem("nullwright:branch:" + id);
       await Promise.all([forgetThreadPanels(id), bridge.chatFolder("thread-" + id, "forget")]);
     }
@@ -176,7 +186,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         JSON.stringify(resume.sources) !== JSON.stringify(options.sources)))
       throw new Error("This review changed. Reopen the conversation before continuing.");
     const prompt = resume?.prompt ?? draft.trim();
-    if (!prompt || !ready) return;
+    if (!prompt || !ready || deleting.current.has(currentId)) return;
+    const sentRevision = revisions.current.get(currentId);
     const proofreading = !chatProviders.includes(model.provider);
     if (proofreading && (prompt.length > summaryLimit || options.kind !== "Chat" || options.skill))
       throw new Error("This model can only proofread a short summary.");
@@ -205,14 +216,15 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     try {
       await pending;
     } catch {
-      if (!resume) setDrafts(old => old[currentId] ? old : { ...old, [currentId]: draft });
+      if (!resume && sentRevision === revisions.current.get(currentId)) setDrafts(old => ({ ...old, [currentId]: draft }));
       await finish(next.id, turn.id, { status: "failed", detail: "Couldn't save the message. It wasn't sent." });
       stopping.current.delete(turn.id);
       return;
     }
     // The pending message is durable. Do not erase a newer follow-up.
     try {
-      if (!resume && localStorage.getItem(draftTextKey(currentId)) === draft) localStorage.removeItem(draftTextKey(currentId));
+      if (!resume && sentRevision === revisions.current.get(currentId) && localStorage.getItem(draftTextKey(currentId)) === draft)
+        localStorage.removeItem(draftTextKey(currentId));
     } catch { setIssue("Couldn’t clear the saved draft. It may reappear when you reopen the chat."); }
     try {
       if (stopping.current.has(turn.id)) throw new Error("Stopped before delivery.");

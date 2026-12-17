@@ -1,4 +1,4 @@
-// The twelve rounded bars of nullwright.svg, centred for the metal renderer.
+// The twelve rounded bars of martyn.svg, centred for the metal renderer.
 export const markExtent = 120;
 export const markPath = `
   M-26.76 -47.6H26.76a3.42 3.42 0 0 1 0 6.84H-26.76a3.42 3.42 0 0 1 0 -6.84Z
