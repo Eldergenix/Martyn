@@ -27,17 +27,29 @@ const runId = { type: "string", description: "The scan_id of a running scan or t
  * Security scans for every reply: find, record and fix vulnerabilities in a repository, web
  * app or folder. Starting a scan asks the user; reading stays inside that scan's target.
  */
+const fullId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Which reply claimed each Findings-page run, per center. */
+const claims = new WeakMap<SecurityCenter, Map<string, object>>();
+
 export function securityTools(options: { center: SecurityCenter; confirm: Confirm; agent: string }): AgentTools {
   const { center, confirm, agent } = options;
   const started = new Set<string>();
   const drafted = new Set<string>();
-  // A reply may use a run it started, or one the Findings page handed to its own chat. Models are
-  // only shown short ids for other runs, so one chat can't borrow another reply's read access.
+  // A reply may use a run it started, or a run the Findings page queued in a chat of its own. That
+  // run's full id appears only in its own chat's prompt (models elsewhere see short ids), and the
+  // first reply to present it claims it, so no other reply can borrow the read access.
+  const me = {};
   const mine = (id: string) => {
+    if (!fullId.test(id)) throw new Error("Use the full scan_id or fix_id this reply was given.");
     if (started.has(id) || drafted.has(id)) return;
     let run: { chatId?: string } | undefined;
     try { run = center.scan(id); } catch { try { run = center.fix(id); } catch { run = undefined; } }
-    if (run && !run.chatId) throw new Error("Run " + shortId(id) + " belongs to another reply. Use the scan_id or fix_id this reply was given.");
+    if (!run) throw new Error("No scan or fix has the id " + JSON.stringify(id) + ". Use the scan_id or fix_id you were given.");
+    let owners = claims.get(center);
+    if (!owners) claims.set(center, owners = new Map());
+    const owner = owners.get(id);
+    if (!run.chatId || (owner && owner !== me)) throw new Error("Run " + shortId(id) + " belongs to another reply. Use the scan_id or fix_id this reply was given.");
+    owners.set(id, me);
   };
   return {
     tools: [{

@@ -308,6 +308,19 @@ test("a reply can't read another reply's run, and preparing a fix asks first", a
   assert.match(await other.call("security_read_file", { run_id: fixId, path: "src/db.ts" }), /belongs to another reply/);
   assert.doesNotMatch(await other.call("security_get_finding", { finding_id: finding.id }), new RegExp(fixId));
   assert.match(await first.call("security_finish_scan", { scan_id: scanId, summary: "Covered src." }), /completed/);
+  // Short ids, which models do see, never open a run.
+  assert.match(await first.call("security_propose_fix", { fix_id: fixId.slice(0, 8), summary: "x", patch: "" }), /full scan_id or fix_id/);
   await first.close();
   await other.close();
+
+  // A Findings-page run belongs to the first reply that uses its id; no other reply can take it over.
+  const page = await security.startScan({ targetId: finding.targetId, model: "Page", modelId: "m1", trigger: "on demand", initiatedBy: "You" });
+  const pageReply = securityTools({ center: security, confirm: async () => true, agent: "Page" });
+  const intruder = securityTools({ center: security, confirm: async () => true, agent: "Intruder" });
+  assert.match(await pageReply.call("security_read_file", { run_id: page.id, path: "src/db.ts" }), /SELECT/);
+  assert.match(await intruder.call("security_read_file", { run_id: page.id, path: "src/db.ts" }), /belongs to another reply/);
+  assert.match(await intruder.call("security_read_file", { run_id: "0".repeat(8) + "-0000-4000-8000-" + "0".repeat(12), path: "src/db.ts" }), /No scan or fix/);
+  assert.match(await pageReply.call("security_finish_scan", { scan_id: page.id, summary: "Done." }), /completed/);
+  await pageReply.close();
+  await intruder.close();
 });
