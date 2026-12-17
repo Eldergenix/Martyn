@@ -35,7 +35,12 @@ html[data-theme=dark] .nw.nwWindow .artifactPanel { background: #181818; --surfa
   flex-basis: 45px; height: 45px; border-bottom: 1px solid light-dark(var(--line), #2b2b2b);
   padding-inline-end: 8px; background: light-dark(var(--surface), #181818);
 }
-.nw .bar .panelAction { width: 28px; height: 28px; border-radius: 50%; margin-inline-start: 4px; color: light-dark(var(--fg), #fff); }
+.nw .workspaceActions { display: flex; align-items: center; flex: none; gap: 6px; }
+.nw .workspaceActions .threadTip { -webkit-app-region: no-drag; }
+.nw .workspaceActions .panelAction { width: 28px; height: 28px; border-radius: 50%; color: light-dark(var(--fg), #fff); }
+.nw .workspaceActions .panelAction:is(:hover:enabled,[aria-expanded=true]) {
+  background: light-dark(#1a1c1f0d, #ffffff14); color: light-dark(var(--fg), #fff);
+}
 .nw .bar .panelAction svg { stroke-width: 1.55; }
 .nw .bar .panelAction svg:not(.lucide) { stroke-width: 1; }
 .nw .bar .toast { -webkit-app-region: no-drag; }
