@@ -46,8 +46,10 @@ async function world(t, options = {}) {
       if (args[0] === "info") return { code: running ? 0 : 1, output: running ? "27.0" : "Cannot connect" };
       if (args[0] === "compose" && args[1] === "version") return { code: 0, output: "v2.30" };
       if (args[0] === "image") return { code: options.imagesPresent ? 0 : 1, output: "" };
+      // The panel's environment, which holds secrets; only the sandbox line matters.
+      if (args[0] === "inspect") return { code: 0, output: "POSTGRES_PASSWORD=x\nARTEX_SANDBOX=" + (options.sandboxOff ? "off" : "required") + "\n" };
       const verb = args.slice(5).filter(a => !a.startsWith("--") && a !== "build-only")[0];
-      if (verb === "ps") return { code: 0, output: up ? "c0ffee\n" : "" };
+      if (verb === "ps") return { code: 0, output: up && !(options.noRunner && args.includes("artex-runner")) ? "c0ffee\n" : "" };
       if (verb === "pull") { onLine?.("artex Pulling"); onLine?.("token in a line " + token); return { code: 0, output: "" }; }
       if (verb === "up") {
         if (options.portTaken) return { code: 1, output: "Error: Bind for 127.0.0.1:8787 failed: port is already allocated" };
@@ -97,7 +99,8 @@ test("Connect installs the pinned release, starts it, creates the account and si
   assert.deepEqual(await readFile(join(w.dir, "artex-server", "docker-compose.yml")), compose);
   const verbs = w.calls.filter(c => c.args[0] === "compose" && c.args[1] === "-p").map(c => c.args.slice(5).join(" "));
   // The "is it ours" check runs only when something already answers on 8787.
-  assert.deepEqual(verbs, ["--profile build-only pull", "up -d", "logs --no-color --no-log-prefix artex"]);
+  assert.deepEqual(verbs, ["--profile build-only pull", "up -d", "ps -q artex", "ps --status running -q artex-runner",
+    "logs --no-color --no-log-prefix artex"]);
   assert.ok(w.calls.filter(c => c.args[1] === "-p").every(c => c.args[2] === "nullwright-artex"));
 
   // Containers get only what Compose needs, never Nullwright's own keys.
@@ -107,6 +110,10 @@ test("Connect installs the pinned release, starts it, creates the account and si
   assert.equal(env.ARTEX_BIND_ADDR, "127.0.0.1");
   assert.match(env.ARTEX_RUNNER_TOKEN, /^[0-9a-f]{64}$/);
   assert.ok(env.POSTGRES_PASSWORD.length >= 24);
+  // Isolation is pinned, so a .env file in the install folder cannot turn the task sandbox off or widen workers.
+  assert.equal(env.ARTEX_SANDBOX, "required");
+  for (const name of ["ARTEX_UNTRUSTED_BOUNDARY", "ARTEX_SHARED_BROWSER", "ARTEX_WORKER_EXTRA_BINDS", "ARTEX_WORKER_EXTRA_BIND_ROOTS",
+    "ARTEX_WORKER_KVM", "ARTEX_ADB_ENDPOINTS"]) assert.equal(env[name], "", name);
 
   // The account uses the printed setup token and a generated password that is saved only encrypted.
   assert.equal(w.seen.init.length, 1);
@@ -162,7 +169,7 @@ test("An installed server starts again, and stopping leaves Docker alone when it
   await w.server.stop();
   await w.server.resume();
   const verbs = w.calls.filter(c => c.args[1] === "-p").map(c => c.args.slice(5).join(" "));
-  assert.deepEqual(verbs.slice(-2), ["stop", "up -d"]);
+  assert.deepEqual(verbs.slice(-4), ["stop", "up -d", "ps -q artex", "ps --status running -q artex-runner"]);
 
   const idle = await world(t, { dockerStopped: true, dockerStartable: false });
   await assert.rejects(idle.server.stop(), /not set up by Nullwright/);
@@ -246,4 +253,22 @@ test("ARTEX's model is read and set through its API, and the key never comes bac
   await assert.rejects(artex.setModel({ provider: "ollama", model: "llama" }), /Choose a model provider/);
   await assert.rejects(artex.setModel({ provider: "openai", model: "gpt", baseUrl: "file:///etc" }), /http:\/\/ or https:\/\//);
   assert.equal(sent.length, 1);
+});
+
+test("ARTEX is stopped, not used, when it starts without its task sandbox", async t => {
+  for (const [option, reason] of [["sandboxOff", /without its task sandbox/], ["noRunner", /sandbox runner is not running/]]) {
+    await t.test(option, async t => {
+      const w = await world(t, { [option]: true });
+      const signedIn = [];
+      const state = await finish(w.server, async password => signedIn.push(password));
+      assert.equal(state.state, "failed");
+      assert.match(state.detail, reason);
+      // Stopped before the account is created or anyone signs in, and the panel's secrets never reach the log.
+      const verbs = w.calls.filter(c => c.args[1] === "-p").map(c => c.args.slice(5).join(" "));
+      assert.equal(verbs.at(-1), "stop");
+      assert.deepEqual(signedIn, []);
+      assert.equal(w.seen.init.length, 0);
+      assert.ok(state.log.every(line => !line.includes("POSTGRES_PASSWORD")));
+    });
+  }
 });

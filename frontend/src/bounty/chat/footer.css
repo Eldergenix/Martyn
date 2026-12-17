@@ -105,3 +105,20 @@
 .nw .severityGroup summary svg { height: 13px; width: 13px; color: var(--muted); }
 .nw .severityGroup[open] summary svg { transform: rotate(90deg); }
 .nw .usageCard .severityGroup button { padding-inline-start: 22px; font-size: 12.5px; }
+/* The model picker sits in this row, below the composer. */
+.nw .composerFooter > .picker { flex: 0 1 auto; min-width: 0; max-width: min(34%, 260px); }
+.nw .composerFooter .picker .mpTrigger {
+  max-width: 100%; height: 24px; min-height: 24px; padding: 0 7px; border-radius: 7px; gap: 5px;
+  font-size: 12.5px; font-weight: 450;
+}
+.nw .composerFooter .picker .mpTrigger svg { width: 13px; height: 13px; }
+@media (max-width: 640px) {
+  .nw .composerFooter .picker .mpTrigger :is(.mpEffortValue, .modelCVP) { display: none; }
+}
+/* The bug icon takes the color of the most severe current finding. */
+.nw .composerFooter .findingIcon { display: inline-flex; align-items: center; gap: 4px; }
+.nw .composerFooter .findingIcon[data-tone=Critical] { color: #ee4c56; }
+.nw .composerFooter .findingIcon[data-tone=High] { color: #fa792c; }
+.nw .composerFooter .findingIcon[data-tone=Medium] { color: #f6bb4f; }
+.nw .composerFooter .findingIcon[data-tone=Low] { color: #939bad; }
+.nw .composerFooter .findingIcon[data-tone=Info] { color: #538ddf; }

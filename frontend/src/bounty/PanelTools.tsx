@@ -186,7 +186,7 @@ export function PanelLauncher({ dock, tab, thread, scope, threadId, visible, art
         <div className="panelSection">Open
           <ActionMenu label="More options" icon={<Ellipsis/>}>
             <button role="menuitem" onClick={() => dock.add({ kind: "new" })}><Plus/>New tab</button>
-            {(["browser", "pdf", "artifact", "reports", "tasks", "activity"] as const).map(kind => {
+            {(["browser", "pdf", "artifact", "reports", "tasks", "activity", "findings"] as const).map(kind => {
               const { Icon, label } = panes[kind];
               return <button key={kind} role="menuitem" onClick={() => open({ kind })}><Icon/>{label}</button>;
             })}
@@ -199,9 +199,8 @@ export function PanelLauncher({ dock, tab, thread, scope, threadId, visible, art
         </div>
         <div className="panelTiles">
           {(["sideChat", "terminal", "changes", "page"] as const).map(kind => {
-            const label = kind === "terminal" ? "Terminal" : panes[kind].label;
-            return <button key={kind} title={kind === "terminal" ? "Open system terminal" : label}
-              onClick={() => kind === "terminal" ? bridge.openTerminal().catch(e => setIssue(message(e))) : open({ kind })}>
+            const label = panes[kind].label;
+            return <button key={kind} title={label} onClick={() => open({ kind })}>
               <ShortcutIcon kind={kind}/>{label}
             </button>;
           })}

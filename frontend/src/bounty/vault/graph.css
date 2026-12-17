@@ -1,5 +1,5 @@
 .nw .vault.graphMode {
-  --v-canvas: light-dark(#fff, #1e1e1e);
+  --v-canvas: light-dark(var(--surface), oklch(.191 0 0)); /* same as the other pages */
   --v-panel: light-dark(#f6f6f6, #262626);
   --v-border: light-dark(#e3e3e3, #3f3f3f);
   --v-text: light-dark(#222, #dadada);
@@ -11,12 +11,16 @@
   --v-accent: light-dark(#7c3aed, #a78bfa);
   padding: 0; background: var(--v-canvas); color: var(--v-text);
 }
-.nw .graphMode .v-bar { min-height: 44px; padding: 0 12px 0 16px; gap: 3px; border-bottom: 1px solid var(--v-border); }
+.nw .graphMode .v-bar { min-height: 44px; padding: 0 12px 0 16px; gap: 3px; border-bottom: 1px solid color-mix(in srgb, var(--v-border) 50%, transparent); }
 .nw .graphMode .v-bar h1 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 520; letter-spacing: 0; }
-.nw .graphMode .v-bar button {
+.nw .graphMode .v-bar button:not(.primary, .secondary) {
   background: none; box-shadow: none; color: var(--v-note); border-radius: 5px; gap: 5px; padding-inline: 7px;
 }
-.nw .graphMode .v-bar button:hover { background: var(--v-panel); color: var(--v-text); }
+.nw .graphMode .v-bar button:not(.primary, .secondary):hover { background: var(--v-panel); color: var(--v-text); }
+/* Import and New note: text only, no fill or border, sized to the header. */
+.nw .v-bar button.v-text { background: transparent; border: 0; box-shadow: none; color: var(--v-note);
+  min-height: 26px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 500; }
+.nw .v-bar button.v-text:hover:not(:disabled) { background: var(--v-panel); color: var(--v-text); }
 .nw .graphMode .v-status { padding: 6px 16px; margin: 0; }
 .nw .v-graph { flex: 1; position: relative; overflow: hidden; user-select: none; }
 .nw .v-graph > svg.v-map {

@@ -175,10 +175,12 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     const latest = records.current.get(id);
     if (latest) publish({ ...latest, turns: latest.turns.map(t => t.id === turnId ? result : t) });
   }
-  async function send(model: Model, options: RequestOptions) {
+  /** Sends the draft of the open chat, or with `wake`, a monitor's prompt to another chat without touching any draft. */
+  async function send(model: Model, options: RequestOptions, wake?: { threadId: string; prompt: string }) {
+    const chatId = wake?.threadId ?? currentId;
     const effort = modelEffort(model);
     const review = options.kind === "Research" ? options.reviewPapers : undefined;
-    const resume = options.resumeId ? records.current.get(currentId)?.turns.at(-1) : undefined;
+    const resume = options.resumeId ? records.current.get(chatId)?.turns.at(-1) : undefined;
     if (review && review.journal.readerKey !== readerKey(model, effort))
       throw new Error("Model settings changed. Review the call count again.");
     if (options.resumeId && review && (!resume || resume.id !== options.resumeId || options.permission === "Plan" ||
@@ -189,15 +191,15 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (options.resumeId && !review && (!resume || resume.id !== options.resumeId || options.kind !== "Chat" ||
         options.permission === "Plan" || options.skill || !resumableTools(resume)))
       throw new Error("This reply changed. Send the message again.");
-    const prompt = resume?.prompt ?? draft.trim();
-    if (!prompt || !ready || deleting.current.has(currentId)) return;
-    const sentRevision = revisions.current.get(currentId);
+    const prompt = resume?.prompt ?? (wake ? wake.prompt : draft.trim());
+    if (!prompt || !ready || deleting.current.has(chatId)) return;
+    const sentRevision = revisions.current.get(chatId);
     const proofreading = !chatProviders.includes(model.provider);
     if (proofreading && (prompt.length > summaryLimit || options.kind !== "Chat" || options.skill))
       throw new Error("This model can only proofread a short summary.");
     const content = proofreading ? prompt : requestText(review ? "" : prompt, options);
-    const current: Thread = records.current.get(currentId) ?? {
-      id: currentId, projectId, turns: [], updated: Date.now(), pinned: false,
+    const current: Thread = records.current.get(chatId) ?? {
+      id: chatId, projectId, turns: [], updated: Date.now(), pinned: false,
       archived: false, title: prompt.replace(/\s+/g, " ").slice(0, 70), modelId: model.id,
     };
     if (current.archived || current.turns.at(-1)?.status === "pending") return;
@@ -213,22 +215,22 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(),
       turns: [...(resume ? current.turns.slice(0, -1) : current.turns), turn] };
     const pending = save(next);
-    if (!resume) {
-      setDrafts(old => ({ ...old, [currentId]: "" }));
+    if (!resume && !wake) {
+      setDrafts(old => ({ ...old, [chatId]: "" }));
       open(next);
     }
     try {
       await pending;
     } catch {
-      if (!resume && sentRevision === revisions.current.get(currentId)) setDrafts(old => ({ ...old, [currentId]: draft }));
+      if (!resume && !wake && sentRevision === revisions.current.get(chatId)) setDrafts(old => ({ ...old, [chatId]: draft }));
       await finish(next.id, turn.id, { status: "failed", detail: "Couldn't save the message. It wasn't sent." });
       stopping.current.delete(turn.id);
       return;
     }
     // The pending message is durable. Do not erase a newer follow-up.
     try {
-      if (!resume && sentRevision === revisions.current.get(currentId) && localStorage.getItem(draftTextKey(currentId)) === draft)
-        localStorage.removeItem(draftTextKey(currentId));
+      if (!resume && !wake && sentRevision === revisions.current.get(chatId) && localStorage.getItem(draftTextKey(chatId)) === draft)
+        localStorage.removeItem(draftTextKey(chatId));
     } catch { setIssue("Couldn’t clear the saved draft. It may reappear when you reopen the chat."); }
     try {
       if (stopping.current.has(turn.id)) throw new Error("Stopped before delivery.");
@@ -259,7 +261,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       }
       const sourcesOnly = review?.journal.sourcesOnly;
       const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared);
-      const notes = sourcesOnly ? "" : project?.notes ?? "";
+      const chatProject = wake ? projects.find(p => p.id === current.projectId) : project;
+      const notes = sourcesOnly ? "" : chatProject?.notes ?? "";
       if (options.kind === "Swarm") {
         if (!options.swarm) throw new Error("Choose a sub-agent model and count.");
         const stop = new AbortController();
@@ -310,10 +313,15 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (swarm) { swarm.abort(); return; }
     void bridge.cancelChat(turn.id).catch(() => setIssue("Couldn't confirm the stop request."));
   }
+  /** The chat that contains a reply, such as the one that created a monitor. */
+  function threadOfTurn(turnId: string) {
+    for (const record of records.current.values()) if (record.turns.some(t => t.id === turnId)) return record;
+  }
+  function threadById(id: string) { return records.current.get(id); }
   const permission = thread ? thread.permission ?? "Manual" : newPermission;
   function setPermission(value: typeof permission) {
     if (thread) update(thread.id, { permission: value });
     else setNewPermission(value);
   }
-  return { currentId, permission, setPermission, ready, issue, threads, thread, projects, project, projectId, open, update, fork, remove, refreshPR, saveProject, chooseProject, draft, changeDraft, send, stop };
+  return { currentId, permission, setPermission, ready, issue, threads, thread, projects, project, projectId, open, update, fork, remove, refreshPR, saveProject, chooseProject, draft, changeDraft, send, stop, threadOfTurn, threadById };
 }

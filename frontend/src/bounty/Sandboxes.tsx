@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import {
   sandboxKeyFields, sandboxKeyProblem, sandboxProviders, type SandboxKeyChange, type SandboxKeyDates, type SandboxProvider, type SandboxSettingsBridge,
 } from "../../../source/shared/sandboxCredentials";
 import { message } from "./reports";
 import { ProviderLogo } from "./ProviderLogo";
+import { Button } from "./ui/Button";
 
 export function Sandboxes({ bridge }: { bridge: SandboxSettingsBridge }) {
   const [dates, setDates] = useState<SandboxKeyDates>();
@@ -50,7 +51,7 @@ export function Sandboxes({ bridge }: { bridge: SandboxSettingsBridge }) {
     <h1>Sandboxes</h1>
     <p>With a key saved here, agents can start throwaway cloud sandboxes on your account to run code. You approve each sandbox and whether it can reach the internet. It’s deleted when the reply ends. Keys are encrypted on this device, and saving one doesn’t contact the provider.</p>
     {!dates && (error ? <div className="row">
-      <p role="alert">{error}</p><button className="secondary" onClick={() => void update()}>Retry</button>
+      <p role="alert">{error}</p><Button size="small" icon={RefreshCw} onClick={() => void update()}>Retry</Button>
     </div> : <p role="status">Checking local keys…</p>)}
     {dates && <div className="group">
       <header className="actions">

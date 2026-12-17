@@ -206,7 +206,7 @@ export function ModelLibrary({ connections, bridge, sponsored, update, deploy, c
             step={field === "rank" ? 1 : "any"} placeholder="Any" value={limits[field]}
             onChange={e => { setLimits({ ...limits, [field]: e.target.value }); setLimit(40); }}/>
         </label>)}
-        <p>Scores use the selected BenchLM category. Costs use base rates per million tokens, the highest listed live rate on Hugging Face, or BenchLM list prices when needed. Missing values sort last and are excluded by limits.</p>
+        <p>Scores use the selected BenchLM category, or the share of Bug Hunt Bench’s 105 planted bugs fixed. Costs use base rates per million tokens, the highest listed live rate on Hugging Face, or BenchLM list prices when needed. Missing values sort last and are excluded by limits.</p>
       </div>}
       {rankings?.failed && <p role="status">BenchLM rankings could not refresh. Refresh the catalogs to retry.</p>}
       {issues.map(issue => <p role="alert" key={issue}>{issue}</p>)}

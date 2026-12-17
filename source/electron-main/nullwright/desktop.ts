@@ -1,10 +1,11 @@
 import { desktopUpdates, installerFor } from "./updates.js";
+import { randomUUID } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, nativeTheme, session, shell } from "electron";
 import { join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
-import { writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { clouds, type ChatLine } from "../../shared/nullwright.js";
 import { createPanelWindows } from "./panelWindows.js";
 import { createViewer, exportArtifact } from "./viewer.js";
@@ -31,8 +32,15 @@ import { hfRecipes } from "./hfEndpoints.js";
 import type { HFAction } from "../../shared/deployments.js";
 import { Obliterations } from "./obliteratus.js";
 import { Artex } from "./artex.js";
-import { ArtexServer, artexAdmin, artexRelease } from "./artexServer.js";
+import { ArtexServer, artexAdmin, artexRelease, desktopHost } from "./artexServer.js";
 import { artexAgentTools } from "./artexTools.js";
+import { Terminals } from "./terminal.js";
+import { Monitors, monitorTools } from "./monitors.js";
+import { SecurityCenter } from "./security/center.js";
+import { findingsCsv, parseFindingsFile } from "./security/importFile.js";
+import { securityTools } from "./security/tools.js";
+import { LeanRunner } from "./lean/runner.js";
+import { leanTools } from "./lean/tools.js";
 import { artexLocalUrl, type ArtexModelDraft, type ArtexSignIn, type ArtexTaskDraft } from "../../shared/artex.js";
 
 export function startNullwright(dist: string) {
@@ -151,9 +159,168 @@ export function startNullwright(dist: string) {
       if (win && !win.isDestroyed()) win.webContents.send("nullwright:agentActivity", activity);
     });
     const desktopBinary = desktopExecutable(dist);
+    // Watches URLs, repositories and folders, and wakes the chat that asked when one changes.
+    const monitors = new Monitors(app.getPath("userData"), {
+      changed: list => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:monitors", list); },
+      wake: wake => {
+        if (win && !win.isDestroyed()) win.webContents.send("nullwright:monitorWake", wake);
+        if (!Notification.isSupported()) return;
+        const note = new Notification({ title: "Monitor: " + wake.label, body: "It changed. Nullwright is starting a reply in its chat." });
+        note.on("click", () => { if (win && !win.isDestroyed()) { win.restore(); win.show(); win.focus(); } });
+        note.show();
+      },
+    });
+    void monitors.start();
+    app.on("before-quit", () => monitors.stop());
+    handle("monitors", () => monitors.list());
+    handle("checkMonitor", (id: string) => monitors.check(String(id)));
+    handle("pauseMonitor", (id: string, paused: boolean) => monitors.pause(String(id), paused === true));
+    handle("deleteMonitor", (id: string) => monitors.remove(String(id)));
+    // Set up by the user in Settings, so no approval dialog. Changes reply in a chat of its own.
+    handle("createMonitor", async (input: unknown) => {
+      const value = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+      await monitors.create({
+        kind: value.kind as "url", target: String(value.target ?? ""), instruction: String(value.instruction ?? ""),
+        ...typeof value.intervalMinutes === "number" && { intervalMinutes: value.intervalMinutes },
+        ...typeof value.label === "string" && { label: value.label },
+        origin: "chat:" + randomUUID(),
+      });
+      return monitors.list();
+    });
+    handle("monitorWakes", () => monitors.wakes());
+    handle("finishMonitorWake", (id: string, issue?: string) =>
+      monitors.finishWake(String(id), typeof issue === "string" && issue ? issue : undefined));
+    // Findings: scans of repositories, web apps and folders, their findings and proposed fixes.
+    const security = new SecurityCenter(app.getPath("userData"), {
+      changed: state => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:security", state); },
+      run: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:securityRun", run); },
+    });
+    void security.start();
+    // Lean 4 checks of findings, in a local offline container; the image is built on first use.
+    const lean = new LeanRunner(join(app.getPath("userData"), "lean-image"), desktopHost);
+    app.on("before-quit", () => security.stop());
+    const text = (value: unknown, limit = 4096) => typeof value === "string" ? value.slice(0, limit) : "";
+    handle("security", () => security.state());
+    handle("addSecurityTarget", (input: unknown) => {
+      const value = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+      return security.addTarget({ kind: value.kind as "url", target: text(value.target), label: text(value.label, 200), ref: text(value.ref, 200) });
+    });
+    handle("removeSecurityTarget", (id: unknown) => security.removeTarget(text(id)));
+    handle("chooseSecurityFolder", async () => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return undefined;
+      const picked = await dialog.showOpenDialog(owner, { title: "Choose a folder to scan", buttonLabel: "Choose", properties: ["openDirectory"] });
+      return picked.canceled || owner !== win ? undefined : picked.filePaths[0];
+    });
+    // Started by the user on the Findings page, so no approval dialog.
+    handle("startSecurityScan", (input: unknown) => {
+      const value = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+      return security.startScan({
+        targetId: text(value.targetId), modelId: text(value.modelId), model: text(value.model, 200) || "Model",
+        paths: Array.isArray(value.paths) ? value.paths.map(p => text(p, 1024)).filter(Boolean) : [],
+        trigger: "on demand", initiatedBy: "You",
+      });
+    });
+    handle("cancelSecurityScan", (id: unknown) => security.cancelScan(text(id)));
+    handle("updateFinding", async (id: unknown, change: unknown) => {
+      const value = (change && typeof change === "object" ? change : {}) as Record<string, unknown>;
+      await security.updateFinding(text(id), {
+        ...typeof value.status === "string" && { status: value.status as "new" },
+        ...(value.owner === "you" || value.owner === "unassigned") && { owner: value.owner },
+        note: text(value.note, 2000),
+      });
+    });
+    handle("generateFix", (input: unknown) => {
+      const value = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+      return security.createFix({ findingId: text(value.findingId), modelId: text(value.modelId), model: text(value.model, 200) || "Model" });
+    });
+    // Writes into the user's folder: confirmed here, in the main process, not only in the page.
+    handle("applyFix", async (id: unknown) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return;
+      const fix = security.fix(text(id));
+      const target = security.target(fix.targetId);
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message: "Apply this fix to " + target.label + "?",
+        detail: "Nullwright will change " + (fix.files?.length ?? 0) + " file" + (fix.files?.length === 1 ? "" : "s") + " in " + target.target + ":\n" +
+          (fix.files ?? []).slice(0, 12).join("\n") + "\n\nCommit or back up your work first; this can't be undone from Nullwright.",
+        buttons: ["Cancel", "Apply fix"], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (result.response !== 1 || owner !== win || owner.isDestroyed()) return;
+      await security.applyFix(fix.id);
+    });
+    handle("discardFix", (id: unknown) => security.discardFix(text(id)));
+    handle("saveFixPatch", async (id: unknown) => {
+      const owner = win;
+      const fix = security.fix(text(id));
+      if (!owner || owner.isDestroyed() || !fix.patch) return false;
+      const picked = await dialog.showSaveDialog(owner, {
+        title: "Save patch", defaultPath: join(app.getPath("downloads"), "fix-" + fix.id.slice(0, 8) + ".patch"),
+        filters: [{ name: "Patch", extensions: ["patch", "diff"] }],
+      });
+      if (picked.canceled || !picked.filePath || owner !== win) return false;
+      await writeFile(picked.filePath, fix.patch);
+      return true;
+    });
+    handle("importFindings", async (targetId: unknown) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return undefined;
+      const target = security.target(text(targetId));
+      const picked = await dialog.showOpenDialog(owner, {
+        title: "Import findings into " + target.label, buttonLabel: "Import", properties: ["openFile"],
+        filters: [{ name: "SARIF or JSON", extensions: ["sarif", "json"] }],
+      });
+      const path = picked.filePaths[0];
+      if (picked.canceled || !path || owner !== win) return undefined;
+      if ((await stat(path)).size > 20 * 1024 * 1024) throw new Error("That file is over 20 MB. Split it or export fewer results.");
+      const imported = parseFindingsFile(await readFile(path, "utf8"));
+      const result = await security.importFindings(target.id, basename(path), imported);
+      return { added: result.added, merged: result.merged, scanId: result.scan.id };
+    });
+    handle("exportFindings", async (ids: unknown, format: unknown) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return false;
+      const kind = format === "json" ? "json" : "csv";
+      const wanted = new Set(Array.isArray(ids) ? ids.map(id => text(id, 100)) : []);
+      const state = await security.state();
+      const chosen = state.findings.filter(f => wanted.has(f.id));
+      if (!chosen.length) throw new Error("Choose at least one finding to export.");
+      const picked = await dialog.showSaveDialog(owner, {
+        title: "Export findings", defaultPath: join(app.getPath("downloads"), "findings." + kind),
+        filters: [kind === "json" ? { name: "JSON", extensions: ["json"] } : { name: "CSV", extensions: ["csv"] }],
+      });
+      if (picked.canceled || !picked.filePath || owner !== win) return false;
+      const targetName = (id: string) => state.targets.find(t => t.id === id)?.label ?? "Removed target";
+      const body = kind === "json"
+        ? JSON.stringify({ tool: "Nullwright", exportedAt: new Date().toISOString(), findings: chosen.map(f => ({
+          id: f.id, title: f.title, severity: f.severity, confidence: f.confidence, status: f.status, owner: f.owner, target: targetName(f.targetId),
+          description: f.description, analysis: f.analysis, evidence: f.evidence, recommendation: f.recommendation, category: f.category,
+          locations: f.locations, detectedAt: new Date(f.detectedAt).toISOString(),
+        })) }, null, 2) + "\n"
+        : findingsCsv(chosen.map(f => ({
+          id: f.id, title: f.title, severity: f.severity, status: f.status, owner: f.owner, target: targetName(f.targetId),
+          location: f.locations[0] ? f.locations[0].path + (f.locations[0].startLine ? ":" + f.locations[0].startLine : "") : "",
+          category: f.category ?? "", detected: new Date(f.detectedAt).toISOString(),
+        })));
+      await writeFile(picked.filePath, body);
+      return true;
+    });
+    handle("securityRuns", () => security.pendingRuns());
+    handle("startedSecurityRun", (id: unknown) => security.startedRun(text(id)));
+    handle("endedSecurityRun", (id: unknown, outcome: unknown) => {
+      const value = (outcome && typeof outcome === "object" ? outcome : {}) as Record<string, unknown>;
+      return security.endedRun(text(id), { ok: value.ok === true, detail: text(value.detail, 500) });
+    });
     const store = new Providers(app.getPath("userData"), safeStorage,
-      !app.isPackaged && process.env.HINOKI_API_KEY ? { hinoki: process.env.HINOKI_API_KEY } : {},
-      async (agent, _signal, stopReply) => combine([
+      // Unpackaged builds only. Release builds never read developer keys.
+      app.isPackaged ? {} : {
+        ...process.env.HINOKI_API_KEY && { hinoki: process.env.HINOKI_API_KEY },
+        ...process.env.NOTHOLY_API_KEY && { notholy: process.env.NOTHOLY_API_KEY },
+      },
+      async (agent, _signal, stopReply, requestId) => combine([
+        monitorTools({ monitors, confirm: confirmAgent, agent, origin: requestId }),
+        securityTools({ center: security, confirm: confirmAgent, agent }),
+        leanTools({ runner: lean, center: security, confirm: confirmAgent, agent }),
         sandboxTools({ folder: app.getPath("userData"), vault: safeStorage, confirm: confirmAgent, agent }),
         await desktopTools({ executable: desktopBinary, confirm: confirmAgent, agent, monitor: overlay.monitor, stopReply }),
         // Created below; a chat cannot start before the window, so it exists by then.
@@ -225,6 +392,14 @@ export function startNullwright(dist: string) {
     handle("stopAgentControl", () => overlay.stop());
     handle("agentActivity", () => overlay.current());
     app.on("before-quit", () => { obliterations.stopAll(); overlay.dispose(); });
+    // Shells for the side panel's Terminal tab. A reload of the window ends them, as closing a terminal app would.
+    const terminals = new Terminals(event => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:terminal", event); });
+    app.on("before-quit", () => terminals.stopAll());
+    win?.webContents.on("did-start-loading", () => terminals.stopAll());
+    handle("terminalStart", (cols: unknown, rows: unknown) => terminals.start(cols, rows));
+    handle("terminalWrite", (id: unknown, data: unknown) => terminals.write(id, data));
+    handle("terminalResize", (id: unknown, cols: unknown, rows: unknown) => terminals.resize(id, cols, rows));
+    handle("terminalStop", (id: unknown) => terminals.stop(id));
     handle("obliterations", () => obliterations.list());
     handle("obliterate", (repo: string) => obliterations.start(repo));
     handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));

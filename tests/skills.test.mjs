@@ -59,3 +59,10 @@ test("invalid terms never leave the device and catalog errors are distinct from 
   fetch.mock.mockImplementation(async () => Response.json({ skills: [] }));
   assert.deepEqual(await findSkill("writing"), []);
 });
+
+test("The bundled security-scan skill carries the rules against running a target's files", () => {
+  // The pack is internal to skills.ts, so check its source: the rules are appended to its instructions.
+  const source = readFileSync("frontend/src/bounty/extensions/skills.ts", "utf8");
+  const pack = source.slice(source.indexOf("const scanSkill"), source.indexOf("const plugins"));
+  assert.match(pack, /Never run, deserialize, import, install or check out anything the target supplied/);
+});

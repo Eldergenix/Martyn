@@ -54,6 +54,9 @@ test("A sandbox starts only after approval and is deleted when the reply ends", 
     adapters: table({ e2b: e2b.adapter }) });
   // Modal is saved but has no usable API, so only E2B is offered.
   assert.deepEqual(tools.tools[0].parameters.properties.provider.enum, ["e2b"]);
+  // A sandbox is for code the agent wrote, not for what a target supplied.
+  assert.match(tools.instruction, /never deserialize/i);
+  assert.match(tools.instruction, /only in a sandbox started without internet access/);
 
   const refused = await tools.call("sandbox_create", { internet: true, reason: "Run the PoC parser" });
   assert.match(refused, /did not allow/);
@@ -114,6 +117,7 @@ test("Desktop tools: a fixed subset, separate view and control approvals, one re
   const tools = await desktopTools({ executable: "/bin/agent-desktop", confirm, agent: "Opus 5.5" }, desktop.spawnServer);
   // Clipboard and batch are never offered, and launch loses its args and env.
   assert.deepEqual(tools.tools.map(tool => tool.name), ["desktop_snapshot", "desktop_click", "desktop_launch"]);
+  assert.match(tools.instruction, /never open, install or run a file downloaded from a target/);
   const launch = tools.tools.find(tool => tool.name === "desktop_launch").parameters;
   assert.deepEqual(Object.keys(launch.properties), ["app"]);
   assert.deepEqual(launch.required, ["app"]);

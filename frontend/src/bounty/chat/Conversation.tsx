@@ -16,6 +16,7 @@ import { Composer } from "./Composer";
 import { modelEffort, visibleModels } from "../models/selection";
 import { readerKey, resumableJournal } from "./literatureReview";
 import { ModelPicker, type ConnectModel } from "../ModelPicker";
+import { ModePicker, type ChatMode } from "./ModePicker";
 import type { SettingsSection } from "../Settings";
 import type { Panel } from "../Workspace";
 import { message, type Report } from "../reports";
@@ -70,6 +71,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const [notice, setNotice] = useState("");
   const [menu, setMenu] = useState<Menu>();
   const [feature, setFeature] = useState<Feature>();
+  const mode: ChatMode = feature === "Council" || feature === "Swarm" || feature === "Research" ? feature : "Default";
   const [skillName,setSkillName] = useState("");
   const [review,setReview] = useState<RequestOptions>();
   const [notes,setNotes] = useState<Note[]>([]);
@@ -298,13 +300,12 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
             prompt={draft} modelId={model?.id} canSend={allowed} onSend={submit}
             onStop={busy ? () => chats.stop(pending) : undefined}
             menuOpen={menu === "plus" || menu === "permission"} onAdd={() => show("plus")}
-            controls={<ModelPicker chat connectModel={connectModel} model={model} models={options} settings={settings}
-              select={id => {
-                if (thread) chats.update(thread.id, { modelId: id });
-                setNotice(""); select(id); focus();
-              }}/>}
-            selection={!proofreading && (feature || skill) && <div className="taskLabels">
-              {feature && <button type="button" onClick={()=>setFeature(undefined)}>{t(featureKey[feature])}<X/></button>}
+            controls={<ModePicker mode={mode} choose={value => {
+              if (value === "Default") { setFeature(undefined); setReview(undefined); focus(); }
+              else chooseFeature(value);
+            }}/>}
+            selection={!proofreading && (feature === "Artifact" || skill) && <div className="taskLabels">
+              {feature === "Artifact" && <button type="button" onClick={()=>setFeature(undefined)}>{t(featureKey[feature])}<X/></button>}
               {skill && <button type="button" onClick={()=>setSkillName("")}>/{skill.name}<X/></button>}
             </div>}>
             <textarea ref={input} autoFocus rows={1} readOnly={!chats.ready} aria-label={t("chat.message")} placeholder={proofreading ? t("chat.placeholderProofread") : thread ? t("chat.placeholderReply") : t("chat.placeholderNew")}
@@ -343,10 +344,9 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
                 <ShieldCheck/>{t("chat.permissions")}<small>{t(modeKey[permission])}</small><ChevronRight/>
               </button>
               <hr/>
-              {!proofreading && actions.map(name => {
-                const Icon = features[name];
-                return <button role="menuitem" key={name} onClick={() => chooseFeature(name)}><Icon/>{t(featureKey[name])}{feature === name && <Check/>}</button>;
-              })}
+              {/* Council, Swarm and Research are chosen with the mode selector in the chat box. */}
+              {!proofreading && <button role="menuitem" onClick={() => chooseFeature("Artifact")}>
+                <FilePlus2/>{t(featureKey.Artifact)}{feature === "Artifact" && <Check/>}</button>}
             </> : <>
               <button role="menuitem" onClick={() => show("plus")}><ChevronLeft/>{t("chat.permissionMode")}</button>
               <hr/>
@@ -391,6 +391,11 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
               !model ? loading ? <small>{t("chat.loadingModels")}</small> : <button className="subtle" onClick={openModels}>{options.length ? t("chat.selectModel") : t("chat.connectProvider")}</button> :
               model.source === "sponsored" ? <small>{t("chat.sharedVia", { provider: names[model.provider] })}</small> :
               project?.notes ? <small>{t("chat.memoryShared", { provider: names[model.provider] })}</small> : null}
+            <ModelPicker chat council={mode === "Council"} connectModel={connectModel} model={model} models={options} settings={settings}
+              select={id => {
+                if (thread) chats.update(thread.id, { modelId: id });
+                setNotice(""); select(id); focus();
+              }}/>
           </ComposerFooter>
         </div>
         {notice && <p role="alert">{notice}</p>}

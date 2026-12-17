@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Activity, AppWindowMac, Check, Columns2, Rows2, FileText, Globe, Layers, ListChecks, MessageCirclePlus, FileDiff, Ellipsis, PanelRight, PanelsTopLeft, Plus, X } from "lucide-react";
+import { Activity, AppWindowMac, Check, Columns2, Rows2, FileText, Globe, Layers, ListChecks, MessageCirclePlus, FileDiff, Ellipsis, PanelRight, PanelsTopLeft, Plus, ShieldCheck, SquareTerminal, X } from "lucide-react";
 import { moveMenuFocus, usePickerMenu } from "./models/usePickerMenu";
 import { arrange, insertTab, minimum, modify, relocate, stripHeight, type Destination, type Group, type Gutter, type Panel, type Rect } from "./panelLayout";
 import type { usePanelTabs } from "./usePanelTabs";
@@ -20,6 +20,8 @@ export const panes = {
   reports: { label: "Report artifacts", name: "report", Icon: Layers },
   tasks: { label: "Tasks", name: "tasks", Icon: ListChecks },
   activity: { label: "Activity", name: "activity", Icon: Activity },
+  findings: { label: "Scans", name: "scans", Icon: ShieldCheck },
+  terminal: { label: "Terminal", name: "terminal", Icon: SquareTerminal },
 };
 const widthKey = "nullwright:panel-width";
 const minWidth = 320;

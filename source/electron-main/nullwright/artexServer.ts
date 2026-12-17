@@ -85,6 +85,25 @@ class NeedsDocker extends Error {}
 /** Lines shown in the progress panel never carry a secret. */
 const shown = (line: string) => line.replace(/[0-9a-f]{32,}/gi, "…").replace(/\s+/g, " ").trim().slice(0, 200);
 
+/**
+ * ARTEX's isolation settings, pinned so neither a stray .env file in the install folder nor a changed default can
+ * weaken them. Agent commands run only in disposable per-task workers behind a scope-limited egress proxy, tool
+ * output stays framed as untrusted data, and nothing widens a worker: no extra host mounts, no /dev/kvm, no ADB
+ * exemptions, no shared browser. Hostile targets (such as NebuSec's ArtexPot honeypots) aim to run code inside the
+ * agent; with these settings that code lands in a throwaway worker that holds no keys and reaches only the scope.
+ * An empty value means "off" for every switch here except ARTEX_UNTRUSTED_BOUNDARY, where empty means on.
+ */
+export const artexIsolation = {
+  ARTEX_SANDBOX: "required",
+  ARTEX_UNTRUSTED_BOUNDARY: "",
+  ARTEX_SHARED_BROWSER: "",
+  ARTEX_WORKER_EXTRA_BINDS: "",
+  ARTEX_WORKER_EXTRA_BIND_ROOTS: "",
+  ARTEX_WORKER_KVM: "",
+  ARTEX_WORKER_KVM_GID: "",
+  ARTEX_ADB_ENDPOINTS: "",
+} as const;
+
 export class ArtexServer {
   private readonly dir: string;
   private readonly statePath: string;
@@ -141,6 +160,7 @@ export class ArtexServer {
       HOME: homedir(),
       POSTGRES_USER: "artex", POSTGRES_DB: "artex", POSTGRES_PASSWORD: secrets.postgres,
       ARTEX_RUNNER_TOKEN: secrets.runner, ARTEX_IMAGE_TAG: this.release.version, ARTEX_BIND_ADDR: "127.0.0.1",
+      ...artexIsolation,
     };
     for (const name of ["USER", "TMPDIR", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "SystemRoot", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramData"])
       if (process.env[name]) env[name] = process.env[name];
@@ -207,6 +227,25 @@ export class ArtexServer {
     return new Error(what + (last ? ": " + last : "."));
   }
 
+  /**
+   * Confirms the running server really isolates agent commands: the panel runs with ARTEX_SANDBOX=required and
+   * the runner that starts per-task workers is up. Otherwise the containers are stopped, so no test can run with
+   * agent commands executing inside the panel next to ARTEX's database, keys and model credentials.
+   * The panel's environment holds secrets: it is read here only to find that one setting and never logged.
+   */
+  private async verifyIsolation(docker: string, secrets: Secrets) {
+    const id = (await this.compose(docker, secrets, ["ps", "-q", "artex"], 30000)).output.trim().split("\n")[0]?.trim();
+    const inspected = id && /^[0-9a-f]{6,64}$/.test(id) ? await this.host.run(docker, ["inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", id],
+      { cwd: this.dir, env: this.env(docker, secrets), timeoutMs: 30000 }) : undefined;
+    const sandboxed = inspected?.code === 0 && inspected.output.split("\n").some(line => line.trim() === "ARTEX_SANDBOX=required");
+    const runner = (await this.compose(docker, secrets, ["ps", "--status", "running", "-q", "artex-runner"], 30000)).output.trim() !== "";
+    if (sandboxed && runner) return;
+    await this.compose(docker, secrets, ["stop"], 5 * 60000).catch(() => undefined);
+    throw new Error(sandboxed
+      ? "ARTEX's task sandbox runner is not running, so Nullwright stopped ARTEX rather than let it run tests without isolation. Start it again; if this repeats, check Docker's logs for artex-runner."
+      : "ARTEX started without its task sandbox, so Nullwright stopped it. Agent commands would have run inside ARTEX itself, next to its database and keys.");
+  }
+
   /** Creates ARTEX's admin account with the setup token ARTEX prints on first start. */
   private async initialize(docker: string, secrets: Secrets) {
     const status = await fetch(artexLocalUrl + "/api/auth/status", { redirect: "error", signal: AbortSignal.timeout(10000) })
@@ -265,6 +304,7 @@ export class ArtexServer {
     const up = await this.compose(docker, secrets, ["up", "-d"], 10 * 60000, line => this.line(line));
     if (up.code !== 0) throw this.failure(up, "Docker could not start ARTEX");
     await this.waitHealthy(180);
+    await this.verifyIsolation(docker, secrets);
     this.report(5, "Creating the ARTEX account and signing in…");
     await this.initialize(docker, secrets);
     await connect(secrets.admin);
@@ -279,6 +319,7 @@ export class ArtexServer {
     const up = await this.compose(docker, secrets, ["up", "-d"], 10 * 60000);
     if (up.code !== 0) throw this.failure(up, "Docker could not start ARTEX");
     await this.waitHealthy(180);
+    await this.verifyIsolation(docker, secrets);
   }
 
   /** Stops the containers, keeping their data. */

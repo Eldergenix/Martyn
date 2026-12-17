@@ -53,6 +53,8 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
 
 function byName(a: Model, b: Model) { return a.label.localeCompare(b.label); }
 
+// Deprecated by their provider. Hidden from every model menu.
+const retired: Partial<Record<Cloud, readonly string[]>> = { notholy: ["notholy-vector"] };
 async function hosted(provider: Cloud, url: string, key?: string, ids?: string[]) {
   // Private aliases and Cloudflare routes need not expose a /models endpoint.
   const data = ids?.length ? ids.map(id => ({ id })) : (await request(url + "/models", key)).data;
@@ -60,7 +62,7 @@ async function hosted(provider: Cloud, url: string, key?: string, ids?: string[]
   const routes = new Map<string, Route>();
   for (const entry of data) {
     const model = hostedModel(provider, entry);
-    if (model?.modelId) routes.set(model.id, { ...model, model: model.modelId, url });
+    if (model?.modelId && !retired[provider]?.includes(model.modelId)) routes.set(model.id, { ...model, model: model.modelId, url });
   }
   if (ids?.length && routes.size !== ids.length) throw new Error("Enter only text chat model IDs.");
   if (isGateway(provider) && !routes.size) throw new Error("No text models found. Enter chat model IDs manually.");

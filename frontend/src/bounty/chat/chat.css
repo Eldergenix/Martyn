@@ -117,3 +117,26 @@
   .nw .library .reportRow > small:last-child { display: none; }
   .nw .chatPrompts { margin-top: 12px; }
 }
+/* A monitor's wake-up message, shown as a card on the user's side of the chat. */
+.nw .monitorAlert {
+  width: min(75%, 520px); margin: 0 0 34px auto; padding: 12px 14px; border-radius: 14px;
+  background: light-dark(#f2f2f0,#252525); border: 1px solid var(--line); font-size: 13px; line-height: 1.5;
+}
+.nw .monitorAlert header { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.nw .monitorAlert header svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
+.nw .monitorAlert header strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .monitorAlert header span { color: var(--muted); flex: none; }
+.nw .monitorAlert p { margin: 4px 0 0; user-select: text; overflow-wrap: anywhere; }
+.nw .monitorAlertTarget { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw .monitorAlert details { margin-top: 8px; }
+.nw .monitorAlert summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--muted); font-size: 12px; list-style: none; }
+.nw .monitorAlert summary::-webkit-details-marker { display: none; }
+.nw .monitorAlert summary svg { width: 13px; height: 13px; transition: transform .15s; }
+.nw .monitorAlert details[open] summary svg { transform: rotate(90deg); }
+.nw .monitorAlert pre {
+  margin: 6px 0 0; padding: 8px 10px; border-radius: 9px; background: var(--hover); max-height: 240px; overflow: auto;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.nw .monitorAlert pre .added { color: light-dark(#15803d, #4ade80); }
+.nw .monitorAlert pre .removed { color: light-dark(#b91c1c, #f87171); }
+@media (prefers-reduced-motion: reduce) { .nw .monitorAlert summary svg { transition: none; } }

@@ -100,6 +100,16 @@ function prices(provider: Provider, item: Record<string, unknown>, live: Record<
     const rate = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
     return { inputPrice: rate(pricing.input_per_million_tokens), outputPrice: rate(pricing.output_per_million_tokens) };
   }
+  if (provider === "notholy") {
+    // NotHoly publishes USD per million tokens as decimal strings, e.g. { input: "0.140000", unit: "1M tokens" }.
+    const pricing = object(item.pricing);
+    if ((pricing.currency !== undefined && pricing.currency !== "USD") || (pricing.unit !== undefined && pricing.unit !== "1M tokens")) return {};
+    const rate = (value: unknown) => {
+      const n = typeof value === "number" ? value : typeof value === "string" && /^\d+(\.\d+)?$/.test(value) ? Number(value) : NaN;
+      return Number.isFinite(n) && n >= 0 ? n : undefined;
+    };
+    return { inputPrice: rate(pricing.input), outputPrice: rate(pricing.output) };
+  }
   const hf = provider === "huggingface";
   if (!hf && provider !== "openrouter" && provider !== "vercel") return {};
   const rates = hf ? live.map(p => object(p.pricing)) : [object(item.pricing)];

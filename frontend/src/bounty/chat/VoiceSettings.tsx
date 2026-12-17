@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { NullwrightBridge } from "../../../../source/shared/nullwright";
+import { RefreshCw } from "lucide-react";
+import { Button } from "../ui/Button";
 import {
   getVoicePreferencesSnapshot, initializeVoicePreferences, saveVoicePreferences,
   subscribeVoicePreferences, VOICE_LANGUAGE_OPTIONS, type VoicePreferences,
@@ -58,7 +60,7 @@ export function VoiceSettings({ bridge }: { bridge: NullwrightBridge }) {
   return <>
     <h1>Voice</h1>
     <p>Dictation runs on this Mac. Only the text goes to your model when you send a message.</p>
-    {error && <p role="alert">{error} {!ready && <button onClick={initializeVoice}>Retry</button>}</p>}
+    {error && <div className="inlineAlert"><p role="alert">{error}</p>{!ready && <Button size="small" icon={RefreshCw} onClick={initializeVoice}>Retry</Button>}</div>}
     <div className="group voiceSettings">
       <label className="row">
         <div className="grow"><strong>Microphone</strong><p>Used for dictation in every chat.</p></div>

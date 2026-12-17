@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import MarkdownIt from "markdown-it";
-import { ArrowLeft, BookOpen, Check, ChevronRight, FileText, FolderOpen, GitBranch, Import, List, MessageSquarePlus, Network, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, FileText, FolderOpen, GitBranch, List, MessageSquarePlus, Network, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import type { NullwrightBridge } from "../../../../source/shared/nullwright";
 import { Graph } from "./Graph";
 import { linkIndex } from "./links";
@@ -133,8 +133,8 @@ export function Vault({ bridge, attach }: Props) {
       <header className="actions v-bar">
         <h1>{showList ? "Vault" : <><Network/>Graph view</>}</h1><span className="spacer"/>
         {!showList && <button className="icon" title="Note list" aria-label="Note list" onClick={() => setShowList(true)}><List/></button>}
-        <button className="secondary" onClick={() => setDialog("import")}><Import/>Import</button>
-        <button className="primary" onClick={() => setDialog(newNote())}><Plus/>New note</button>
+        <button className="v-text" onClick={() => setDialog("import")}>Import</button>
+        <button className="v-text" onClick={() => setDialog(newNote())}>New note</button>
       </header>
       {showList && <><div className="v-controls">
         <label className="search"><Search/><input aria-label="Search vault" placeholder="Search notes, paths and text" value={query} onChange={e => setQuery(e.target.value)}/>

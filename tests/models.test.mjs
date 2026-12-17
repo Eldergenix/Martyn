@@ -134,6 +134,11 @@ test("unified search, selection persistence and the separate Hugging Face router
   const defense = hostedModel("openrouter", { id:"org/text", cvp:{tier:"Defense Access"} });
   assert.ok(matchesModel(defense, "cvp defense access"));
   assert.equal(hostedModel("openrouter", {id:"org/text", cvp:{tier:"Red Team Access"}}).defenseAccess, false);
+  // NotHoly publishes per-million USD rates as decimal strings; other units or currencies are not read as prices.
+  const nh = hostedModel("notholy", { id: "notholy-vector-1214", pricing: { input: "0.140000", output: "0.520000", currency: "USD", unit: "1M tokens" } });
+  assert.equal(nh.inputPrice, 0.14); assert.equal(nh.outputPrice, 0.52);
+  const other = hostedModel("notholy", { id: "notholy-x", pricing: { input: "1", output: "2", unit: "1K tokens" } });
+  assert.equal(other.inputPrice, undefined);
   assert.equal(hf.cvp, false);
   assert.ok(matchesModel(or, "openrouter public"));
   assert.ok(matchesModel(hf, "hugging face org/text example"));

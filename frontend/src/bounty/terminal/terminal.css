@@ -1,0 +1,12 @@
+.nw .terminalPane { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
+html[data-theme=dark] .nw .terminalPane { background: oklch(.191 0 0); }
+.nw .terminalBar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 0 0 auto;
+  padding: 6px 10px 6px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px;
+}
+.nw .terminalBar[role=alert] { color: var(--danger); }
+/* The host's own color and background are what the terminal theme reads. */
+.nw .terminalHost { flex: 1; min-height: 0; padding: 8px 4px 4px 10px; color: var(--fg); background: inherit; user-select: text; }
+.nw .terminalHost .xterm { height: 100%; }
+.nw .terminalHost .xterm-viewport { background: transparent !important; scrollbar-width: thin; }
+.nw .terminalHost svg { width: auto; height: auto; }

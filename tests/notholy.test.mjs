@@ -140,7 +140,7 @@ test("NotHoly's own models chat, with its tools attached", async t => {
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(options.headers.Authorization, "Bearer nh_five");
     if (url === "https://api.notholy.com/v1/credits") return Response.json({ object: "credits" });
-    if (url === "https://api.notholy.com/v1/models") return Response.json({ data: [{ id: "notholy-wraith" }] });
+    if (url === "https://api.notholy.com/v1/models") return Response.json({ data: [{ id: "notholy-wraith" }, { id: "notholy-vector" }] });
     if (url === "https://api.notholy.com/mcp") {
       const message = JSON.parse(options.body);
       seen.mcp++;
@@ -154,7 +154,10 @@ test("NotHoly's own models chat, with its tools attached", async t => {
     return Response.json({ choices: [answer("Wraith here.")] });
   });
   const store = new Providers(await folder(t), vault, { notholy: "nh_five" });
-  assert.ok((await store.refresh("notholy")).models.some(m => m.id === "notholy:notholy-wraith"));
+  const listed = (await store.refresh("notholy")).models;
+  assert.ok(listed.some(m => m.id === "notholy:notholy-wraith"));
+  // Vector Flash 1017 is deprecated and never listed.
+  assert.ok(!listed.some(m => m.id === "notholy:notholy-vector"));
   const reply = await store.chat(crypto.randomUUID(), "notholy:notholy-wraith", [{ role: "user", content: "Hi" }], "");
   assert.equal(reply, "Wraith here.");
   assert.equal(seen.chats[0].model, "notholy-wraith");

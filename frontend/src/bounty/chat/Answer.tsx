@@ -11,6 +11,8 @@ import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
 import { useReplyPreview } from "./replyPreview";
 import { renderer } from "./markdown";
 import { ThreadTip } from "./ThreadTip";
+import { MonitorAlert } from "./MonitorAlert";
+import { parseWakePrompt } from "../../../../source/shared/monitors";
 
 type Props = {
   turn: Turn; full: boolean; planOnly:boolean; report:(summary:string)=>void;
@@ -68,12 +70,13 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     try { await saveVaultOutput(title, document); setSaving("Saved to vault"); }
     catch { setSaving("Save failed"); setTimeout(() => setSaving(""), 2300); }
   }
+  const alert = parseWakePrompt(turn.prompt);
   const open = () => view({kind:"artifact", turnId:turn.id});
   const activity = () => view({kind:"activity", turnId:turn.id});
   const date = turn.endedAt ? new Date(turn.endedAt) : undefined;
   const model = names[turn.provider] + " · " + modelLabel(turn.provider, turn.model);
   return <article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
-    <div className="promptBubble">{turn.skill && <b>/{turn.skill} </b>}{turn.prompt}</div>
+    {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <b>/{turn.skill} </b>}{turn.prompt}</div>}
     {full && <div className="speaker"><ProviderLogo provider={turn.provider} size={17}/>{names[turn.provider]}
       {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
       {turn.kind && turn.kind !== "Chat" && <span className="turnKind">{turn.kind}</span>}
