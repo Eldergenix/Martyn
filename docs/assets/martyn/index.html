@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Martyn desktop tour · Project chat, linked notes and Markdown</title>
+<meta name="description" content="Watch a 53-second Martyn desktop walkthrough. Compare AI models, follow linked research notes, check a CSV and edit a Markdown brief in one project.">
+<link rel="canonical" href="https://martyn-ai.com/">
+<link rel="icon" href="./Martyn-Dark.png">
+<meta property="og:title" content="Martyn · Desktop tour">
+<meta property="og:description" content="Explore a sample urban heat study, from field notes to a one-page brief.">
+<meta property="og:image" content="https://martyn-ai.com/tour-cover.png">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="dark">
+<style>
+*{box-sizing:border-box}
+:root{background:#0a0b0d;color:#f5f6fa;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--muted:#acb2be;--line:#ffffff1a;--blue:#bbd7ff}
+body{margin:0;background:radial-gradient(ellipse 70% 54% at 58% 42%,#21304a80,transparent 99%);min-height:100svh}
+main,header,footer{width:min(1296px,91%);margin:auto}
+a,button,summary{color:inherit;cursor:pointer;text-underline-offset:.26em}
+:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+header,footer,.mark,.download,.sub,.stamp{display:flex;align-items:center;gap:.65rem}
+header,footer,.sub{justify-content:space-between}
+header{min-height:84px;border-bottom:1px solid var(--line)}
+.mark{font-size:23px;font-weight:630;letter-spacing:-.055em;text-decoration:none}
+.mark img{height:46px;width:46px;margin-left:-6px}
+.download{color:#e7edf6;font-size:14px;text-decoration:none;border:1px solid #ffffff30;background:#ffffff05;border-radius:24px;padding:9px 16px}
+.download:hover,button:hover{background:#ffffff10}
+.stamp,nav h2,button time{font:500 12px/1.45 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--blue)}
+.stamp{margin:clamp(30px,5vh,66px) 0 11px;text-transform:uppercase}
+.stamp::before{content:"";height:1px;width:25px;background:currentColor}
+h1{font-size:clamp(38px,4.55vw,70px);line-height:1.05;letter-spacing:-.055em;font-weight:540;margin:0 0 16px;text-wrap:balance}
+.intro{color:var(--muted);font-size:clamp(16px,1.28vw,20px);max-width:68ch;margin:0 0 32px;line-height:1.45;text-wrap:pretty}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,24%);gap:clamp(20px,3vw,48px);align-items:start}
+video{display:block;aspect-ratio:16/9;width:100%;border-radius:17px;background:#090a0d;box-shadow:0 20px 60px #0006;outline:1px solid var(--line)}
+.sub{margin-top:18px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.sub a{text-decoration:none;color:var(--blue)}
+.sub a:hover{text-decoration:underline}
+nav h2{margin:0;padding:0 8px 16px;text-transform:uppercase;border-bottom:1px solid var(--line);color:var(--muted)}
+button{background:none;border:none;display:grid;position:relative;grid-template-columns:48px 1fr;gap:10px;align-items:center;text-align:left;font:inherit;letter-spacing:-.015em;width:100%;padding:clamp(10px,1.09vw,18px) 9px;color:#c5c8d1;border-bottom:1px solid var(--line)}
+button time{letter-spacing:0;color:#939cad;font-size:13px}
+button[aria-current=true]{color:white;background:linear-gradient(90deg,#aacfff19,transparent);box-shadow:inset 2px 0 var(--blue)}
+button[aria-current=true] time{color:var(--blue)}
+details{margin:40px 0 0;border-top:1px solid var(--line);padding:22px 0}
+summary{font-weight:500}
+details p{max-width:70ch;line-height:1.65;color:var(--muted)}
+footer{font-size:13px;color:var(--muted);padding:19px 0 38px;border-top:1px solid var(--line)}
+footer a{color:#e7eaf2}
+@media(max-width:920px){.stage{display:block}nav{margin-top:32px}button{padding:15px 10px}header{min-height:68px}h1{max-width:17ch}.intro{margin-bottom:23px}video{border-radius:11px}}
+@media(max-width:480px){header .download{font-size:13px;padding:8px 12px}.mark{font-size:20px}.mark img{width:38px;height:38px}.intro{font-size:16px}.sub{font-size:13px}.stamp{font-size:11px}footer{align-items:start;flex-direction:column}}
+</style>
+</head>
+<body id="top">
+<header>
+<a href="./" class="mark"><img src="./Martyn-Dark.png" alt="">Martyn</a>
+<a class="download" href="./martyn-tour.mp4" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download MP4</a>
+</header>
+<main>
+<p class="stamp">Desktop tour &nbsp; / &nbsp; 53 seconds</p>
+<h1>From field notes to a research brief</h1>
+<p class="intro">Where did shade make the biggest difference at noon? Follow one sample project through Martyn’s chat, knowledge graph, CSV viewer, and Markdown editor.</p>
+<section class="stage" aria-label="Desktop walkthrough">
+<div>
+<video controls playsinline preload="metadata" poster="./tour-panels.png" src="./martyn-tour.mp4" aria-label="Martyn desktop tour with on-screen text and instrumental music" aria-describedby="description"> <a href="./martyn-tour.mp4">Open the video</a></video>
+<div class="sub"><span>Urban heat study &nbsp;·&nbsp; Sample data and replies</span><a href="#description">Read the walkthrough</a></div>
+</div>
+<nav aria-label="Video chapters">
+<h2>Jump to a chapter</h2>
+<button type="button" data-time="0" aria-current="true"><time>00:00</time>Workspace</button>
+<button type="button" data-time="4"><time>00:04</time>Accounts and providers</button>
+<button type="button" data-time="14"><time>00:14</time>Compare models</button>
+<button type="button" data-time="18"><time>00:18</time>Research commands</button>
+<button type="button" data-time="23"><time>00:23</time>Knowledge graph</button>
+<button type="button" data-time="27"><time>00:27</time>Project chat</button>
+<button type="button" data-time="32"><time>00:32</time>CSV and split panels</button>
+<button type="button" data-time="40"><time>00:40</time>Markdown brief</button>
+<button type="button" data-time="45"><time>00:45</time>Interface languages</button>
+</nav>
+</section>
+<details id="description">
+<summary>Text walkthrough</summary>
+<p><b>00:00 · Workspace and models.</b> The tour opens on the Martyn chat composer. Settings show Claude Code, OpenAI Codex, OpenRouter, Hugging Face, Vercel AI Gateway, Cloudflare AI Gateway, NVIDIA, LiteLLM, and custom endpoints. The model library has filters for provider, price and context window.</p>
+<p><b>00:18 · Research.</b> The command menu includes research and model comparison. A graph of linked notes connects the field study, a shade survey, the weather, and three observation sites.</p>
+<p><b>00:27 · Check the data.</b> The project chat compares temperatures at noon. The CSV shows the largest difference at Oak Square, with 31.0 °C in the sun and 26.2 °C in the shade. A checklist beneath the table records the next field visits.</p>
+<p><b>00:40 · Review the draft.</b> A Markdown preview lists the observations, sources, and plans for further measurements. The tour ends on five of the 18 language options, including a mirrored Arabic layout. The video has instrumental music and no spoken dialogue.</p>
+</details>
+</main>
+<footer><span>Martyn &nbsp; / &nbsp; Desktop documentation</span><a href="#top">Back to top ↑</a></footer>
+<script>
+const player=document.querySelector("video");
+const chapters=Array.from(document.querySelectorAll("[data-time]"));
+for (const chapter of chapters) chapter.addEventListener("click",()=>{
+  player.currentTime=Number(chapter.dataset.time);
+  player.play().catch(()=>player.focus());
+  if (player.getBoundingClientRect().top < 0) player.scrollIntoView({block:"center"});
+});
+player.addEventListener("timeupdate",()=>{
+  const active=chapters.filter(chapter=>Number(chapter.dataset.time)<=player.currentTime).pop();
+  for(const chapter of chapters) {
+    if(chapter===active) chapter.setAttribute("aria-current","true");
+    else chapter.removeAttribute("aria-current");
+  }
+});
+document.querySelector('a[href="#description"]').addEventListener("click",()=>document.querySelector("details").open=true);
+if (location.hash==="#description") document.querySelector("details").open=true;
+</script>
+</body>
+</html>
