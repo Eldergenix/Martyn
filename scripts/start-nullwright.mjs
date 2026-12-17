@@ -36,7 +36,7 @@ if (research) {
 }
 const dist = join(app, "dist");
 await mkdir(dist, { recursive: true });
-await buildDictation(dist);
+await buildDictation(dist, research ? process.env.MARTYN_MAC_ARCH : undefined);
 if (!research) await copyAgentDesktop(dist);
 await writeFile(join(app, "package.json"), JSON.stringify({
   ...(research ? {

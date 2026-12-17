@@ -33,7 +33,7 @@ Su Mac, apri l’immagine disco e trascina Martyn nella cartella Applicazioni. S
 
 **Prima dell’installazione**
 
-Le app per Mac hanno una firma ad hoc e non sono state autenticate da Apple. Il programma di installazione per Windows è privo di firma digitale. Il sistema potrebbe mostrare un avviso o impedire l’avvio dell’app. [Verifica le somme di controllo SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Entrambe le versioni di Martyn 0.18.1 per Mac sono firmate con Developer ID e autenticate da Apple. Il programma di installazione per Windows non è firmato e può generare un avviso. [Verifica le somme di controllo SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Il tuo primo progetto
 

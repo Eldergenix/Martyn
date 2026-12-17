@@ -1,4 +1,4 @@
-import { build, Platform } from "electron-builder";
+import { Arch, build, Platform } from "electron-builder";
 import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,9 @@ const projectDir = resolve(".build/martyn");
 const output = resolve(".build/packages");
 const downloads = resolve(".build/downloads");
 const icon = resolve("docs/assets/martyn/Martyn-Dark.png");
-const { platform, arch } = process;
+const { platform } = process;
+const arch = platform === "darwin" ? (process.env.MARTYN_MAC_ARCH || process.arch) : process.arch;
+const entitlements = resolve("scripts/release/entitlements.mac.plist");
 const target = {
   darwin: { label: "macOS", types: ["dmg"], executable: "Martyn.app/Contents/MacOS/Martyn" },
   win32: { label: "Windows", types: ["nsis"], executable: "Martyn.exe" },
@@ -26,14 +28,19 @@ const { version, name } = JSON.parse(await readFile(join(projectDir, "package.js
 assert.equal(name, "martyn");
 let appDir;
 const artifacts = await build({
-  projectDir, targets: Platform.current().createTarget(target.types), publish: "never",
+  projectDir, targets: Platform.current().createTarget(target.types, Arch[arch]), publish: "never",
   config: {
     appId: "com.martyn-ai.desktop", productName: "Martyn",
     directories: { output }, electronVersion: devDependencies.electron,
     files: ["dist/**/*", "package.json"], asarUnpack: ["dist/electron-main/nullwright-dictation"],
     npmRebuild: false, artifactName: "Martyn-" + target.label + "-" + arch + ".${ext}",
+    forceCodeSigning: platform === "darwin",
+    dmg: { sign: true, writeUpdateInfo: false },
     mac: {
-      icon, identity: "-", hardenedRuntime: false, notarize: false,
+      icon, identity: "Y92483U7GL", hardenedRuntime: true,
+      entitlements, entitlementsInherit: entitlements,
+      // Submit the signed, outermost disk image in the separate notarization step.
+      notarize: false,
       category: "public.app-category.productivity",
       extendInfo: { NSMicrophoneUsageDescription: "Martyn uses the microphone when you start dictation." },
     },
@@ -47,7 +54,7 @@ assert.ok(appDir);
 if (platform === "darwin") {
   execFileSync("codesign", ["--verify", "--deep", "--strict", join(appDir, "Martyn.app")]);
 }
-if (process.env.GITHUB_ACTIONS === "true") {
+if (platform !== "darwin" && process.env.GITHUB_ACTIONS === "true") {
   // Run on disposable workers only. Never open a developer's current profile.
   const { verify } = await import("./verify.mjs");
   await verify(join(appDir, target.executable), version);
@@ -58,6 +65,7 @@ for (const type of target.types) {
   const file = "Martyn-" + target.label + "-" + arch + "." + ext;
   const path = join(output, file);
   assert(artifacts.includes(path) && (await stat(path)).size > 0, "Missing " + file);
-  await copyFile(path, join(downloads, file));
+  // Mac downloads are staged only after the stapled image passes Gatekeeper.
+  if (platform !== "darwin") await copyFile(path, join(downloads, file));
   console.log("Packaged", version, file);
 }

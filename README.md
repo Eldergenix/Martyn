@@ -31,8 +31,7 @@ Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one E
 
 Open the disk image and drag Martyn into Applications on macOS. Run the installer on Windows.
 On Linux, install the Debian package or mark the AppImage executable and open it.
-The macOS builds are ad hoc signed and lack Apple notarization. The Windows installer is unsigned.
-Your operating system may warn you or prevent launch.
+Both Mac builds of Martyn 0.18.1 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
 
 The downloadable research workspace includes chat, projects, the knowledge graph, document panels and reports.
 Connect Claude Code, Codex, OpenRouter, Hugging Face, a supported AI gateway or a custom endpoint.
