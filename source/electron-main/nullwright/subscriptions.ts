@@ -6,7 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import { delimiter, join, isAbsolute } from "node:path";
 import { type Connection, type Local, type Model } from "../../shared/nullwright.js";
 import { cliModels } from "./models.js";
-import { editingInstruction } from "./catalog.js";
+import { editingInstruction, runTime } from "./catalog.js";
 import { notholyMcp, type Toolset } from "./notholy.js";
 import { blockscoutMcp } from "./blockscout.js";
 
@@ -34,7 +34,7 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
     return await new Promise<string>((resolve, reject) => {
       const stream = onText && provider === "claude" ? claudeStream(onText, onEstimate) : undefined;
       const child = execFile(provider, args, {
-        cwd, env, ...(signal && { signal }), windowsHide: true, timeout: login ? 300000 : catalog ? 9000 : slow ? 600000 : input ? 120000 : 12000,
+        cwd, env, ...(signal && { signal }), windowsHide: true, timeout: login ? 300000 : catalog ? 9000 : slow ? runTime : input ? 120000 : 12000,
         maxBuffer: catalog || stream ? 8 * 1024 * 1024 : 512 * 1024,
       }, (err, stdout, stderr) => {
         if (err?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Error("The CLI output exceeded the local size limit. No complete reply was received."));
