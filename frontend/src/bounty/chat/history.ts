@@ -13,6 +13,7 @@ export type Turn = {
   swarm?: SwarmReport;
   kind?: "Swarm" | "Research" | "Council" | "Artifact" | "Plan" | "Chat";
   readings?: import("./literatureReview").Reading[];
+  journal?: import("./literatureReview").JournalRun;
   records?: CouncilRecord[]; sources?: SourceExcerpt[]; skill?: string; progress?: string;
   id: string; prompt: string; provider: Provider; model: string; response?: string;
   // "complete" is the legacy spelling for a received reply, never proof of delivery.
@@ -93,7 +94,8 @@ export function documentEvidence(turn: Turn) {
 export function restore(thread: Thread): Thread {
   return { ...thread, turns: thread.turns.map((t): Turn => {
     if (t.status === "pending")
-      return { ...t, status: "failed", interrupted: true, detail: "Interrupted. Delivery is unknown. No message was resent." };
+      return { ...t, status: "failed", interrupted: true, detail: "Interrupted. Delivery is unknown. No message was resent.",
+        ...(t.journal && { costs: [...t.costs ?? [], { kind: "unknown" as const }] }) };
     if (t.status === "complete") return received(t);
     if (t.status === "answered" || t.status === "verified") return checkSavedDocument(received(t), t);
     return t;

@@ -106,6 +106,31 @@ test("picker requires authentication and the exact model before replacing a save
   assert.deepEqual((await store.refresh("notholy")).models, result.models);
 });
 
+test("journal mode bypasses tool discovery and records only reported cache usage", async t => {
+  const path = await mkdtemp(join(tmpdir(), "nw-reader-"));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  const requests = [], costs = [];
+  let discoveries = 0;
+  const store = new Providers(path, {}, {openrouter:"fixture", notholy:"unused"}, async () => { discoveries++; });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push(url);
+    if (url.endsWith("/key")) return Response.json({data:{}});
+    if (url.endsWith("/models")) return Response.json({data:[{id:"lab/text",architecture:{input_modalities:["text"],output_modalities:["text"]}}]});
+    const body = JSON.parse(options.body);
+    assert.equal(body.tools, undefined);
+    assert.match(body.messages[0].content,/You have no tools/);
+    return Response.json({choices:[{message:{content:"A publication"}}],
+      usage:{cost:0.02,prompt_tokens:1400,prompt_tokens_details:{cached_tokens:1024}}});
+  });
+  const {models} = await store.refresh("openrouter");
+  const reply = await store.chat(crypto.randomUUID(),models[0].id,[{role:"user", content:"Journal record"}],"",
+    undefined, undefined, value => costs.push(value), "journal");
+  assert.equal(reply, "A publication");
+  assert.equal(discoveries,0);
+  assert.ok(requests.every(url => url.startsWith("https://openrouter.ai/")));
+  assert.deepEqual(costs,[{kind:"reported",usd:0.02,tokens:{input:1400,cached:1024}}]);
+});
+
 test("OpenRouter validates before saving, routes text chats and cancels without replay", async t => {
   const path = await mkdtemp(join(tmpdir(), "nw-openrouter-"));
   t.after(() => rm(path, { recursive: true, force: true }));

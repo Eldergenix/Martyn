@@ -3,7 +3,7 @@ import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText,
 import { names, modelLabel } from "../../../../source/shared/nullwright";
 import { ProviderLogo } from "../ProviderLogo";
 import { saveVaultOutput } from "../vault/store";
-import { citationCheck, citationLine } from "./literatureReview";
+import { citationCheck, citationLine, readingUsage } from "./literatureReview";
 import { RichText } from "./RichText";
 import type { Panel } from "../Workspace";
 import { documentEvidence, type Turn } from "./history";
@@ -81,7 +81,8 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     {turn.status !== "pending" && ((turn.kind && turn.kind !== "Chat") || turn.detail || full) &&
       <TurnProgress turn={turn} show={activity}/>}
     {!!turn.sources?.length && <details className="trace" open={full}>
-      <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} shared</summary>
+      <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} selected{turn.journal && " · " + turn.readings?.filter(r => r.reused).length + " notes reused"}</summary>
+      {turn.journal && <p>{readingUsage(turn)}</p>}
       {turn.sources.map((source,i) => <div key={i}>
         <strong>[{i+1}] {source.title}</strong>
         {source.index && <p>{[source.index,source.authors,source.journal,source.year].filter(Boolean).join(" · ")}</p>}

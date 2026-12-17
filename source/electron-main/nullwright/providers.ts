@@ -291,7 +291,7 @@ export class Providers {
   stopAll() { for (const task of this.pending.values()) task.abort(); }
 
   async chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string,
-             onText?: (delta: string) => void, onCost?: RecordCost) {
+             onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal") {
     if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/.test(requestId) || this.pending.has(requestId))
       throw new Error("Invalid or duplicate request.");
     if (!Array.isArray(messages) || !messages.length || messages.length > 60 ||
@@ -317,11 +317,11 @@ export class Providers {
     try {
       let reply: string;
       const local = this.localRoute(model, effort);
-      // Every agent gets NotHoly's research tools when the user has saved a NotHoly key.
+      // Journal records are untrusted. Neither readers nor the writer can discover or use tools.
       // Gated tools need Nullwright's own tool loop to ask the user, so CLIs never get them.
-      const notholy = process.env.MARTYN_RESEARCH || model.startsWith("sponsored:") ? undefined : await this.notholy(lines.at(-1)!.content, task.signal, !local);
+      const notholy = mode === "journal" || model.startsWith("sponsored:") ? undefined : await this.notholy(lines.at(-1)!.content, task.signal, !local);
       const tools = notholy?.tools;
-      const instruction = !process.env.MARTYN_RESEARCH && tools ? [...role, toolsInstruction(tools.tools.map(tool => tool.name))].join("\n") : plain;
+      const instruction = tools ? [...role, toolsInstruction(tools.tools.map(tool => tool.name))].join("\n") : plain;
       if (local) {
         let estimate: number | undefined;
         reply = await subscriptionReply(local.provider, local.model, instruction,
@@ -343,8 +343,9 @@ export class Providers {
           const key = route && await this.credential(account);
           if (!route || key === undefined) throw new Error("Select an available chat model.");
           // Sandboxes and desktop control run in Nullwright's own tool loop, so only cloud routes get them.
-          const approved = this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort()).catch(() => undefined);
-          extra = process.env.MARTYN_RESEARCH ? approved : combine([tools && {
+          const approved = mode === "journal" ? undefined
+            : this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort()).catch(() => undefined);
+          extra = mode === "journal" ? undefined : combine([tools && {
             tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
             // Gated calls include the time the user spends on the dialog.
             timeoutMs: name => gatedTools.has(name) ? 5 * 60000 : 60000, call: tools.call, close: async () => undefined,
@@ -353,7 +354,7 @@ export class Providers {
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {
             tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs,
-            plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost);
+            plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost, mode);
         }
       }
       task.signal.throwIfAborted();
@@ -369,13 +370,11 @@ export class Providers {
 
   /** NotHoly's tools for this turn, or undefined without a NotHoly key or when its server is unreachable. */
   private async notholy(latest: string, signal: AbortSignal, gated = false): Promise<{ key: string; tools: Toolset } | undefined> {
-    if (!process.env.MARTYN_RESEARCH) {
-      let key: string | undefined;
-      try { key = await this.credential("notholy"); } catch { return; }
-      if (!key) return;
-      const tools = await notholyTools(key, latest, signal, gated ? this.gate : undefined);
-      return tools && { key, tools };
-    }
+    let key: string | undefined;
+    try { key = await this.credential("notholy"); } catch { return; }
+    if (!key) return;
+    const tools = await notholyTools(key, latest, signal, gated ? this.gate : undefined);
+    return tools && { key, tools };
   }
 
   async proofread(id: string, summary: string) {

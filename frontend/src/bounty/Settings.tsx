@@ -219,9 +219,9 @@ function PermissionSettings({ bridge }: { bridge: NullwrightBridge }) {
   return <>
     <h1>{t("settings.permissions")}</h1>
     <div className="group">
-      <header><h2>{t("permissions.title")}</h2><p>{process.env.MARTYN_RESEARCH ? "You approve every sandbox calculation. You can also revoke permissions saved by earlier builds." : t("permissions.hint")}</p></header>
+      <header><h2>{t("permissions.title")}</h2><p>{t("permissions.hint")}</p></header>
       {error && <p role="alert">{error}</p>}
-      {grants?.length === 0 && <div className="row"><p className="grow">{process.env.MARTYN_RESEARCH ? "No saved permissions." : t("permissions.empty")}</p></div>}
+      {grants?.length === 0 && <div className="row"><p className="grow">{t("permissions.empty")}</p></div>}
       {grants?.map(grant => <div className="row grantRow" key={grant.id}>
         <div className="grow"><strong>{grant.title}</strong>
           <time dateTime={new Date(grant.granted).toISOString()}>{t("permissions.granted", { date: new Date(grant.granted).toLocaleDateString(locale, { dateStyle: "medium" }) })}</time></div>

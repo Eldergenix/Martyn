@@ -13,7 +13,8 @@ import { LatestPull } from "./GitReview";
 import { PullMark, ThreadCues } from "./ThreadMarks";
 import { ComposerMenu } from "./ComposerMenu";
 import { Composer } from "./Composer";
-import { visibleModels } from "../models/selection";
+import { modelEffort, visibleModels } from "../models/selection";
+import { readerKey, resumableJournal } from "./literatureReview";
 import { ModelPicker, type ConnectModel } from "../ModelPicker";
 import type { SettingsSection } from "../Settings";
 import type { Panel } from "../Workspace";
@@ -80,6 +81,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   }, [thread?.id, thread?.pr?.url]);
   const pending = thread?.turns.at(-1);
   const busy = pending?.status === "pending";
+  const canResume = model && !thread?.archived && permission !== "Plan" &&
+    resumableJournal(pending, readerKey(model, modelEffort(model)));
   const skills = useSkills();
   const skill = skills.find(s => s.name === skillName);
   const available = [...commands,...skills];
@@ -205,7 +208,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     if (busy) { setSkillName(""); setFeature(undefined); setReview(undefined); }
   }, [busy]);
   async function deliver(request: RequestOptions) {
-    if (!allowed || !model) return;
+    if (!model || !(request.resumeId ? canResume : allowed)) return;
     try {
       await chats.send(model, request);
     } catch(err) { setNotice(message(err)); setReview(undefined); }
@@ -256,6 +259,10 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
         }}/>}
         <div className="transcript">
           {thread.turns.map(t => <Answer key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}/>)}
+          {pending && canResume && <button className="secondary" onClick={() => {
+            setMenu(undefined); setNotice("");
+            setReview({ kind: "Research", sources: pending.sources!, council: [], permission, resumeId: pending.id });
+          }}><BookOpen/>Resume journal review</button>}
           {thread.pr && <LatestPull key={thread.id + thread.pr.url} pr={thread.pr} bridge={bridge}/>}
         </div>
       </div>
@@ -268,7 +275,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
         <button className="secondary" onClick={() => chats.update(thread.id,{archived:false})}>{t("chat.restore")}</button>
         <button className="primary" onClick={newChat}>{t("nav.newChat")}</button></div> :
       <>
-        {review && model && <Review options={review} bridge={bridge} manageModels={() => settings("models")} draft={draft} model={model} models={options.filter(m => chatProviders.includes(m.provider))} notes={project?.notes ?? ""}
+        {review && model && <Review key={review.resumeId ?? chats.currentId} turns={thread?.turns ?? []} options={review} bridge={bridge} manageModels={() => settings("models")} draft={draft} model={model} models={options.filter(m => chatProviders.includes(m.provider))} notes={project?.notes ?? ""}
           cancel={() => { setReview(undefined); focus(); }} submit={request=>{ setReview(undefined); void deliver(request); }}/>}
         <div className="chatBox" inert={!!review && !!model}>
           <input ref={attachment} hidden type="file" multiple accept=".txt,.md,.markdown" onChange={e=>{void attach(Array.from(e.target.files || [])); e.target.value="";}}/>

@@ -31,6 +31,8 @@ const specs: ToolSpec[] = [
     }, required: ["finding_id"] } },
 ];
 const actions = new Set(["artex_start_test", "artex_retest"]);
+// How long one reply reuses a read. Short enough that polling a running test sees progress.
+const freshFor = 15000;
 
 const instruction = [
   "You can use ARTEX, the user's own penetration testing server, through these tools: " + specs.map(spec => spec.name).join(", ") + ".",
@@ -54,20 +56,35 @@ export async function artexAgentTools(artex: Client): Promise<AgentTools | undef
   const status = await artex.status().catch(() => undefined);
   if (!status?.signedIn) return;
   const read = (name: string, text: string) => untrusted("ARTEX", name, text);
+  // Shared memory for this reply: a model that checks tests and findings several times gets
+  // one ARTEX request per item every few seconds. Starting a test or retest invalidates it.
+  const memory = new Map<string, { at: number; value: Promise<unknown> }>();
+  function remember<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const hit = memory.get(key);
+    if (hit && Date.now() - hit.at < freshFor) return hit.value as Promise<T>;
+    const value = load();
+    memory.set(key, { at: Date.now(), value });
+    value.catch(() => { if (memory.get(key)?.value === value) memory.delete(key); });
+    return value;
+  }
+  const tasks = () => remember("tasks", () => artex.tasks());
 
   async function run(name: string, args: Record<string, unknown>): Promise<string> {
     if (name === "artex_tests") {
-      const { tasks } = await artex.tasks();
-      if (!tasks.length) return "ARTEX has no tests yet.";
-      return read(name, tasks.slice(0, 60).map(t => `#${t.id} ${t.name || t.description.split("\n")[0]?.slice(0, 80) || "Untitled"} — ${state(t)}, ` +
+      const { tasks: list } = await tasks();
+      if (!list.length) return "ARTEX has no tests yet.";
+      return read(name, list.slice(0, 60).map(t => `#${t.id} ${t.name || t.description.split("\n")[0]?.slice(0, 80) || "Untitled"} — ${state(t)}, ` +
         `goals ${t.goalsMet}/${t.goalsTotal}, findings: ${severities(t.findings)}, created ${t.createdAt}`).join("\n") +
-        (tasks.length > 60 ? `\n[${tasks.length - 60} older tests not shown.]` : ""));
+        (list.length > 60 ? `\n[${list.length - 60} older tests not shown.]` : ""));
     }
     if (name === "artex_test_details") {
       const id = checked(args.test_id, "test_id");
-      const task = (await artex.tasks()).tasks.find(t => t.id === id);
+      const task = (await tasks()).tasks.find(t => t.id === id);
       if (!task) return "ARTEX has no test #" + id + ".";
-      const [coverage, surface] = await Promise.all([artex.coverage(id).catch(() => undefined), artex.surface(id).catch(() => undefined)]);
+      const [coverage, surface] = await Promise.all([
+        remember("coverage " + id, () => artex.coverage(id)).catch(() => undefined),
+        remember("surface " + id, () => artex.surface(id)).catch(() => undefined),
+      ]);
       const kinds = new Map<string, number>();
       for (const node of surface?.nodes ?? []) kinds.set(node.kind, (kinds.get(node.kind) ?? 0) + 1);
       const untested = (surface?.nodes ?? []).filter(node => node.tested === false && node.inScope !== false).slice(0, 40);
@@ -82,7 +99,8 @@ export async function artexAgentTools(artex: Client): Promise<AgentTools | undef
       ].filter(Boolean).join("\n\n"));
     }
     if (name === "artex_findings") {
-      const findings = await artex.findings(args.test_id === undefined || args.test_id === "" ? undefined : checked(args.test_id, "test_id"));
+      const test = args.test_id === undefined || args.test_id === "" ? undefined : checked(args.test_id, "test_id");
+      const findings = await remember("findings " + (test ?? "all"), () => artex.findings(test));
       if (!findings.length) return "ARTEX has no confirmed findings" + (args.test_id ? " for this test." : " yet.");
       return read(name, findings.slice(0, 60).map(f => [
         `${(f.severity || "unknown").toUpperCase()} ${f.name}` + (f.taskId ? ` (test #${f.taskId})` : "") + (f.findingId ? `, retest ID ${f.findingId}` : ""),
@@ -91,8 +109,12 @@ export async function artexAgentTools(artex: Client): Promise<AgentTools | undef
         f.evidence && "Evidence: " + f.evidence.slice(0, 1500),
       ].filter(Boolean).join("\n")).join("\n\n") + (findings.length > 60 ? `\n\n[${findings.length - 60} more findings not shown.]` : ""));
     }
-    if (name === "artex_report") return read(name, await artex.report(checked(args.test_id, "test_id")));
+    if (name === "artex_report") {
+      const id = checked(args.test_id, "test_id");
+      return read(name, await remember("report " + id, () => artex.report(id)));
+    }
     if (name === "artex_start_test") {
+      memory.clear();
       const task = await artex.createTask({
         name: typeof args.name === "string" ? args.name : undefined,
         description: typeof args.scope === "string" ? args.scope : "",
@@ -103,6 +125,7 @@ export async function artexAgentTools(artex: Client): Promise<AgentTools | undef
         "approvals inside the test are decided in ARTEX's web UI." : "The user declined starting this test. Do not retry it unless they ask.";
     }
     if (name === "artex_retest") {
+      memory.clear();
       const result = await artex.retest(checked(args.finding_id, "finding_id"), typeof args.notes === "string" ? args.notes : undefined);
       return result === "started" ? "The user approved it. ARTEX started the retest." : result === "running"
         ? "A retest of this finding is already running." : "The user declined the retest. Do not retry it unless they ask.";

@@ -10,22 +10,9 @@ import { copyAgentDesktop } from "./copy-agent-desktop.mjs";
 // The local report workspace needs no Praxa services, installer archive or shared account.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const research = process.argv.includes("--research");
-const define = { "process.env.MARTYN_RESEARCH": String(research) };
-// Some optional modules initialize tool definitions at import time. Exclude
-// their side effects and reject any live reference left in the public bundle.
-const optional = /[\\/](artex[^/\\]*|notholy|obliteratus|desktopControl|controlOverlay|sandboxes[\\/]index)\.[jt]s$/i;
-const researchBoundary = {
-  name: "martyn-research",
-  setup(builder) {
-    builder.onResolve({ filter: optional }, async args => {
-      if (args.pluginData?.checked) return;
-      const resolved = await builder.resolve(args.path, {
-        kind: args.kind, resolveDir: args.resolveDir, pluginData: { checked: true },
-      });
-      return { ...resolved, sideEffects: false };
-    });
-  },
-};
+// Release builds (--research) include every integration. They only skip .env.local
+// developer keys, start from an empty folder and can target the other Mac architecture.
+const define = {};
 const app = join(root, research ? ".build/martyn" : ".build/nullwright");
 if (research) {
   // Never reuse files from the development tree, including local helpers and credentials.
@@ -38,7 +25,7 @@ const dist = join(app, "dist");
 await mkdir(dist, { recursive: true });
 await cp(join(root, "src/app/assets/nullwright"), join(dist, "icons"), { recursive: true });
 await buildDictation(dist, research ? process.env.MARTYN_MAC_ARCH : undefined);
-if (!research) await copyAgentDesktop(dist);
+await copyAgentDesktop(dist, research ? process.env.MARTYN_MAC_ARCH : undefined);
 await writeFile(join(app, "package.json"), JSON.stringify({
   ...(research ? {
     name: "martyn",
@@ -51,24 +38,15 @@ for (const [entry, contents] of [
   ["electron-main/main", 'import { startNullwright } from "./source/electron-main/nullwright/desktop.ts"; startNullwright(require("node:path").resolve(__dirname, ".."));'],
   ["electron-preload/preload", 'import { exposeNullwright } from "./source/electron-preload/nullwright.ts"; exposeNullwright();'],
 ]) {
-  const result = await build({
+  await build({
     stdin: { contents, resolveDir: root, loader: "ts" }, bundle: true, platform: "node", format: "cjs",
-    plugins: research ? [researchBoundary] : [],
-    define, minifySyntax: research, metafile: research,
+    define, minifySyntax: research,
     // Resolve React's server runtime for the local chart components only in main.
     ...(entry.startsWith("electron-main/") && {
       conditions: ["react-server"], define: { ...define, "process.env.NODE_ENV": '"production"' },
     }),
     external: ["electron"], outfile: join(dist, entry + ".cjs"),
   });
-  if (research) {
-    for (const output of Object.values(result.metafile.outputs)) {
-      for (const [file, info] of Object.entries(output.inputs)) {
-        if (info.bytesInOutput && optional.test(file))
-          throw new Error("Unexpected integration in the Martyn bundle: " + file);
-      }
-    }
-  }
 }
 await buildRenderer({
   configFile: join(root, "frontend/vite.config.ts"), mode: "nullwright", publicDir: false, define,

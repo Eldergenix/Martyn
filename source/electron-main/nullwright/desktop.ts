@@ -121,7 +121,6 @@ export function startNullwright(dist: string) {
       if (!updates) return false;
       try { await updates.install(version); return true; } catch { return false; }
     });
-    // The downloadable workspace has no testing, model modification or computer-control services.
     const grants = new ApprovalGrants(app.getPath("userData"));
     const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
       const owner = win;
@@ -147,94 +146,88 @@ export function startNullwright(dist: string) {
       const tools = analysisTools({ ...analysis, agent: "Martyn" });
       return tools?.call("sandbox_statistics", { provider, values: [2, 4, 6] }) ?? "Save a supported provider key first.";
     });
-    let store: Providers;
-    if (process.env.MARTYN_RESEARCH) {
-      store = new Providers(app.getPath("userData"), safeStorage, {},
-        async agent => analysisTools({ ...analysis, agent }));
-    } else {
-      // Shows on screen, and in the main window, when a reply sees or controls the desktop.
-      const overlay = createControlOverlay(activity => {
-        if (win && !win.isDestroyed()) win.webContents.send("nullwright:agentActivity", activity);
+    // Shows on screen, and in the main window, when a reply sees or controls the desktop.
+    const overlay = createControlOverlay(activity => {
+      if (win && !win.isDestroyed()) win.webContents.send("nullwright:agentActivity", activity);
+    });
+    const desktopBinary = desktopExecutable(dist);
+    const store = new Providers(app.getPath("userData"), safeStorage,
+      !app.isPackaged && process.env.HINOKI_API_KEY ? { hinoki: process.env.HINOKI_API_KEY } : {},
+      async (agent, _signal, stopReply) => combine([
+        sandboxTools({ folder: app.getPath("userData"), vault: safeStorage, confirm: confirmAgent, agent }),
+        await desktopTools({ executable: desktopBinary, confirm: confirmAgent, agent, monitor: overlay.monitor, stopReply }),
+        // Created below; a chat cannot start before the window, so it exists by then.
+        await artexAgentTools(artex),
+      ]), {
+        // NotHoly's port scan, file analysis and skill run ask before every call.
+        confirm: confirmAgent,
+        async pickFile() {
+          const owner = win;
+          if (!owner || owner.isDestroyed()) return undefined;
+          const picked = await dialog.showOpenDialog(owner, {
+            title: "Choose a file for NotHoly to analyze", buttonLabel: "Choose", properties: ["openFile"],
+            message: "The model asked NotHoly to analyze a file. You confirm the upload next.",
+          });
+          return picked.canceled || owner !== win ? undefined : picked.filePaths[0];
+        },
       });
-      const desktopBinary = desktopExecutable(dist);
-      store = new Providers(app.getPath("userData"), safeStorage,
-        !app.isPackaged && process.env.HINOKI_API_KEY ? { hinoki: process.env.HINOKI_API_KEY } : {},
-        async (agent, _signal, stopReply) => combine([
-          sandboxTools({ folder: app.getPath("userData"), vault: safeStorage, confirm: confirmAgent, agent }),
-          await desktopTools({ executable: desktopBinary, confirm: confirmAgent, agent, monitor: overlay.monitor, stopReply }),
-          // Created below; a chat cannot start before the window, so it exists by then.
-          await artexAgentTools(artex),
-        ]), {
-          // NotHoly's port scan, file analysis and skill run ask before every call.
-          confirm: confirmAgent,
-          async pickFile() {
-            const owner = win;
-            if (!owner || owner.isDestroyed()) return undefined;
-            const picked = await dialog.showOpenDialog(owner, {
-              title: "Choose a file for NotHoly to analyze", buttonLabel: "Choose", properties: ["openFile"],
-              message: "The model asked NotHoly to analyze a file. You confirm the upload next.",
-            });
-            return picked.canceled || owner !== win ? undefined : picked.filePaths[0];
-          },
-        });
-      const obliterations = new Obliterations({
-        folder: app.getPath("userData"),
-        emit: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:obliteration", run); },
-        token: () => store.huggingfaceToken(),
+    const obliterations = new Obliterations({
+      folder: app.getPath("userData"),
+      emit: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:obliteration", run); },
+      token: () => store.huggingfaceToken(),
+    });
+    const askArtex = async (message: string, detail: string, label: string) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return false;
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message, detail, buttons: ["Cancel", label], defaultId: 0, cancelId: 0, noLink: true,
       });
-      const askArtex = async (message: string, detail: string, label: string) => {
-        const owner = win;
-        if (!owner || owner.isDestroyed()) return false;
-        const result = await dialog.showMessageBox(owner, {
-          type: "warning", message, detail, buttons: ["Cancel", label], defaultId: 0, cancelId: 0, noLink: true,
-        });
-        return result.response === 1 && owner === win && !owner.isDestroyed();
-      };
-      const artexServer = new ArtexServer(app.getPath("userData"), safeStorage);
-      const artex = new Artex(app.getPath("userData"), safeStorage, askArtex, url => shell.openExternal(url), () => artexServer.managed);
-      const signInLocal = (password: string) => artex.connect(artexLocalUrl, { username: artexAdmin, password });
-      handle("artexStatus", () => artex.status());
-      handle("artexConnect", (url: string, credentials: ArtexSignIn) => artex.connect(url, credentials));
-      handle("artexDisconnect", () => artex.disconnect());
-      handle("artexTasks", () => artex.tasks());
-      handle("artexFindings", (taskId?: string) => artex.findings(taskId));
-      handle("artexReport", (taskId: string) => artex.report(taskId));
-      handle("artexCreateTask", (draft: ArtexTaskDraft) => artex.createTask(draft));
-      handle("artexRetest", (findingId: string, notes?: string) => artex.retest(findingId, notes));
-      handle("artexCoverage", (taskId: string) => artex.coverage(taskId));
-      handle("artexSurface", (taskId: string) => artex.surface(taskId));
-      handle("artexExploration", (taskId: string) => artex.exploration(taskId));
-      handle("artexOpen", () => artex.open());
-      handle("artexSetup", async () => {
-        if (artexServer.state().state === "running") return artexServer.state();
-        const agreed = await askArtex("Set up ARTEX on this computer?",
-          "Nullwright will download ARTEX " + artexRelease.version + " (BaaRai, AGPL-3.0) and run it in Docker:\n\n" +
-          "• Its Docker images come from GitHub Container Registry: a few GB the first time.\n" +
-          "• Docker Desktop is started if it is not running, and ARTEX keeps running in it until you stop it.\n" +
-          "• The server listens only on this computer, at " + artexLocalUrl + ".\n" +
-          "• Its account password is generated and kept in Nullwright's secure storage.\n\n" +
-          "ARTEX runs real security tools. Only test systems you own or are authorized to test.", "Set up");
-        return agreed ? artexServer.start(signInLocal) : artexServer.state();
-      });
-      handle("artexSetupState", () => artexServer.state());
-      handle("artexServer", async (action: "start" | "stop" | "docker") => {
-        if (action === "docker") { await shell.openExternal("https://www.docker.com/products/docker-desktop/"); return artex.status(); }
-        if (action === "stop") { await artexServer.stop(); return artex.status(); }
-        if (action !== "start") throw new Error("Unknown ARTEX server action.");
-        await artexServer.resume();
-        const status = await artex.status();
-        const password = artexServer.adminPassword();
-        return !status.signedIn && password ? signInLocal(password) : status;
-      });
-      handle("artexModel", () => artex.model());
-      handle("artexSetModel", (draft: ArtexModelDraft) => artex.setModel(draft));
-      handle("stopAgentControl", () => overlay.stop());
-      handle("agentActivity", () => overlay.current());
-      app.on("before-quit", () => { obliterations.stopAll(); overlay.dispose(); });
-      handle("obliterations", () => obliterations.list());
-      handle("obliterate", (repo: string) => obliterations.start(repo));
-      handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
-    }
+      return result.response === 1 && owner === win && !owner.isDestroyed();
+    };
+    const artexServer = new ArtexServer(app.getPath("userData"), safeStorage);
+    const artex = new Artex(app.getPath("userData"), safeStorage, askArtex, url => shell.openExternal(url), () => artexServer.managed);
+    const signInLocal = (password: string) => artex.connect(artexLocalUrl, { username: artexAdmin, password });
+    handle("artexStatus", () => artex.status());
+    handle("artexConnect", (url: string, credentials: ArtexSignIn) => artex.connect(url, credentials));
+    handle("artexDisconnect", () => artex.disconnect());
+    handle("artexTasks", () => artex.tasks());
+    handle("artexFindings", (taskId?: string) => artex.findings(taskId));
+    handle("artexReport", (taskId: string) => artex.report(taskId));
+    handle("artexCreateTask", (draft: ArtexTaskDraft) => artex.createTask(draft));
+    handle("artexRetest", (findingId: string, notes?: string) => artex.retest(findingId, notes));
+    handle("artexCoverage", (taskId: string) => artex.coverage(taskId));
+    handle("artexSurface", (taskId: string) => artex.surface(taskId));
+    handle("artexExploration", (taskId: string) => artex.exploration(taskId));
+    handle("artexOpen", () => artex.open());
+    handle("artexSetup", async () => {
+      if (artexServer.state().state === "running") return artexServer.state();
+      const agreed = await askArtex("Set up ARTEX on this computer?",
+        "Nullwright will download ARTEX " + artexRelease.version + " (BaaRai, AGPL-3.0) and run it in Docker:\n\n" +
+        "• Its Docker images come from GitHub Container Registry: a few GB the first time.\n" +
+        "• Docker Desktop is started if it is not running, and ARTEX keeps running in it until you stop it.\n" +
+        "• The server listens only on this computer, at " + artexLocalUrl + ".\n" +
+        "• Its account password is generated and kept in Nullwright's secure storage.\n\n" +
+        "ARTEX runs real security tools. Only test systems you own or are authorized to test.", "Set up");
+      return agreed ? artexServer.start(signInLocal) : artexServer.state();
+    });
+    handle("artexSetupState", () => artexServer.state());
+    handle("artexServer", async (action: "start" | "stop" | "docker") => {
+      if (action === "docker") { await shell.openExternal("https://www.docker.com/products/docker-desktop/"); return artex.status(); }
+      if (action === "stop") { await artexServer.stop(); return artex.status(); }
+      if (action !== "start") throw new Error("Unknown ARTEX server action.");
+      await artexServer.resume();
+      const status = await artex.status();
+      const password = artexServer.adminPassword();
+      return !status.signedIn && password ? signInLocal(password) : status;
+    });
+    handle("artexModel", () => artex.model());
+    handle("artexSetModel", (draft: ArtexModelDraft) => artex.setModel(draft));
+    handle("stopAgentControl", () => overlay.stop());
+    handle("agentActivity", () => overlay.current());
+    app.on("before-quit", () => { obliterations.stopAll(); overlay.dispose(); });
+    handle("obliterations", () => obliterations.list());
+    handle("obliterate", (repo: string) => obliterations.start(repo));
+    handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
     app.on("before-quit", () => store.stopAll());
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
@@ -321,7 +314,7 @@ export function startNullwright(dist: string) {
     handle("refresh", store.refresh.bind(store));
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean) => {
+    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal") => {
       const owner = win;
       const emit = (name: string, value: unknown) => {
         if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
@@ -329,7 +322,7 @@ export function startNullwright(dist: string) {
       };
       return store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
-        meter === true ? entry => emit("replyCost", entry) : undefined);
+        meter === true ? entry => emit("replyCost", entry) : undefined, mode);
     });
     handle("stop", store.stop.bind(store));
     handle("proofread", store.proofread.bind(store));

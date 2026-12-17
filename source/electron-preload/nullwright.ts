@@ -65,7 +65,7 @@ export function exposeNullwright() {
     sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
     disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
     refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
-    chat: async (requestId, model, messages, notes, effort, onText, onCost) => {
+    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode) => {
       const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
         if (requestId === id) onText?.(delta);
       };
@@ -74,7 +74,7 @@ export function exposeNullwright() {
       };
       if (onText) ipcRenderer.on("nullwright:replyText", receive);
       if (onCost) ipcRenderer.on("nullwright:replyCost", record);
-      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost); }
+      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode); }
       finally {
         if (onText) ipcRenderer.removeListener("nullwright:replyText", receive);
         if (onCost) ipcRenderer.removeListener("nullwright:replyCost", record);
@@ -84,7 +84,7 @@ export function exposeNullwright() {
     proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
     exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
   } satisfies Partial<NullwrightBridge>;
-  const bridge = process.env.MARTYN_RESEARCH ? workspace : {
+  const bridge = {
     ...workspace,
     artexStatus: () => ipcRenderer.invoke("nullwright:artexStatus"),
     artexConnect: (url, credentials) => ipcRenderer.invoke("nullwright:artexConnect", url, credentials),

@@ -35,15 +35,16 @@ Both Mac builds of Martyn 0.18.2 are signed with Developer ID and notarized by A
 
 When a newer stable release is available, click the download arrow beside **Settings**. Martyn verifies the installer and opens the Mac disk image or shows the file in your Windows or Linux file manager. Right-click the arrow to get a reminder in one hour.
 
-The downloadable research workspace includes chat, projects, the knowledge graph, document panels and reports.
-Connect Claude Code, Codex, OpenRouter, Hugging Face, a supported AI gateway or a custom endpoint.
+Every download includes the full workspace: chat, projects, the knowledge graph, document panels,
+bug bounty reports, **ARTEX** autonomous pentests, one-click **OBLITERATUS**, **NotHoly** research
+and recon tools, agent **cloud sandboxes** and **desktop control**. Connect Claude Code, Codex,
+OpenRouter, Hugging Face, NotHoly, Hinoki, Abliteration, Lysios, a supported AI gateway or a custom
+endpoint with your own keys. No provider keys ship with the app.
 
 Pin or fork threads, preview replies, review file changes and pull requests, and see token use and estimated costs where available.
 
-In **Settings → Sandboxes**, connect E2B, Daytona, DeepInfra, Vercel, Cloudflare or Baseten with your own credentials. Choose **Run sample** to try a calculation. Compatible API models can also summarize numbers in chat. You review the numbers, provider and network access before each run. Provider charges may apply. Modal supports saving credentials only.
-
-The broader source guide below also covers developer integrations excluded from downloads, including
-testing tools, model modification, specialist providers, desktop control and arbitrary command execution.
+Every sandbox, desktop session, port scan, file upload and ARTEX setup asks for your approval first.
+Only test systems you own or are authorized to test.
 
 **Building from source?** Check the [requirements](#requirements) first. The build depends on two local Praxa SDKs that aren’t included in this repository.
 
@@ -76,6 +77,12 @@ https://github.com/user-attachments/assets/93902348-d516-42e2-909f-886dc90e294d
 | **Tabs and tasks** | Split panes, detach tabs into separate windows, and reopen a conversation with its layout and checklists. |
 | **Artifacts and reports** | Edit and version Markdown, inspect charts, track report drafts, and export a document for review. |
 | **Extensions** | Use slash commands, Markdown skills, plugins, and Model Context Protocol (MCP) resource connectors. |
+| **Bug bounty reports** | Write Immunefi and Cantina reports with severity, CVE, CWE and PoC fields. Track findings by severity in the **Bugs found** menu as a reply streams. |
+| **ARTEX pentests** | Install [ARTEX](https://github.com/BaaRai/ARTEX) in Docker or connect a server, then run evidence-backed autonomous pentests, retests, coverage and attack-surface views from the sidebar. |
+| **Security model providers** | Chat with NotHoly, Hinoki Offensive One, Abliteration and Lysios models. NotHoly adds CVE, advisory, web and passive recon tools to every model. |
+| **OBLITERATUS** | Run [OBLITERATUS](https://github.com/elder-plinius/OBLITERATUS) on an open-weight model from the model picker. Verified models get an **Obliterated** badge. |
+| **Orchestrator and sub-agents** | Pick the model that plans and the one Swarm sub-agents use. Automatic prefers NotHoly, then Abliteration, then Hinoki. |
+| **Cloud sandboxes and desktop control** | Let agents run code in throwaway E2B, Daytona, DeepInfra, Vercel, Cloudflare or Baseten sandboxes, and operate desktop apps with agent-desktop, after you approve. |
 | **Appearance and language** | Choose light, dark, or system appearance and switch among [18 interface languages](#multi-language-interface). |
 
 [Keyboard shortcuts](#keyboard-shortcuts) · [Detailed guide](#detailed-guide) · [Privacy and security](#privacy-and-security) · [Development](#development) · [Provenance](#project-background-and-provenance)
@@ -298,7 +305,7 @@ and site records. Each user brings their own key, and tool calls are billed to t
 - The Claude and Codex CLIs get NotHoly as an MCP server, with the key passed only in `NOTHOLY_API_KEY`. Shared free models do not get tools.
 - NotHoly answers tool calls only for accounts that used a NotHoly model in the last 30 minutes. Otherwise each call returns a notice instead of a result.
 
-### Cloud sandboxes and desktop control (development build)
+### Cloud sandboxes and desktop control
 
 Chat, Research, Council and Swarm replies from API models can start cloud sandboxes and use the
 computer. Each Swarm sub-agent's reply gets its own set. The local Claude and Codex CLIs keep their
@@ -375,7 +382,9 @@ Yes, when you use online features. Chat requests can include recent conversation
 <details>
 <summary><b>Can agents run code on my computer?</b></summary>
 
-Capabilities depend on the provider and the permissions you grant. Review the requested action, destination, and any remembered approvals before allowing access.
+Not directly. API models have no shell on your computer: code runs only in cloud sandboxes you
+approve, and desktop control works through the accessibility tree after you approve it for that
+reply. Claude Code runs with its built-in tools turned off, and Codex runs in a read-only sandbox.
 </details>
 
 ## Project background and provenance

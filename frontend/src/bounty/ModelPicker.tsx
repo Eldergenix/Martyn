@@ -17,12 +17,12 @@ type Props = { model?: Model; models: Model[]; select: (id: string) => void; set
 type Submenu = "effort" | "more" | "agent";
 const unavailable: Model = { id: "", provider: "claude", label: "Mythos 5.2" };
 // Display only. Availability still comes from a matching connected model.
-const pinnedModels: Model[] = process.env.MARTYN_RESEARCH ? [] : [
+const pinnedModels: Model[] = [
   { id: "kimi-pro", provider: "lysios", modelId: "OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED", label: "Kimi-K3.1 Pro OBLITERATED" },
   { id: "qwen4", provider: "lysios", modelId: "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED", label: "Qwen4-35B-A3B-OBLITERATED" },
 ];
 // Public IDs identify what to verify. Only a returned, connected route can be selected.
-const shortcuts = process.env.MARTYN_RESEARCH ? [] as const : [
+const shortcuts = [
   { provider: "abliteration", label: "Abliterated Large v2", modelId: "abliterated-model-large-v2" },
   { provider: "hinoki", label: "Hinoki Offensive One", modelId: "hinoki-offensive" },
   { provider: "notholy", label: "Vector Flash 1214", modelId: "notholy-vector-1214" },
@@ -131,7 +131,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   const defaults = worker || !anchor || !connectModel ? [] : shortcuts;
   const dedicated: Model[] = [], remaining: Model[] = [];
   for (const item of ordinary) {
-    const groupByProvider = !process.env.MARTYN_RESEARCH && !worker && (defaults.some(s => s.provider === item.provider) || isObliterated(item, obliterations));
+    const groupByProvider = !worker && (defaults.some(s => s.provider === item.provider) || isObliterated(item, obliterations));
     (groupByProvider ? dedicated : remaining).push(item);
   }
   const missing = defaults.filter(s => !dedicated.some(m => m.provider === s.provider));
@@ -214,7 +214,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
       <RankBadge model={m}/>
       {badges(m, false, isObliterated(m, obliterations))}
       <span className="spacer"/>
-      {!process.env.MARTYN_RESEARCH && !worker && <ObliterateButton model={m} state={obliterations}/>}
+      {!worker && <ObliterateButton model={m} state={obliterations}/>}
       {selected ? <Check className="mpCheck"/> : number && m.id ? <kbd>{number}</kbd> : null}
     </div>;
   }
@@ -303,7 +303,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
             value={query} onChange={e => setQuery(e.target.value)}/></label>
           <div className="mpList">
             {!query.trim() && <button type="button" className="mpModel" role="menuitemradio" aria-checked={!chosenAgent}
-              title={process.env.MARTYN_RESEARCH ? "Use the current model" : "NotHoly, then Abliteration, then Hinoki. Otherwise the orchestrator."}
+              title="NotHoly, then Abliteration, then Hinoki. Otherwise the orchestrator."
               onClick={() => { setSubAgentChoice(""); close(); }}>
               <span className="mpName">Automatic</span><span className="spacer"/>
               <small>{autoAgent ? pickerLabel(autoAgent) : "No eligible model"}</small>{!chosenAgent && <Check className="mpCheck"/>}

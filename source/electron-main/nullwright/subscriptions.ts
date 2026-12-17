@@ -167,12 +167,12 @@ export async function subscriptionReply(provider: Local, model: string, instruct
   const args = provider === "claude"
     ? [...claudeArgs, ...selection, ...(effort ? ["--effort", effort] : []),
         "--output-format", ...(preview ? ["stream-json", "--verbose", "--include-partial-messages"] : ["text"]),
-        "--system-prompt", instruction, ...(!process.env.MARTYN_RESEARCH && notholy ? notholyServer(provider, notholy.tools) : [])]
+        "--system-prompt", instruction, ...(notholy ? notholyServer(provider, notholy.tools) : [])]
     : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
         "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
         "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "apps", "--disable", "hooks",
         "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0",
-        ...(!process.env.MARTYN_RESEARCH && notholy ? notholyServer(provider, notholy.tools) : []), "-"];
+        ...(notholy ? notholyServer(provider, notholy.tools) : []), "-"];
   const input = (provider === "codex" ? instruction + "\n" : "") + content;
   const text = await run(provider, args, input, signal, false, false,
     notholy ? { NOTHOLY_API_KEY: notholy.key } : {}, !!notholy, preview, onEstimate);

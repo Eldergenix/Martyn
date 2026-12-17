@@ -22,7 +22,7 @@ The macOS dark shell follows Muse's `MainWebContainer.swift` lines 21–27 and 6
 
 The generated card format belongs to Nullwright. A model may provide JSON inside a fenced `nullwright` block. Only known card types, titles, labels and finite values survive parsing. Chat checklists share local completion state with Tasks. A checklist preview in an edited document is separate. The main process creates the bars and metrics with [React Server Components](https://react.dev/reference/rsc/server-components) and returns a local Flight payload over IPC. Only this local output goes to the Flight decoder. The desktop build pins React, React DOM and the Flight implementation together. It opens no HTTP service for components. Malformed cards fall back to text.
 
-The optional literature review sends one selected journal record at a time to the chosen model, up to six records. The reader prompt omits the conversation, other papers and project notes. The final writer receives the selected excerpts, reader notes and the usual chat context. Citation checks only flag out-of-range reference numbers. They cannot establish whether an article supports a claim.
+The optional [journal review](journal-review.md) reads up to six records. Each reader sees one publication. The writer receives the checked excerpts, reader notes and the question. You can exclude chat history and project notes. Citation checks flag missing or out-of-range reference numbers. They cannot establish whether an article supports a claim.
 
 ## Local observations and limits
 

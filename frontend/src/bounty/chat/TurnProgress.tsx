@@ -79,7 +79,7 @@ export function ChildThreads({ turn, full = false }: { turn: Turn; full?: boolea
   }
   turn.records?.forEach((r,i) => children.push({ id: "opinion-" + i, name: r.phase + " · " + r.model, text: r.text, markdown: true }));
   turn.readings?.forEach(r => children.push({ id: "reader-" + r.source,
-    name: "Reader " + r.source + " · " + (turn.sources?.[r.source - 1]?.title || "Journal record"), text: r.note }));
+    name: (r.reused ? "Reused note " : "Reader ") + r.source + " · " + (turn.sources?.[r.source - 1]?.title || "Journal record"), text: r.note }));
   if (!children.length) return null;
   return <div className="childThreads" role="group" aria-label="Subagents">
     {children.slice(0, all || full ? undefined : 4).map(r => r.text === undefined ?

@@ -103,7 +103,7 @@ Claude session remain unresolved.
 | Which sections belong in Activity? | High for labels. A, `c21f11e6d-DC_Fb7Bf.js` near 119550, 123205, 136864, 137524 and 200602. | Answered for Progress, Outputs and Used in this session. Nullwright groups them by conversation. Section order, disclosure defaults and pixel spacing in Claude are unverified. |
 | How are tasks and child messages grouped? | Medium. A, `cb1e253a0-yhKU_F1G.js` near `subagentRowByToolId`, `cb6930dae-PZVih7xN.js` near Subagents and the task status labels, plus T. | Partially answered. The renderer distinguishes child rows and task states. Nullwright displays stored replies and outstanding reviews. It has no per-review start timestamps. |
 | What dimensions and feedback are visible? | Medium. The two supplied dark screenshots show a checklist, elapsed status, file totals, document tile and indented replies. | Partially answered. At an assumed 2× scale, the layout uses 15/21 px text, a 120 px square tile and 28 px task rows. The Activity panel itself was outside the screenshots. Exact fonts, motion and full visual parity remain unresolved. |
-| What do the numbers prove? | High for the local rendering and stored document checks. The screenshots alone do not establish how Claude attributes a change. | Nullwright counts complete unified diff hunks as proposals. Applied working-tree changes, command events, private reasoning and incremental provider tokens are outside this view. |
+| What do the numbers prove? | High for the local rendering and stored document checks. The screenshots alone do not establish how Claude attributes a change. | Nullwright counts complete unified diff hunks as proposals. Applied working-tree changes, command events and private reasoning are outside this view. The conversation can display partial reply text as described below. |
 
 ### Local interaction checks
 
@@ -119,3 +119,73 @@ its Markdown structure. Factual accuracy still requires separate review.
 A 464 px wide Electron component sample exercised the table, checklist,
 thinking timer and child disclosure with illustrative text. This check
 covered presentation only. No live group of agents was started.
+
+## Sidebar, conversation actions and composer controls
+
+This pass used Claude Desktop 19.28495.1 on macOS. The installed renderer
+was `Contents/Resources/ion-dist.asar`, SHA-256
+`76136e95aa4c0068f55ffc0e9018bccb8ff2da50dde5b51403e4aa11b3efcc4e`.
+Offsets below are approximate JavaScript string positions under `assets/v1/`.
+REA analyzed selected files only. Direct resource reads and visual observations
+supplement the retained views.
+
+| Scope | REA parent and summary | Outside the selected files |
+| --- | --- | --- |
+| S · Sessions | `ev_baaee7fdf4feb1429a746aec42bb4977ec7ef2f7456056e74944d580a8cbf062` and `ev_2b29684c43fe53133f3751b78201ba32b636e677e4b5275da9e0f1c4fbd973cc` | 6,531 files |
+| C · Composer | `ev_ce7c609eef23a4da5442165e0c5155f5e348293b1bf3feb5911b4efad6208054` and `ev_68c51d11d291604895af540e0716cb0a6b8796fcdae8de8ffb68853008907d36` | 6,530 files |
+
+| Question | Evidence and confidence | Local implementation and limits |
+| --- | --- | --- |
+| Which icons and hover labels appear? | Answered for the observed states. S, `shared-27-CkAgxSVw.js` at 208210, 220220, 220973, 255347 and 256100 maps PR icons, numbers, read state and 500 ms tooltips. `index-DWfrx0pX.js` at 1330960 and 1333135 distinguishes leading and trailing placement and fork ancestry. Direct reads of `shared-22-CC4uxaGa.js` around 30990 show terminal PR precedence over automatic unread. `shared-styles-CHOzmi7S.css` at 11974 sets 6 px dots. High confidence in these rules. | Nullwright shows project groups, pins, a manual unread override, background replies, fork ancestry and the status of one explicitly linked public PR per thread. The cloud cue identifies a hosted model. Transcripts remain local. |
+| What does More options expose? | Partially answered. S, `ce4f4374c-DxQE5DPv.js` at 27040–34000 assembles conditional actions. Direct read of `ccaadc91e-C8mMu5JH.js` at 962730–963580 shows the ghost horizontal dots and start alignment. The live Claude Code sidebar session menu confirmed the order of Open in, Pin, Mark as unread, Rename, Move to section, Fork, Continue in cloud, More, Archive and Delete. | Entries use available Nullwright destinations and projects. No transfer to Claude cloud, separate CLI session or shared workspace occurs. The live project view and session view have different controls. Exact title-menu parity across Claude account types is unresolved. |
+| What does the meter count? | Partially answered. C, `cffce0648-n8-LoTOM.js` around 9115–9590, 10967–13197 and 17415–19900 shows a 14 px trigger, conditional plan or context data, and a top/end 360 px card with 8 px clearance. The active Claude account showed a plan usage indicator. | Nullwright estimates tokens from the draft, instructions, retained history and memory at four characters per token. If a model window is unknown the ring tracks the local 48,000-character transcript budget. Provider overhead, later tool output and subscription allowances are unknown. |
+| What do project, branch and file pickers control? | Partially answered. C, `c5a37dedf-BlKb7oNV.js` around 12905–14020 and 21377, `ca690a791-CEYSO4b3.js` at 62671–66569 and direct reads of `c87a1fcb3-B6VChFbe.js` at 214424, 705439 and 712712 show environment slots, branch search and worktree options. | A native folder choice binds to a project or an ungrouped conversation. The selected branch scopes committed Markdown and plain text files for explicit attachment. It never checks out a branch or creates a worktree. |
+
+For PR details the desktop main process reads GitHub’s public
+[pull request](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request),
+[check runs](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference)
+and [combined commit status](https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference).
+The saved snapshot refreshes on reopening after five minutes or on manual refresh.
+Incomplete check results cannot produce a passing badge.
+
+An isolated Electron profile with example conversations exercised the title
+and sidebar menus, a live public PR link, unread toggling, pinning, forking,
+project switching and native folder selection. Selecting a committed document
+raised the local context count from 155 to 980 characters before sending.
+Restarting with the normal renderer restored the fork, folder and branch.
+No model request was needed. The visual comparison covered dark mode only.
+
+## Conversation rendering and review
+
+The following observations use the same installed Claude Desktop build and
+archive digest as the sidebar pass. File offsets refer to the original
+JavaScript strings under `assets/v1/`. The retained projections cover selected
+resources. They cannot establish identical behavior across account types.
+
+| Area | Reference evidence | Implementation and limits |
+| --- | --- | --- |
+| Tables and code | High confidence. `c19e90103-CdfIp0-C.js` at 58998 and 70976–73328, `c94572806-B42M7VDw.js` at 1100–2720, `c19e90103-B4n9iJUc.css` at 6142–8120. REA parent `ev_7cb51228b64120fcab093c061dc409e70f3c962f9fdcb48cf36ff9f72fb9c59b`, summary `ev_854649bc77a87dff95baa88c38b2e0f470a9ce35895ce8f72d83d54e682ba603`. | Top-level tables expose Expand table on overflow after generation. The dialog borrows the preceding heading. Nested tables retain normal Markdown rendering. The code copy action uses the original fence content. |
+| Tasks and documents | High confidence for folding and actions. Activity pass A, view `ev_60b4d0d82e80cea43911cc5fab4b957b4724219cfa7c41da66cfbd7ced3c73c8` and `c21f11e6d-DC_Fb7Bf.js` near 141830. Direct reads of `cca020b37-CiPwY_0Z.js` at 2313–8460 and `c3fef5c6f-BZm-ZnYk.js` near 134066 and 227703. | The panel keeps two recently completed steps visible. Inline lists retain all steps. Thumbnails open the existing artifact tab. The 120 px tile uses the supplied screenshot as a guide. The four-child cutoff is an approximation. |
+| Changes, commits and pull requests | High confidence for the seven-character SHA and full copy action in `ca9ee6f68-yC6kX71P.js` near 100658 and `c165e649d-BWd-MzxJ.js` near 142407. `c53dd7749-C5gjboJ0.js` near 36943 and 54760 and `c9dc4e486-FYAEgXDB.js` near 419614 show PR and change actions. REA parent `ev_b755ec91802b3884bbf4acfbcb3b12d024b11c2f83dbe68218c8309e915a9b0c`, summary `ev_38db9cc3b2da67b1d9bf845e82551f66378fe708119fdabf2d4e924d453ac788`, 6,532 files outside the selection. | Partial match. Proposals expand to numbered hunks. The branch menu reads up to ten recent commits in the linked folder, counting renames as a deletion and addition. Opening a linked public PR requests the first 100 files and commits from GitHub. These are separate read-only sources. |
+
+### Live replies
+
+[Claude Code streaming](https://code.claude.com/docs/en/headless#stream-responses)
+supplies text deltas for ordinary chats. Only a successful final result enters
+conversation history. [Codex exec](https://developers.openai.com/codex/noninteractive/)
+retains its stdout behavior, which can deliver a single final message.
+Plain OpenRouter and Hugging Face router chats support
+[server-sent text deltas](https://openrouter.ai/docs/api/reference/streaming).
+Other routes, including tool-enabled conversations, retain final replies.
+Only pending messages subscribe to in-memory previews. A disconnected stream
+never triggers automatic replay.
+
+In an isolated dark-mode Electron profile, the nine-column table opened
+under its preceding heading after updating a checklist. Both checked items,
+the selected artifact tab and two Claude replies survived a renderer reload.
+The next Haiku reply grew from two visible rows to nine with Stop still
+available. The linked public PR showed four files and one commit. A local
+SHA-256 commit matched Git at five additions and two deletions. The artifact,
+checklist and proposed patch used sample content. No pixel-diff comparison,
+live cloud gateway stream or new Codex subscription run was performed in
+this pass.

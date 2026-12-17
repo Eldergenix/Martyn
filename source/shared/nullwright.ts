@@ -1,8 +1,6 @@
 const allClouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"] as const;
 export type Cloud = typeof allClouds[number];
-export const clouds: readonly Cloud[] = process.env.MARTYN_RESEARCH
-  ? ["openrouter", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"]
-  : allClouds;
+export const clouds: readonly Cloud[] = allClouds;
 export type CustomAccount = `custom@${string}`;
 export type Account = Cloud | CustomAccount;
 export type GatewayOptions = { endpoint?: string; modelIds?: string[] };
@@ -140,7 +138,7 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   disconnect(provider: Account): Promise<Connection>;
   refresh(provider: Account | Local): Promise<Connection>;
   chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string, onText?: (delta: string) => void,
-    onCost?: import("./sessionCost.js").RecordCost): Promise<string>;
+    onCost?: import("./sessionCost.js").RecordCost, mode?: "journal"): Promise<string>;
   cancelChat(requestId: string): Promise<void>;
   proofread(id: string, summary: string): Promise<string>;
   exportMarkdown(filename: string, content: string): Promise<boolean>;

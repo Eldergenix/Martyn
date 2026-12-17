@@ -3,7 +3,7 @@ import { forgetThreadPanels } from "../usePanelTabs";
 import { previewReply } from "./replyPreview";
 import { chatProviders, summaryLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
 import { runSwarm } from "./swarm";
-import { reviewPapers } from "./literatureReview";
+import { readerKey, resumableJournal, reviewPapers } from "./literatureReview";
 import { runCouncil } from "./council";
 import { modelEffort } from "../models/selection";
 import { type RequestOptions, requestText } from "./requests";
@@ -176,41 +176,54 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (latest) publish({ ...latest, turns: latest.turns.map(t => t.id === turnId ? result : t) });
   }
   async function send(model: Model, options: RequestOptions) {
-    const prompt = draft.trim();
+    const effort = modelEffort(model);
+    const review = options.kind === "Research" ? options.reviewPapers : undefined;
+    const resume = options.resumeId ? records.current.get(currentId)?.turns.at(-1) : undefined;
+    if (review && review.journal.readerKey !== readerKey(model, effort))
+      throw new Error("Model settings changed. Review the call count again.");
+    if (options.resumeId && (!review || !resume || resume.id !== options.resumeId || options.permission === "Plan" ||
+        !resumableJournal(resume, review.journal.readerKey) || options.skill ||
+        JSON.stringify(resume.sources) !== JSON.stringify(options.sources)))
+      throw new Error("This review changed. Reopen the conversation before continuing.");
+    const prompt = resume?.prompt ?? draft.trim();
     if (!prompt || !ready || deleting.current.has(currentId)) return;
     const sentRevision = revisions.current.get(currentId);
     const proofreading = !chatProviders.includes(model.provider);
     if (proofreading && (prompt.length > summaryLimit || options.kind !== "Chat" || options.skill))
       throw new Error("This model can only proofread a short summary.");
-    const content = proofreading ? prompt : requestText(prompt, options);
+    const content = proofreading ? prompt : requestText(review ? "" : prompt, options);
     const current: Thread = records.current.get(currentId) ?? {
       id: currentId, projectId, turns: [], updated: Date.now(), pinned: false,
       archived: false, title: prompt.replace(/\s+/g, " ").slice(0, 70), modelId: model.id,
     };
     if (current.archived || current.turns.at(-1)?.status === "pending") return;
-    const costs: NonNullable<Turn["costs"]> = [];
+    const costs: NonNullable<Turn["costs"]> = [...resume?.costs ?? []];
     const recordCost = (entry: typeof costs[number]) => { costs.push(entry); };
     const turn: Turn = {
-      id: crypto.randomUUID(), prompt, status: "pending", model: model.label, provider: model.provider, startedAt: Date.now(),
+      id: resume?.id ?? crypto.randomUUID(), prompt, status: "pending", model: model.label, provider: model.provider, startedAt: Date.now(),
+      ...(review && { journal: review.journal, readings: review.readings, costs: [...costs] }),
       ...(model.endpointState === "scaledToZero" && { progress: "Waking the Hugging Face endpoint. This can take several minutes" }),
       kind: options.kind, sources: options.sources, ...(options.skill && { skill: options.skill.name }),
       ...(options.kind === "Artifact" && { requiredSections: options.requiredSections ?? [] }),
     };
-    const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(), turns: [...current.turns, turn] };
+    const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(),
+      turns: [...(resume ? current.turns.slice(0, -1) : current.turns), turn] };
     const pending = save(next);
-    setDrafts(old => ({ ...old, [currentId]: "" }));
-    open(next);
+    if (!resume) {
+      setDrafts(old => ({ ...old, [currentId]: "" }));
+      open(next);
+    }
     try {
       await pending;
     } catch {
-      if (sentRevision === revisions.current.get(currentId)) setDrafts(old => ({ ...old, [currentId]: draft }));
+      if (!resume && sentRevision === revisions.current.get(currentId)) setDrafts(old => ({ ...old, [currentId]: draft }));
       await finish(next.id, turn.id, { status: "failed", detail: "Couldn't save the message. It wasn't sent." });
       stopping.current.delete(turn.id);
       return;
     }
     // The pending message is durable. Do not erase a newer follow-up.
     try {
-      if (sentRevision === revisions.current.get(currentId) && localStorage.getItem(draftTextKey(currentId)) === draft)
+      if (!resume && sentRevision === revisions.current.get(currentId) && localStorage.getItem(draftTextKey(currentId)) === draft)
         localStorage.removeItem(draftTextKey(currentId));
     } catch { setIssue("Couldn’t clear the saved draft. It may reappear when you reopen the chat."); }
     try {
@@ -223,21 +236,26 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         return;
       }
       let prepared = content;
-      if (options.kind === "Research" && options.reviewPapers) {
-        prepared = await reviewPapers(options.sources, content, async prompt => {
+      if (review) {
+        prepared = await reviewPapers(options.sources, prompt, async record => {
           if (stopping.current.has(turn.id)) throw new Error("Stopped before the next reading.");
-          return bridge.chat(turn.id, model.id, [{ role: "user", content: prompt }], "", modelEffort(model), undefined, recordCost);
-        }, (readings, current) => {
+          return bridge.chat(turn.id, model.id, [{ role: "user", content: record }], "", effort, undefined, recordCost, "journal");
+        }, async (readings, current) => {
           const latest = records.current.get(next.id);
-          if (!latest) return;
+          if (!latest || latest.turns.at(-1)?.id !== turn.id || latest.turns.at(-1)?.status !== "pending")
+            throw new Error("The review is no longer active.");
           const progress = current ? "Reading journal record [" + current + "]" : "Writing the research brief";
-          records.current.set(next.id, { ...latest, turns: latest.turns.map(t => t.id === turn.id ? { ...t, progress, readings } : t) });
-          setThreads(Array.from(records.current.values()));
-        });
+          const checkpoint = { ...latest, turns: latest.turns.map(t => t.id === turn.id ? { ...t, progress, readings, costs: [...costs] } : t) };
+          // The initial pending turn already committed these readings.
+          if (readings.length === review.readings.length) return publish(checkpoint);
+          await save(checkpoint)
+            .catch(() => { throw new Error("Couldn’t save the reading checkpoint. Remaining calls were paused."); });
+        }, { instructions: content, readings: review.readings, citationHint: review.journal.citationHint });
         if (stopping.current.has(turn.id)) throw new Error("Stopped before synthesis.");
       }
-      const lines = transcript(current, prepared);
-      const notes = project?.notes ?? "";
+      const sourcesOnly = review?.journal.sourcesOnly;
+      const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared);
+      const notes = sourcesOnly ? "" : project?.notes ?? "";
       if (options.kind === "Swarm") {
         if (!options.swarm) throw new Error("Choose a sub-agent model and count.");
         const stop = new AbortController();
@@ -269,7 +287,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         await finish(next.id, turn.id, { status: "answered", ...result, costs });
       } else {
         await previewReply(turn.id, async write => {
-          const response = await bridge.chat(turn.id, model.id, lines, notes, modelEffort(model), write, recordCost);
+          const response = await bridge.chat(turn.id, model.id, lines, notes, effort, write, recordCost,
+            options.kind === "Research" ? "journal" : undefined);
           await finish(next.id, turn.id, { status: "answered", response, costs });
           return response;
         });

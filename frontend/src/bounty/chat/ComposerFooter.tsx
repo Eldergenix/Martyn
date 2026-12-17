@@ -138,6 +138,9 @@ function SessionCost({ chats }: Pick<FooterProps, "chats">) {
       {!!bill.free && <><dt>Sponsored requests</dt><dd>{bill.free}</dd></>}
       {!!bill.plans && <><dt>Subscription requests</dt><dd>{bill.plans}</dd></>}
       {!!bill.equivalents && <><dt>Claude API equivalent</dt><dd>≈ {usd(bill.equivalent)}</dd></>}
+      {!!bill.inputTokens && <><dt>Input tokens reported</dt><dd>{bill.inputTokens.toLocaleString()}</dd></>}
+      {!!bill.cacheInput && <><dt>Cached by the provider</dt>
+        <dd>{Math.round(bill.cachedTokens / bill.cacheInput * 100)}% · {bill.cachedTokens.toLocaleString()}</dd></>}
     </dl>
     {!!bill.equivalents && <p>Claude’s estimate is shown separately from metered charges.</p>}
     {!!bill.unknown && <p>{priced || bill.plans ? "Partial total. " : ""}Pricing unavailable for {bill.unknown} {bill.unknown === 1 ? "request" : "requests"}.</p>}

@@ -48,8 +48,7 @@ export function Sandboxes({ bridge }: { bridge: SandboxSettingsBridge }) {
 
   return <>
     <h1>Sandboxes</h1>
-    {process.env.MARTYN_RESEARCH ? <p>Connect a provider to calculate statistics in temporary sandboxes. Ask a tool-capable API model to summarize up to 100 numbers in a sandbox. Review the numbers and cost notice before each run. Saving a key encrypts it on this device without contacting the provider.</p> :
-    <p>With a key saved here, agents can start throwaway cloud sandboxes on your account to run code. You approve each sandbox and whether it can reach the internet. It’s deleted when the reply ends. Keys are encrypted on this device, and saving one doesn’t contact the provider.</p>}
+    <p>With a key saved here, agents can start throwaway cloud sandboxes on your account to run code. You approve each sandbox and whether it can reach the internet. It’s deleted when the reply ends. Keys are encrypted on this device, and saving one doesn’t contact the provider.</p>
     {!dates && (error ? <div className="row">
       <p role="alert">{error}</p><button className="secondary" onClick={() => void update()}>Retry</button>
     </div> : <p role="status">Checking local keys…</p>)}

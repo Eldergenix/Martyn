@@ -71,7 +71,7 @@ html[data-theme=dark][data-glass=true] .nw.darwin main { background: oklch(.191 
 .nw .nwReview .sourceChoice summary { display: flex; align-items: center; gap: 4px; }
 .nw .nwReview .sourceChoice summary svg { width: 13px; }
 .nw .nwReview .sourceChoice details[open] svg { transform: rotate(90deg); }
-.nw .nwReview .jrReaders small { display: block; margin-top: 4px; }
+.nw .nwReview .reviewOption small { display: block; margin-top: 4px; }
 .nw .reviewBody .search { flex: 1; min-width: 0; margin: 0; }
 .nw .reviewOption, .nw .nwGenerated label { display: flex; align-items: center; gap: 9px; padding: 8px 4px; cursor: pointer; }
 .nw :is(.nwReview,.nwGenerated) input[type=checkbox] { accent-color: var(--fg); width: 15px; height: 15px; flex-shrink: 0; }
