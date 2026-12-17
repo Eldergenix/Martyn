@@ -9,8 +9,10 @@ function subscribe(update: () => void) {
   return () => { listeners.delete(update); };
 }
 
+export function replySnapshot(id: string) { return snapshots.get(id) ?? ""; }
+
 export function useReplyPreview(id: string) {
-  return useSyncExternalStore(subscribe, () => snapshots.get(id) ?? "");
+  return useSyncExternalStore(subscribe, () => replySnapshot(id));
 }
 
 export async function previewReply(id: string, request: (write: (delta: string) => void) => Promise<string>) {

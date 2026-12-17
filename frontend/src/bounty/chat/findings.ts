@@ -3,7 +3,7 @@ import { severities, type FindingState } from "../artifacts/fields";
 import type { Report } from "../reports";
 import type { Thread, Turn } from "./history";
 import { renderer } from "./markdown";
-import { useReplyPreview } from "./replyPreview";
+import { replySnapshot, useReplyPreview } from "./replyPreview";
 
 type Entry = { line: number; title: string; level: FindingState["level"]; detail: string };
 export type Finding = FindingState & {
@@ -64,8 +64,9 @@ export function labeledEntries(text: string): Entry[] {
     const raw = token.content.split("\n");
     const block = plain.split("\n");
     for (const [offset, part] of block.entries()) {
-      if (raw[offset]?.trimStart().startsWith("\x60")) continue;
       const line = token.map[0] + offset;
+      if (heading && heading <= depth) end(line);
+      if (raw[offset]?.trimStart().startsWith("\x60")) continue;
       const value = part.trim();
       const severity = value.match(field);
       if (severity && current && current.level === "Unrated") {
@@ -78,7 +79,7 @@ export function labeledEntries(text: string): Entry[] {
       const next = tokens[i + 3];
       const hasField = heading && next?.type === "inline" && field.test(next.content.split("\n")[0].replace(/\*/g,"").trim());
       const startsEntry = named || hasField || (match && (heading || list || subject.startsWith("[")));
-      if (startsEntry || (heading && heading <= depth)) end(line);
+      if (startsEntry) end(line);
       if (!startsEntry) continue;
       const title = (match?.[3] ?? subject).replace(label, "").trim();
       if (!title) continue;
@@ -128,11 +129,20 @@ export function findingRows(thread: Thread | undefined, preview: string, reports
     if (edit) chat.set(name, { ...row, ...edit });
   }
   const saved: Finding[] = [];
-  for (const report of reports) {
-    const fields = report.artifact;
-    if (!fields || (!fields.severity && !fields.findingType?.trim() && !fields.validation)) continue;
+  // Pick the linked report by immutable ID, independently of the display order.
+  const linkedIds = new Map<string, string>();
+  const eligible = reports.filter(({ artifact }) =>
+    artifact && (artifact.severity || artifact.findingType?.trim() || artifact.validation));
+  for (const report of eligible) {
+    if (!thread || report.threadId !== thread.id) continue;
     const name = key(report.title);
-    const linked = thread && report.threadId === thread.id ? chat.get(name) : undefined;
+    const prior = linkedIds.get(name);
+    if (!prior || report.id < prior) linkedIds.set(name, report.id);
+  }
+  for (const report of eligible) {
+    const fields = report.artifact!;
+    const name = key(report.title);
+    const linked = linkedIds.get(name) === report.id ? chat.get(name) : undefined;
     if (linked) chat.delete(name);
     saved.push({ id: linked?.id ?? "report:" + report.id, report, source: "Saved report",
       title: report.title.trim() || report.program || "Untitled report", validation: fields.validation ?? "Pending",
@@ -142,8 +152,12 @@ export function findingRows(thread: Thread | undefined, preview: string, reports
   return includeRejected ? rows : rows.filter(row => row.validation !== "Rejected");
 }
 
+function completeLines(preview: string) { return preview.slice(0, preview.lastIndexOf("\n") + 1); }
+
 export function markText(thread: Thread, turnId: string, text: string, reports: Report[]) {
-  const existing = findingRows(thread, "", reports, true).find(row =>
+  const last = thread.turns.at(-1);
+  const preview = last?.status === "pending" ? completeLines(replySnapshot(last.id)) : "";
+  const existing = findingRows(thread, preview, reports, true).find(row =>
     (!row.report || row.report.threadId === thread.id) && key(row.quote ?? row.title) === key(text));
   if (existing) return { id: existing.id, title: existing.title };
   const note = { id: "chat:" + turnId + ":note:" + crypto.randomUUID(), turnId, text: text.trim() };
@@ -155,6 +169,6 @@ export function useFindingRows(thread: Thread | undefined, reports: Report[]) {
   const last = thread?.turns.at(-1);
   const preview = useReplyPreview(last?.status === "pending" ? last.id : "");
   // Commit complete lines to the menu so a split token cannot create a partial title.
-  const complete = preview.slice(0, preview.lastIndexOf("\n") + 1);
+  const complete = completeLines(preview);
   return useMemo(() => findingRows(thread, complete, reports, true), [thread, complete, reports]);
 }

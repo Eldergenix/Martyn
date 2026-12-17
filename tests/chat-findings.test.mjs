@@ -106,3 +106,15 @@ test("rejected entries stay editable outside totals and can be restored as unrat
   assert.equal(linked.level, "Unrated");
   assert.equal(linked.report, report);
 });
+
+test("a heading that starts with inline code ends the preceding entry", () => {
+  const rows = labeledEntries("## Finding: Title\n\n## \x60Other\x60 notes\n\nSeverity: High");
+  assert.equal(rows[0].level, "Unrated");
+});
+
+test("reordering identically titled reports preserves open tab identities", () => {
+  const thread = { id: "a", turns: [{ id: "m", prompt: "[Low] Extra space", status: "answered" }] };
+  const reports = ["a", "b"].map(id => ({ id, title: "Extra space", threadId: "a", artifact: { validation: "Pending" } }));
+  const links = list => findingRows(thread, "", list).map(row => [row.report.id, row.id]).sort();
+  assert.deepEqual(links(reports), links([...reports].reverse()));
+});

@@ -66,7 +66,10 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
       if (!result.branches.length) result.issue = "No local branches with commits";
     } catch (e) {
       const message = (e as Error).message;
-      result.issue = /not a git repository/i.test(message) ? "Not a Git repository" : "Couldn’t read local branches";
+      const unsupported = /unknown (?:option|switch)[^\n]*no-lazy-fetch/i.test(message);
+      result.issue = unsupported || (e as NodeJS.ErrnoException).code === "ENOENT"
+        ? "Local branch browsing requires Git 2.45 or later"
+        : /not a git repository/i.test(message) ? "Not a Git repository" : "Couldn’t read local branches";
     }
     return result;
   }

@@ -9,17 +9,19 @@ type Options = { folder: string; vault: Vault; confirm: Confirm; agent: string; 
 function summaryProgram(values: number[]) {
   return `LC_ALL=C awk 'BEGIN {
     n = split("${values.join(" ")}", a, " ")
+    scale = ${Math.max(...values.map(Math.abs)) || 1}
     low = high = a[1]+0
     for (i = 1; i <= n; i++) {
       x = a[i]+0
       if (x < low) low = x
       if (x > high) high = x
       sum += x
-      delta = x - mean
+      scaled = x / scale
+      delta = scaled - mean
       mean += delta/i
-      m2 += delta*(x - mean)
+      m2 += delta*(scaled - mean)
     }
-    printf "%.15g %.15g %.15g %.15g %.15g", low, high, sum, mean, sqrt(m2/n)
+    printf "%.15g %.15g %.15g %.15g %.15g", low, high, sum, mean*scale, sqrt(m2/n)*scale
   }'`;
 }
 
@@ -67,7 +69,10 @@ export function analysisTools({folder, vault, confirm, agent, table = adapters}:
       let id: string | undefined;
       let result = "Calculation failed. Check your provider account and sandbox image.";
       try {
-        id = await adapter.create(key, { internet: !adapter.blocksInternet, minutes: 5 }, stop);
+        id = await adapter.create(key, {
+          internet: !adapter.blocksInternet, minutes: 5,
+          onAllocated: allocated => { id = allocated; },
+        }, stop);
         stop.throwIfAborted();
         const response = await adapter.exec(key, id, summaryProgram(sample), 15, stop);
         const stats = response.stdout.trim().split(/\s+/).map(Number);

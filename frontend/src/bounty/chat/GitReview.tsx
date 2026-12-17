@@ -50,6 +50,8 @@ export function GitReview({ bridge, close, source, pr }: Target & { bridge: Null
   useEffect(() => { dialog.current!.showModal(); }, []);
   useEffect(() => {
     let active = true;
+    setData(undefined);
+    setError("");
     const read = pr ? bridge.pullChanges(pr.url) : bridge.branchCommits(source).then(commits => ({ commits, files: [] }));
     void read.then(result => { if (active) setData(result); }).catch(() => {
       if (active) setError(pr ? "Couldn’t load this public pull request from GitHub." : "Couldn’t read local commits. Check the selected branch.");
@@ -70,14 +72,16 @@ export function GitReview({ bridge, close, source, pr }: Target & { bridge: Null
           <button onClick={() => void bridge.openPullRequest(pr.url).catch(() => setError("Couldn’t open GitHub."))}>
             <PullMark pr={pr}/>#{pr.number} <ArrowUpRight/>
           </button>
+          <span>Saved status</span>
           <span>{pr.state === "conflicting" ? "Merge conflicts" : pr.state}</span>
           {pr.checks !== "none" && <span>Checks {pr.checks === "unknown" ? "unavailable" : pr.checks}</span>}
           {summary && <LineCounts {...summary}/>}
         </div>
         {summary && <div className="gitRefs"><bdi>{summary.head}</bdi><ArrowRight/><bdi>{summary.base}</bdi></div>}
+        <div className="gitRefs">Changes from GitHub · Status and totals from the last refresh</div>
         <div className="gitSwitch">
-          <button aria-pressed={!commits} onClick={() => setCommits(false)}>Files changed <small>{summary?.files ?? data?.files.length}</small></button>
-          <button aria-pressed={commits} onClick={() => setCommits(true)}>Commits <small>{summary?.commits ?? data?.commits.length}</small></button>
+          <button aria-pressed={!commits} onClick={() => setCommits(false)}>Files changed <small>{data?.files.length ?? summary?.files}</small></button>
+          <button aria-pressed={commits} onClick={() => setCommits(true)}>Commits <small>{data?.commits.length ?? summary?.commits}</small></button>
         </div>
       </> : <div className="gitRefs"><bdi>{source.branch}</bdi><span>Last 10 in this folder</span></div>}
       <div className="gitList">
@@ -85,7 +89,7 @@ export function GitReview({ bridge, close, source, pr }: Target & { bridge: Null
         {!data && !error && <p role="status">Loading changes…</p>}
         {data && (commits ? data.commits.map(commit => <CommitRow key={commit.sha} commit={commit}/>) : <Files files={data.files}/>)}
         {count === 0 && <p>No {commits ? "commits" : "changed files"} to show</p>}
-        {pr && count !== undefined && (total !== undefined ? count !== total : count === 100) &&
+        {pr && count !== undefined && (count === 100 || (total !== undefined && count !== total)) &&
           <p>Showing {count}. Open #{pr.number} on GitHub for the full list.</p>}
       </div>
     </div>

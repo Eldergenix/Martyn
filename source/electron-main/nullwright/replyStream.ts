@@ -27,17 +27,22 @@ export async function readReply(response: Response, emit: (text: string) => void
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let content = "", pending = "", size = 0;
   let finished = false;
+  const lines: string[] = [];
   try {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.length;
       if (size > 8 * 1024 * 1024) throw fail();
-      pending += value;
-      const events = pending.split(/\r?\n\r?\n/);
-      pending = events.pop()!;
-      for (const block of events) {
-        const payload = block.split(/\r?\n/).filter(s => s.startsWith("data:")).map(s => s.slice(5).trim()).join("\n");
+      // Scan only new bytes, joining a partial line once its newline arrives.
+      const chunks = value.split("\n");
+      const tail = chunks.pop()!;
+      for (const chunk of chunks) {
+        const line = (pending + chunk).replace(/\r$/, "");
+        pending = "";
+        if (line) { lines.push(line); continue; }
+        const payload = lines.filter(s => s.startsWith("data:")).map(s => s.slice(5).trim()).join("\n");
+        lines.length = 0;
         if (!payload) continue;
         if (payload === "[DONE]") {
           if (!content.trim()) throw fail();
@@ -56,8 +61,9 @@ export async function readReply(response: Response, emit: (text: string) => void
         }
         if (choice?.finish_reason === "stop") finished = true;
       }
+      pending += tail;
     }
-    if (!finished || !content.trim() || pending.trim()) throw fail();
+    if (!finished || !content.trim() || pending.trim() || lines.some(line => line.trim())) throw fail();
     return content.trim();
   } finally {
     await reader.cancel().catch(() => undefined);

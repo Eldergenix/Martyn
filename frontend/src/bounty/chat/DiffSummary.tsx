@@ -49,11 +49,17 @@ function readHunk(lines: string[], start: number) {
 
 function patches(lines: string[], strict = false) {
   const files = new Map<string, FilePatch>();
+  let awaitingHeader = false;
   for (let i = 0; i < lines.length; i++) {
     if (!lines[i].startsWith("--- ") || !lines[i + 1]?.startsWith("+++ ")) {
+      if (strict && lines[i].startsWith("diff --git ")) {
+        if (awaitingHeader) return [];
+        awaitingHeader = true;
+      }
       if (strict && lines[i].trim() && !/^(diff --git |index [a-f\d]+\.\.[a-f\d]+|(?:new|deleted) file mode )/.test(lines[i])) return [];
       continue;
     }
+    awaitingHeader = false;
     const oldPath = headerPath(lines[i]), newPath = headerPath(lines[i + 1]);
     if (!oldPath || !newPath || (oldPath === "/dev/null" && newPath === "/dev/null")) {
       if (strict) return [];
@@ -63,7 +69,7 @@ function patches(lines: string[], strict = false) {
     const path = kind === "deleted" ? oldPath.replace(/^a\//, "") : newPath.replace(/^b\//, "");
     if (!path) { if (strict) return []; continue; }
     let hunk = readHunk(lines, i + 2);
-    if (strict && !hunk) return [];
+    if (strict && (!hunk || !(hunk.added || hunk.removed))) return [];
     while (hunk) {
       if (hunk.added || hunk.removed) {
         const file: FilePatch = files.get(path) ?? { path, kind, added: 0, removed: 0, hunks: [] };
@@ -76,7 +82,7 @@ function patches(lines: string[], strict = false) {
       hunk = readHunk(lines, hunk.end);
     }
   }
-  return [...files.values()];
+  return awaitingHeader ? [] : [...files.values()];
 }
 
 export function diffFiles(text: string): DiffFile[] {

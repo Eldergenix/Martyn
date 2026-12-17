@@ -34,3 +34,10 @@ test("inline review preserves original line numbers and falls back for partial o
   assert.deepEqual(fencedPatch(patch + "@@ -1 +1 @@\n-old"), []);
   assert.deepEqual(fencedPatch(patch + "an explanation"), []);
 });
+
+test("a metadata-only file keeps the complete original patch visible", () => {
+  const empty = "diff --git a/empty b/empty\nnew file mode 100644\nindex 0000000..e69de29\n";
+  const changed = "diff --git a/n b/n\n--- a/n\n+++ b/n\n@@ -1 +1 @@\n-old\n+new\n";
+  assert.deepEqual(fencedPatch(empty + changed), []);
+  assert.deepEqual(fencedPatch(changed + empty), []);
+});
