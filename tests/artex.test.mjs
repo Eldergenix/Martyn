@@ -129,8 +129,17 @@ test("Starting a test needs confirmation and keeps ARTEX approvals on", async t 
   answer = true;
   const created = await artex.createTask({ description: "https://shop.test", goal, mode: "coverage" });
   assert.equal(created.id, "12");
-  assert.deepEqual(calls[0].body, { name: "", description: "https://shop.test", goal, task_mode: "coverage",
-    coverage_profile: "web_api", turbo: false, target_gate: true });
+  const { description, ...rest } = calls[0].body;
+  assert.deepEqual(rest, { name: "", goal, task_mode: "coverage", coverage_profile: "web_api", turbo: false, target_gate: true });
+  // Every test carries rules against running what the target hands over (the baits ArtexPot-style honeypots use).
+  assert.match(description, /^https:\/\/shop\.test\n\nRules for handling the target's files/);
+  for (const bait of ["pickle", ".pyc", "git cat-file", "core.hooksPath", "pip or npm install", "eval, exec or a shell"])
+    assert.ok(description.includes(bait), bait);
+  assert.ok(description.length <= 8000);
+  // The rules are not shown back as part of the user's scope.
+  assert.equal(artexTask({ id: "12", description }).description, "https://shop.test");
+  // The scope keeps room for the rules, so the whole description stays within ARTEX's limit.
+  await assert.rejects(artex.createTask({ description: "x".repeat(7900), goal }), /target scope/);
   // The literal [targetless] marker is ARTEX's escape hatch for analysis-only tasks.
   assert.equal((await artex.createTask({ description: "Review the notes", goal: "[targetless] summarize" })).id, "12");
 });

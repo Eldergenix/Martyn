@@ -1,5 +1,5 @@
 import type { ViewerBounds } from "../../../source/shared/viewer";
-export const panelKinds = ["new", "sideChat", "changes", "page", "file", "reports", "browser", "pdf", "artifact", "tasks", "activity"] as const;
+export const panelKinds = ["new", "sideChat", "changes", "page", "file", "reports", "browser", "pdf", "artifact", "tasks", "activity", "findings", "terminal"] as const;
 export type Panel = { kind: typeof panelKinds[number]; url?: string; turnId?: string };
 export type Tab = Panel & { id: string; number: number; title?: string; bounds?: ViewerBounds };
 export type Floating = { tab: Tab; home: string; index: number };

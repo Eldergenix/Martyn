@@ -2,7 +2,7 @@ import { Sandboxes } from "./Sandboxes";
 import { VoiceSettings } from "./chat/VoiceSettings";
 import { ProviderLogo } from "./ProviderLogo";
 import { useEffect, useState } from "react";
-import { ArrowLeft, KeyRound, Cloud, Container, Monitor, Moon, Sun, RefreshCw, Check, X, Boxes, BookOpen, Plug, Puzzle, Mic, MessageCircle, Languages, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Radar, KeyRound, Cloud, Container, Monitor, Moon, Sun, RefreshCw, Check, X, Boxes, BookOpen, Plug, Puzzle, Mic, MessageCircle, Languages, ShieldCheck } from "lucide-react";
 import type { ApprovalGrant } from "../../../source/shared/agentControl";
 import { locales, systemLocale, useI18n } from "./i18n";
 import { names, type Account, type Cloud as CloudId, type Connection, type Model, type NullwrightBridge } from "../../../source/shared/nullwright";
@@ -12,10 +12,11 @@ import { supportsLogin, useProviderLogin } from "./models/useProviderLogin";
 import { Deployments } from "./models/Deployments";
 import { ModelLibrary, includeForChat } from "./models/ModelLibrary";
 import { Extensions } from "./extensions/Extensions";
+import { Monitors } from "./Monitors";
 
 const sections = [
   ["providers", "settings.providers", KeyRound], ["models", "settings.models", Boxes], ["deployments", "settings.deployments", Cloud],
-  ["sandboxes", "settings.sandboxes", Container], ["chat", "settings.chat", MessageCircle], ["voice", "settings.voice", Mic],
+  ["sandboxes", "settings.sandboxes", Container], ["monitors", "settings.monitors", Radar], ["chat", "settings.chat", MessageCircle], ["voice", "settings.voice", Mic],
   ["connectors", "settings.connectors", Plug], ["plugins", "settings.plugins", Puzzle], ["skills", "settings.skills", BookOpen],
   ["appearance", "settings.appearance", Monitor], ["language", "settings.language", Languages],
   ["permissions", "settings.permissions", ShieldCheck],
@@ -52,6 +53,7 @@ export function Settings(props: Props) {
         section === "deployments" ? <Deployments initial={deployRepo} bridge={props.bridge} account={props.connections.find(c => c.provider === "huggingface")}
           update={props.update} providers={() => props.step("providers")} choose={model => { includeForChat(model); props.choose(model.id); }}/> :
         section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
+        section === "monitors" ? <Monitors bridge={props.bridge}/> :
         section === "voice" ? <VoiceSettings bridge={props.bridge}/> :
         section === "chat" ? <ChatSettings/> :
         section === "skills" || section === "plugins" || section === "connectors"

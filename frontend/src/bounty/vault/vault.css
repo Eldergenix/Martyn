@@ -13,7 +13,8 @@
 .nw .vault [data-kind] i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--node); }
 .nw .v-status { display: flex; align-items: center; justify-content: space-between; color: var(--muted); margin-bottom: 8px; }
 .nw .v-empty { margin: auto; text-align: center; }
-.nw .v-empty svg { width: 24px; height: 24px; color: var(--muted); margin-bottom: 7px; }
+/* The empty state's own illustration, not the icons inside its buttons. */
+.nw .v-empty svg:not(:is(button, a) svg) { width: 24px; height: 24px; color: var(--muted); margin-bottom: 7px; }
 .nw .v-empty h2 { margin-bottom: 4px; }
 .nw .v-list button { width: 100%; padding: 12px 9px; gap: 11px; text-align: left; }
 .nw .v-list button svg:first-child { color: var(--node); }

@@ -112,3 +112,4 @@ html[data-theme=light] .nw .mpMenu .mpCheck { padding: 2px; }
 .nw .mlLimits input:focus { border-color: var(--muted); }
 .nw .mlLimits p { grid-column: 1 / -1; }
 .nw .mlMetrics { font-variant-numeric: tabular-nums; color: var(--fg); }
+.nw .mpTrigger .mpCouncilCount { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }

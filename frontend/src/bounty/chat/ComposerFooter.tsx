@@ -129,7 +129,7 @@ function SessionCost({ chats }: Pick<FooterProps, "chats">) {
   const bill = sessionCost(chats.thread?.turns ?? []);
   const priced = bill.priced + bill.estimates + bill.free;
   const amount = priced ? (bill.estimates ? "≈ " : "") + usd(bill.total) :
-    bill.plans ? "Subscription" : bill.unknown ? "Unavailable" : bill.pending ? "Pending" : usd(0);
+    bill.plans ? "Subscription" : bill.unknown ? "—" : bill.pending ? "Pending" : usd(0);
   return <section className="sessionCost">
     <header><strong>Total session cost</strong><span>{amount}</span></header>
     <dl>
@@ -143,9 +143,7 @@ function SessionCost({ chats }: Pick<FooterProps, "chats">) {
         <dd>{Math.round(bill.cachedTokens / bill.cacheInput * 100)}% · {bill.cachedTokens.toLocaleString()}</dd></>}
     </dl>
     {!!bill.equivalents && <p>Claude’s estimate is shown separately from metered charges.</p>}
-    {!!bill.unknown && <p>{priced || bill.plans ? "Partial total. " : ""}Pricing unavailable for {bill.unknown} {bill.unknown === 1 ? "request" : "requests"}.</p>}
     {!!bill.pending && <p>Updates when the current reply finishes.</p>}
-    <p>Model usage in this chat, in USD. Excludes subscription fees, hosting and copied history.</p>
   </section>;
 }
 
@@ -163,7 +161,9 @@ function FindingMeter({ chats, reports, openFinding }: Pick<FooterProps, "chats"
   }));
   const detail = levels.filter(({rows}) => rows.length).map(({level, rows}) => rows.length + " " + level).join(" · ");
   if (rejected.length) levels.push({ level: "Rejected", rows: rejected });
-  const icon = <><Bug/>{included.length > 0 && <span className="findingCount">{included.length}</span>}</>;
+  // The icon takes the color of the most severe finding. Unrated findings keep the default color.
+  const top = severities.find(level => included.some(r => r.level === level));
+  const icon = <span className="findingIcon" data-tone={top}><Bug/>{included.length > 0 && <span className="findingCount">{included.length}</span>}</span>;
   return <FooterMenu card icon={icon} label={"Bugs found · " + included.length} detail={detail || "No findings recorded"}>
     {close => <section className="findingMeter">
       <header><strong>Bugs found</strong><span aria-live="polite">{included.length} total</span></header>
@@ -231,7 +231,6 @@ function ContextMeter({ chats, request, model }: Pick<FooterProps, "chats" | "re
       <SessionCost chats={chats}/>
       <hr/>
       <p>{capacity ? "Local budget · " + budget : "Estimated input · " + estimate}</p>
-      <p>Based on the next message and recent history that fits. Token estimates exclude provider overhead and tool output.</p>
       {truncated && <p role="alert">The message exceeds the limit. Extra instructions and sources are excluded here.</p>}
     </>}
   </FooterMenu>;

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronRight, File, GitCommitHorizontal, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronRight, File, GitCommitHorizontal, RefreshCw, X } from "lucide-react";
 import type { BranchSource, ChangedFile, Commit, NullwrightBridge, PullChanges, PullRequest } from "../../../../source/shared/nullwright";
 import { LineCounts } from "./DiffSummary";
 import { ThreadTip } from "./ThreadTip";
 import { PullMark } from "./ThreadMarks";
 import "./git-review.css";
+import { Button } from "../ui/Button";
 
 function Files({ files }: { files: ChangedFile[] }) {
   return <div className="gitFiles">{files.map(file => <div key={file.path}>
@@ -90,7 +91,7 @@ export function GitReviewBody({ bridge, close, source, pr }: Target & { bridge: 
         </div>
       </> : <div className="gitRefs"><bdi>{source.branch}</bdi><span>Last 10 in this folder</span></div>}
       <div className="gitList">
-        {error && <p role="alert">{error} {!data && <button onClick={() => { setError(""); setRetry(retry + 1); }}>Retry</button>}</p>}
+        {error && <div className="inlineAlert"><p role="alert">{error}</p>{!data && <Button size="small" icon={RefreshCw} onClick={() => { setError(""); setRetry(retry + 1); }}>Retry</Button>}</div>}
         {!data && !error && <p role="status">Loading changes…</p>}
         {data && (commits ? data.commits.map(commit => <CommitRow key={commit.sha} commit={commit}/>) : <Files files={data.files}/>)}
         {count === 0 && <p>No {commits ? "commits" : "changed files"} to show</p>}

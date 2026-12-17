@@ -1,3 +1,4 @@
+import { hostileArtifactText } from "../../../shared/hostileArtifacts.js";
 import { sandboxProviders, type SandboxProvider } from "../../../shared/sandboxCredentials.js";
 import { record, untrusted, type AgentTools, type Confirm } from "../agentTools.js";
 import type { SandboxAdapter, SandboxKey } from "./types.js";
@@ -95,6 +96,8 @@ export function sandboxTools({ folder, vault, confirm, agent, adapters: table = 
     instruction: [
       "Sandbox tools start throwaway Linux sandboxes on the user's own " + providers.map(p => sandboxProviders[p]).join(", ") + " account" + (providers.length > 1 ? "s" : "") + ".",
       "Start one only when running code helps the user's request; each start needs their approval and may cost them money. Never put the user's secrets in a sandbox.",
+      "Run code you wrote. A sandbox is not a safe place to run what a target supplied: it can reach the internet and holds whatever you put in it.",
+      hostileArtifactText("- If the user explicitly asks to run a target's file to study it, do it only in a sandbox started without internet access, with nothing else in it, and say what you ran."),
     ].join("\n"),
     timeoutMs: name => name === "sandbox_exec" ? (maxTimeout + 60) * 1000 : 300000,
     async call(name, args, signal) {

@@ -16,6 +16,34 @@ function watchSubAgent(change: () => void) {
 }
 export function useSubAgentChoice() { return useSyncExternalStore(watchSubAgent, subAgentChoice); }
 
+// Models that join the orchestrator in Council mode, at most three.
+export const councilSeats = 3;
+const councilKey = "nullwright:council", councilEvent = "nullwright-council";
+let councilRaw: string | null = null, councilIds: string[] = [];
+export function councilChoice() {
+  const raw = localStorage.getItem(councilKey);
+  if (raw !== councilRaw) {
+    councilRaw = raw;
+    try {
+      const parsed: unknown = JSON.parse(raw ?? "[]");
+      councilIds = Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string").slice(0, councilSeats) : [];
+    } catch { councilIds = []; }
+  }
+  return councilIds;
+}
+export function setCouncilChoice(ids: string[]) {
+  const kept = [...new Set(ids)].slice(0, councilSeats);
+  if (kept.length) localStorage.setItem(councilKey, JSON.stringify(kept));
+  else localStorage.removeItem(councilKey);
+  window.dispatchEvent(new Event(councilEvent));
+}
+function watchCouncil(change: () => void) {
+  window.addEventListener(councilEvent, change);
+  window.addEventListener("storage", change);
+  return () => { window.removeEventListener(councilEvent, change); window.removeEventListener("storage", change); };
+}
+export function useCouncilChoice() { return useSyncExternalStore(watchCouncil, councilChoice); }
+
 const effortKey = (model: Model) => "nullwright:effort:" + model.id;
 export function modelEffort(model: Model) {
   const value = localStorage.getItem(effortKey(model));

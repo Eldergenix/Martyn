@@ -27,6 +27,8 @@ html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklc
   -webkit-app-region: no-drag;
 }
 .nw :is(input, textarea) { user-select: text; min-width: 0; }
+/* Dropdown colors. Pages may restyle these; the geometry and arrow below stay the same everywhere. */
+.nw select:where(:not([multiple])) { background-color: var(--hover); border: 1px solid var(--stroke); border-radius: 8px; color: var(--fg); }
 .nw ::placeholder { color: var(--subtle); }
 .nw :is(h1, h2, h3, p, pre) { margin: 0; }
 .nw h1 { font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
@@ -43,9 +45,20 @@ html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklc
 .nw button:disabled { opacity: .46; cursor: default; }
 .nw button:focus-visible, .nw .control:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .nw .icon { width: 30px; height: 30px; border-radius: 8px; color: var(--muted); flex-shrink: 0; }
-.nw :is(.primary,.secondary,.subtle) { padding: 0 12px; min-height: 32px; font-size: 12.5px; }
+/* Buttons: one system for every page. 32px tall (28px with .small), 14px icons (13px small), 6px between icon and text.
+   The :where() rules stay below any page's own icon rule, so special buttons keep their own sizing. */
+.nw :is(.primary,.secondary,.subtle) { padding: 0 12px; min-height: 32px; font-size: 12.5px; line-height: 16px; gap: 6px; vertical-align: middle; }
+.nw :where(.primary,.secondary,.subtle) > svg { width: 14px; height: 14px; }
+.nw .small:is(.primary,.secondary,.subtle) { padding: 0 10px; min-height: 28px; font-size: 12px; gap: 5px; }
+.nw :where(.primary,.secondary,.subtle):where(.small) > svg { width: 13px; height: 13px; }
+.nw :where(.primary,.secondary,.subtle) > .buttonLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nw :is(.primary,.secondary) { border-radius: 999px; }
 .nw .primary { background: var(--accent); color: white; }
 .nw .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 91%, black); color: white; }
+/* Dark theme: Huly-style light button. The inset edge keeps the size unchanged. */
+html[data-theme=dark] .nw :is(.primary, .updateBadge) { background: #d1d1d1; color: #5a250a; box-shadow: inset 0 0 0 1px #ffffff99; }
+html[data-theme=dark] .nw :is(.primary, .updateBadge) svg { color: #5a250a; }
+html[data-theme=dark] .nw .primary:hover:not(:disabled) { background: #dcdcdc; color: #5a250a; }
 .nw .secondary { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
 .nw .subtle { color: var(--muted); }
 .nw .spacer { flex: 1; }
@@ -72,6 +85,10 @@ html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklc
 .nw nav { display: flex; flex-direction: column; gap: 2px; }
 .nw nav button { padding: 0 8px; width: 100%; gap: 12px; min-height: 32px; border-radius: 12px; justify-content: flex-start; }
 .nw nav button svg { color: var(--muted); margin-inline: 2px; }
+/* ChatGPT-like line icons: thinner strokes, slightly larger toolbar glyphs. */
+.nw aside svg, .nw .bar.tools > .icon svg { stroke-width: 1.5; }
+.nw aside > .tools .icon svg, .nw .bar.tools > .icon svg { width: 18px; height: 18px; }
+.nw .identity > svg { width: 16px; height: 16px; }
 .nw nav [aria-current=page] { background: var(--fill); color: var(--fg); }
 .nw nav [aria-current=page] svg { color: inherit; }
 .nw h3 { font-size: 11.5px; font-weight: 550; color: var(--muted); padding: 0 9px 6px; }
@@ -108,3 +125,143 @@ html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklc
 .nw .updateButton[aria-busy="true"] { cursor: progress; }
 .nw .mpMenu.updateReminder button { white-space: normal; text-align: start; }
 .nw .updateError { flex-basis: 100%; padding-inline: 8px; font-size: 12px; color: var(--danger); }
+
+/* Dropdowns: one shape for every page. The native arrow sits against the border, so a drawn chevron replaces it
+   with 10px of room on its right and the text stops 8px before it. Compact panels set --select-height.
+   The extra html/:not() specificity keeps page rules from moving the arrow or padding. */
+html .nw select:not([multiple], .control select, .af-controls select) {
+  appearance: none; -webkit-appearance: none; height: var(--select-height, 32px); min-width: 0; max-width: 100%;
+  padding: 0 30px 0 10px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 12px;
+  text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+html[data-theme=dark] .nw select:not([multiple], .control select, .af-controls select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffffa0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+html .nw select:not([multiple], .control select, .af-controls select):disabled { opacity: .5; cursor: default; }
+.nw :is(.v-settings, .vwTools, .panelChat) { --select-height: 28px; }
+/* An error line with its action: text on the left, the button on the right, vertically centered. */
+.nw .inlineAlert { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-block: 8px; }
+.nw .inlineAlert > p { margin: 0; min-width: 0; flex: 1 1 200px; }
+.nw .v-status > span { min-width: 0; }
+.nw .v-status > :is(.primary,.secondary,.subtle) { margin-inline-start: 12px; }
+
+/* Tabs: one style for every in-page tab bar and toggle group, after Daybreak. No track behind them: muted labels,
+   and the chosen one gets a soft fully rounded fill. `html` raises these above each page's older rules. */
+html .nw :is(div.segments, div.gitSwitch, div.v-kind, div.findingScope, [role=tablist][aria-label="Artifact views"]) {
+  display: flex; align-items: center; gap: 2px; padding: 0; margin-bottom: 0; background: none; border-radius: 0; box-shadow: none;
+}
+html .nw div.v-kind { margin: 0 0 14px; flex-wrap: wrap; }
+html .nw div.findingScope { margin-bottom: 8px; }
+html .nw :is(div.segments, div.gitSwitch, div.v-kind, div.findingScope, [role=tablist][aria-label="Artifact views"]) > button {
+  flex: 0 0 auto; min-height: 30px; padding: 0 11px; margin: 0; border: 0; border-radius: 999px; background: none; box-shadow: none;
+  color: var(--muted); font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; white-space: nowrap; gap: 6px;
+}
+html .nw :is(div.segments, div.gitSwitch, div.v-kind, div.findingScope, [role=tablist][aria-label="Artifact views"]) > button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg);
+}
+html .nw :is(div.segments, div.gitSwitch, div.v-kind, div.findingScope, [role=tablist][aria-label="Artifact views"]) > :is([aria-pressed=true], [aria-selected=true]) {
+  background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); box-shadow: none; border-color: transparent;
+}
+html .nw div.findingScope > button { flex: 1; justify-content: center; font-size: 12px; min-height: 26px; }
+
+/* Secondary buttons: Huly's grey-edged button, kept at our size, on a transparent background. The 1px gradient
+   edge is drawn by a masked layer, so whatever is behind the button shows through. */
+html .nw .secondary {
+  position: relative; isolation: isolate; border: 0; box-shadow: none; background: transparent; color: #090a0c;
+  transition: color .2s, transform .1s;
+  --edge: linear-gradient(180deg, #0003, #0000001a); --edge-hover: linear-gradient(180deg, #00000052, #00000029);
+}
+html .nw .secondary::before, html .nw .secondary::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  transition: opacity .2s cubic-bezier(.4,0,.2,1);
+}
+html .nw .secondary::before { background: var(--edge); }
+html .nw .secondary::after { background: var(--edge-hover); opacity: 0; }
+html .nw .secondary:hover:not(:disabled) { background: transparent; color: #090a0c; }
+html .nw .secondary:hover:not(:disabled)::before { opacity: 0; }
+html .nw .secondary:hover:not(:disabled)::after { opacity: 1; }
+html[data-theme=dark] .nw .secondary { color: #fff;
+  --edge: linear-gradient(180deg, hsla(0,0%,100%,.3), hsla(0,0%,100%,.15)); --edge-hover: linear-gradient(180deg, hsla(0,0%,100%,.5), hsla(0,0%,100%,.25)); }
+html[data-theme=dark] .nw .secondary:hover:not(:disabled) { color: #fff; }
+
+/* No visible scrollbars anywhere; every area still scrolls with the wheel, trackpad and keyboard. */
+html, body, .nw, .nw * { scrollbar-width: none; }
+html ::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Primary and secondary buttons share one box: the same height, and a shared minimum width so a pair side by side
+   (Import and New report, Cancel and Start scan) lines up. Icon-only buttons keep their square size. */
+html .nw :is(.primary, .secondary):not(.small, .fd-iconButton) { height: 32px; min-height: 32px; min-width: 108px; justify-content: center; }
+html .nw :is(.primary, .secondary).small:not(.fd-iconButton) { height: 28px; min-height: 28px; justify-content: center; }
+html .nw .secondary.fd-iconButton { width: 32px; height: 32px; min-width: 32px; padding: 0 !important; justify-content: center; }
+
+/* Counts beside tab labels sit in the blue accent circle. */
+html .nw :is(div.segments, div.gitSwitch, div.v-kind, [role=tablist][aria-label="Artifact views"]) > button > :is(.fd-count, small, span:not(.buttonLabel)) {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center;
+  background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+}
+
+/* Icons in primary and secondary buttons: one size, no stray margins, the button's own colour, centred with the label.
+   :root lifts this above page rules such as an empty state's illustration size or a page-wide "button svg" size. */
+:root .nw :is(.primary, .secondary) > svg { width: 14px; height: 14px; margin: 0; flex: none; color: inherit; align-self: center; }
+:root .nw :is(.primary, .secondary).small > svg { width: 13px; height: 13px; }
+:root .nw :is(.primary, .secondary) > :is(.buttonLabel, span) { line-height: 16px; }
+
+/* Sidebar nav: on hover each icon animates its own parts once — the pen writes, the shield's check draws in,
+   the history hand rewinds, the cog turns. Nothing plays with reduced motion. Parts follow lucide's markup. */
+.nw aside nav button > svg { transition: color .15s; }
+.nw aside nav button:hover:not(:disabled) > svg { color: var(--fg); }
+.nw aside nav svg * { transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  /* New chat: the pen scribbles. */
+  @keyframes nw-pen { 0%, 100% { transform: none; } 25% { transform: translate(-1.6px, 1.6px) rotate(-7deg); } 50% { transform: translate(.6px, -.4px) rotate(3deg); } 75% { transform: translate(-1px, 1px) rotate(-4deg); } }
+  .nw aside nav button:hover > .lucide-square-pen > :nth-child(2) { transform-origin: 0 100%; animation: nw-pen .7s ease-in-out; }
+  /* Scans: the check draws itself into the shield. */
+  @keyframes nw-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+  .nw aside nav button:hover > .lucide-shield-check > :nth-child(2) { --len: 9; stroke-dasharray: 9; animation: nw-draw .5s .05s ease-out both; }
+  /* All reports: the two pages shuffle. */
+  @keyframes nw-front { 0%, 100% { transform: none; } 45% { transform: translate(1.5px, -1.5px); } }
+  @keyframes nw-back { 0%, 100% { transform: none; } 45% { transform: translate(-1.5px, 1.5px); } }
+  .nw aside nav button:hover > .lucide-files > :is(:nth-child(1), :nth-child(2)) { animation: nw-front .6s ease-in-out; }
+  .nw aside nav button:hover > .lucide-files > :nth-child(3) { animation: nw-back .6s ease-in-out; }
+  /* Tasks: the lines grow in and both ticks draw, one after the other. */
+  @keyframes nw-grow { from { transform: scaleX(.2); opacity: .3; } to { transform: none; opacity: 1; } }
+  .nw aside nav button:hover > .lucide-list-checks > :is(:nth-child(1), :nth-child(2), :nth-child(3)) { transform-origin: 0 50%; animation: nw-grow .4s ease-out both; }
+  .nw aside nav button:hover > .lucide-list-checks > :nth-child(2) { animation-delay: .06s; }
+  .nw aside nav button:hover > .lucide-list-checks > :nth-child(3) { animation-delay: .12s; }
+  .nw aside nav button:hover > .lucide-list-checks > :is(:nth-child(4), :nth-child(5)) { --len: 9; stroke-dasharray: 9; animation: nw-draw .4s ease-out both; }
+  .nw aside nav button:hover > .lucide-list-checks > :nth-child(5) { animation-delay: .18s; }
+  /* Knowledge vault: the links draw from the top node and each node pulses as they reach it. */
+  @keyframes nw-node { 0%, 100% { transform: none; } 50% { transform: scale(1.22); } }
+  .nw aside nav button:hover > .lucide-network > rect { transform-origin: center; animation: nw-node .4s ease-in-out both; }
+  .nw aside nav button:hover > .lucide-network > :nth-child(1) { animation-delay: .3s; }
+  .nw aside nav button:hover > .lucide-network > :nth-child(2) { animation-delay: .3s; }
+  .nw aside nav button:hover > .lucide-network > :nth-child(4) { --len: 18; stroke-dasharray: 18; animation: nw-draw .35s .15s ease-out both; }
+  .nw aside nav button:hover > .lucide-network > :nth-child(5) { --len: 4; stroke-dasharray: 4; animation: nw-draw .2s ease-out both; }
+  /* ARTEX: the sight closes in on its target. */
+  @keyframes nw-in-x { 0%, 100% { transform: none; } 50% { transform: translateX(var(--d)); } }
+  @keyframes nw-in-y { 0%, 100% { transform: none; } 50% { transform: translateY(var(--d)); } }
+  @keyframes nw-ring { 0%, 100% { transform: none; } 50% { transform: scale(.86); } }
+  .nw aside nav button:hover > .lucide-crosshair > circle { transform-origin: center; animation: nw-ring .6s ease-in-out; }
+  .nw aside nav button:hover > .lucide-crosshair > :nth-child(2) { --d: -2px; animation: nw-in-x .6s ease-in-out; }
+  .nw aside nav button:hover > .lucide-crosshair > :nth-child(3) { --d: 2px; animation: nw-in-x .6s ease-in-out; }
+  .nw aside nav button:hover > .lucide-crosshair > :nth-child(4) { --d: 2px; animation: nw-in-y .6s ease-in-out; }
+  .nw aside nav button:hover > .lucide-crosshair > :nth-child(5) { --d: -2px; animation: nw-in-y .6s ease-in-out; }
+  /* Chat history: the hand sweeps back a full turn while the arrow winds back. */
+  @keyframes nw-rewind { from { transform: none; } to { transform: rotate(-360deg); } }
+  @keyframes nw-wind { 0%, 100% { transform: none; } 50% { transform: rotate(-35deg); } }
+  .nw aside nav button:hover > .lucide-history > :nth-child(3) { transform-box: view-box; transform-origin: 12px 12px; animation: nw-rewind .7s cubic-bezier(.45, 0, .2, 1); }
+  .nw aside nav button:hover > .lucide-history > :is(:nth-child(1), :nth-child(2)) { transform-box: view-box; transform-origin: 12px 12px; animation: nw-wind .7s ease-in-out; }
+  /* Customize: the cog turns. */
+  @keyframes nw-cog { from { transform: none; } to { transform: rotate(90deg); } }
+  .nw aside nav button:hover > .lucide-folder-cog > :not(:first-child) { transform-box: view-box; transform-origin: 18px 18px; animation: nw-cog .6s cubic-bezier(.3, .7, .4, 1); }
+  /* Import report: the open folder draws itself. */
+  .nw aside nav button:hover > .lucide-folder-open > path { --len: 90; stroke-dasharray: 90; animation: nw-draw .7s ease-in-out both; }
+  /* Settings: the two sliders trade places and come back. */
+  @keyframes nw-slide { 0%, 100% { transform: none; } 50% { transform: translateX(var(--d)); } }
+  .nw aside nav button:hover > .lucide-settings-2 > :nth-child(3) { --d: -7px; animation: nw-slide .7s ease-in-out; }
+  .nw aside nav button:hover > .lucide-settings-2 > :nth-child(4) { --d: 7px; animation: nw-slide .7s ease-in-out; }
+  /* Recent reports: the text lines write in. */
+  .nw aside nav button:hover > .lucide-file-text > :is(:nth-child(3), :nth-child(4), :nth-child(5)) { transform-origin: 0 50%; animation: nw-grow .35s ease-out both; }
+  .nw aside nav button:hover > .lucide-file-text > :nth-child(4) { animation-delay: .08s; }
+  .nw aside nav button:hover > .lucide-file-text > :nth-child(5) { animation-delay: .16s; }
+}

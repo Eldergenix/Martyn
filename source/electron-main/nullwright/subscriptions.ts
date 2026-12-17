@@ -8,6 +8,7 @@ import { type Connection, type Local, type Model } from "../../shared/nullwright
 import { cliModels } from "./models.js";
 import { editingInstruction } from "./catalog.js";
 import { notholyMcp, type Toolset } from "./notholy.js";
+import { blockscoutMcp } from "./blockscout.js";
 
 // Use the CLI's interactive login, without inheriting API billing credentials.
 async function run(provider: Local, args: string[], input?: string, signal?: AbortSignal, catalog = false, login = false,
@@ -135,47 +136,61 @@ export async function subscriptionEdit(provider: Local, model: string, summary: 
 }
 
 /**
- * NotHoly as an MCP server for the CLI's own tool loop. The key reaches the CLI
- * only through the NOTHOLY_API_KEY environment variable, never the command line.
+ * NotHoly and Blockscout as MCP servers for the CLI's own tool loop. NotHoly's key reaches the CLI only
+ * through the NOTHOLY_API_KEY environment variable, never the command line. Blockscout needs no key.
  */
-function notholyServer(provider: Local, tools: Toolset) {
-  const offered = tools.tools.map(tool => tool.name);
+function mcpServers(provider: Local, tools: Toolset | undefined, blockscout: string[]) {
+  const offered = tools ? tools.tools.map(tool => tool.name) : [];
   if (provider === "claude") {
-    const config = { mcpServers: { notholy: { type: "http", url: notholyMcp,
-      headers: { Authorization: "Bearer ${NOTHOLY_API_KEY}" } } } };
-    const denied = tools.listed.filter(name => !offered.includes(name));
-    return ["--mcp-config", JSON.stringify(config),
-      "--allowedTools", offered.map(name => "mcp__notholy__" + name).join(","),
-      ...(denied.length ? ["--disallowedTools", denied.map(name => "mcp__notholy__" + name).join(",")] : [])];
+    const servers: Record<string, unknown> = {};
+    const allowed: string[] = [], denied: string[] = [];
+    if (tools) {
+      servers.notholy = { type: "http", url: notholyMcp, headers: { Authorization: "Bearer ${NOTHOLY_API_KEY}" } };
+      allowed.push(...offered.map(name => "mcp__notholy__" + name));
+      denied.push(...tools.listed.filter(name => !offered.includes(name)).map(name => "mcp__notholy__" + name));
+    }
+    if (blockscout.length) {
+      servers.blockscout = { type: "http", url: blockscoutMcp };
+      allowed.push(...blockscout.map(name => "mcp__blockscout__" + name));
+    }
+    return ["--mcp-config", JSON.stringify({ mcpServers: servers }), "--allowedTools", allowed.join(","),
+      ...(denied.length ? ["--disallowedTools", denied.join(",")] : [])];
   }
-  return ["-c", "mcp_servers.notholy.url=" + JSON.stringify(notholyMcp),
+  // Exec mode cannot ask, so the listed read-only tools are approved up front.
+  return [...(tools ? ["-c", "mcp_servers.notholy.url=" + JSON.stringify(notholyMcp),
     "-c", 'mcp_servers.notholy.bearer_token_env_var="NOTHOLY_API_KEY"',
     "-c", "mcp_servers.notholy.enabled_tools=" + JSON.stringify(offered),
-    // Exec mode cannot ask, so the listed read-only tools are approved up front.
     "-c", 'mcp_servers.notholy.default_tools_approval_mode="approve"',
-    "-c", "mcp_servers.notholy.tool_timeout_sec=60"];
+    "-c", "mcp_servers.notholy.tool_timeout_sec=60"] : []),
+  ...(blockscout.length ? ["-c", "mcp_servers.blockscout.url=" + JSON.stringify(blockscoutMcp),
+    "-c", "mcp_servers.blockscout.enabled_tools=" + JSON.stringify(blockscout),
+    "-c", 'mcp_servers.blockscout.default_tools_approval_mode="approve"',
+    "-c", "mcp_servers.blockscout.tool_timeout_sec=60"] : [])];
 }
 
 export async function subscriptionReply(provider: Local, model: string, instruction: string, content: string,
                                         signal?: AbortSignal, effort?: string, notholy?: { key: string; tools: Toolset },
-                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void) {
+                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void,
+                                        blockscout: string[] = []) {
   try { await checkLogin(provider); }
   catch { throw new Error("Check your CLI sign-in in Settings."); }
   signal?.throwIfAborted();
   const selection = model === "default" ? [] : ["--model", model];
-  const preview = notholy ? undefined : onText;
+  const tooled = !!notholy || blockscout.length > 0;
+  const servers = tooled ? mcpServers(provider, notholy?.tools, blockscout) : [];
+  const preview = tooled ? undefined : onText;
   const args = provider === "claude"
     ? [...claudeArgs, ...selection, ...(effort ? ["--effort", effort] : []),
         "--output-format", ...(preview ? ["stream-json", "--verbose", "--include-partial-messages"] : ["text"]),
-        "--system-prompt", instruction, ...(notholy ? notholyServer(provider, notholy.tools) : [])]
+        "--system-prompt", instruction, ...servers]
     : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
         "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
         "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "apps", "--disable", "hooks",
         "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0",
-        ...(notholy ? notholyServer(provider, notholy.tools) : []), "-"];
+        ...servers, "-"];
   const input = (provider === "codex" ? instruction + "\n" : "") + content;
   const text = await run(provider, args, input, signal, false, false,
-    notholy ? { NOTHOLY_API_KEY: notholy.key } : {}, !!notholy, preview, onEstimate);
+    notholy ? { NOTHOLY_API_KEY: notholy.key } : {}, tooled, preview, onEstimate);
   if (!text) throw new Error("The CLI returned no response.");
   return text;
 }

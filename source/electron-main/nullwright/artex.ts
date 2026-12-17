@@ -1,10 +1,14 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  artexCoverageProfiles, artexGoalMinimum, artexGoalReady, artexId, artexLimits, artexTaskModes,
+  artexArtifactRules, artexCoverageProfiles, artexGoalMinimum, artexGoalReady, artexId, artexLimits, artexTaskModes,
   artexModelProviders, type ArtexCoverage, type ArtexFinding, type ArtexGraph, type ArtexGraphNode, type ArtexModel, type ArtexModelDraft,
   type ArtexRetest, type ArtexSignIn, type ArtexStatus, type ArtexTask, type ArtexTaskDraft,
 } from "../../shared/artex.js";
+
+/** The scope as the user wrote it: the artifact rules Nullwright appended are not shown back as part of it. */
+const withoutRules = (description: string) =>
+  description.endsWith("\n\n" + artexArtifactRules) ? description.slice(0, -(artexArtifactRules.length + 2)) : description;
 
 type Vault = Pick<Electron.SafeStorage, "isEncryptionAvailable" | "encryptString" | "decryptString">;
 export type Confirm = (message: string, detail: string, label: string) => Promise<boolean>;
@@ -44,7 +48,7 @@ export function artexTask(value: unknown): ArtexTask {
   const taskId = id(task.id);
   if (!artexId.test(taskId)) throw new Error("ARTEX returned a task without a valid ID.");
   return {
-    id: taskId, name: text(task.name, artexLimits.name), description: text(task.description, artexLimits.description),
+    id: taskId, name: text(task.name, artexLimits.name), description: withoutRules(text(task.description, artexLimits.description)),
     goal: text(task.goal, artexLimits.goal), status: text(task.status, 40) || "unknown", mode: text(task.task_mode, 40) || "goal",
     paused: task.paused === true, queued: task.queued === true,
     goalsMet: count(task.goals_met), goalsTotal: count(task.goals_total), inFlight: count(task.in_flight),
@@ -375,7 +379,8 @@ export class Artex {
   async createTask(draft: ArtexTaskDraft): Promise<ArtexTask | undefined> {
     const given = record(draft);
     const name = field(given.name, "task name", artexLimits.name, false);
-    const description = field(given.description, "target scope", artexLimits.description, true);
+    // Room is kept for the artifact rules Nullwright appends, so the whole description stays within ARTEX's limit.
+    const description = field(given.description, "target scope", artexLimits.description - artexArtifactRules.length - 2, true);
     const goal = field(given.goal, "goal", artexLimits.goal, true);
     if (!artexGoalReady(goal)) throw new Error("Make the goal at least " + artexGoalMinimum + " characters: name the target and what counts as success. ARTEX refuses shorter goals.");
     const mode = given.mode ?? "goal";
@@ -388,9 +393,9 @@ export class Artex {
       "ARTEX at " + origin + " will run real security tools against this scope:\n\n" + description.slice(0, 600) +
       "\n\nGoal: " + goal.slice(0, 300) +
       "\n\nOnly test systems you own or are authorized to test. Turbo mode stays off and the target gate stays on, " +
-      "so ARTEX asks for approvals in its web UI.", "Start test");
+      "so ARTEX asks for approvals in its web UI. Nullwright also tells ARTEX never to run code or files it gets from the target.", "Start test");
     if (!confirmed) return undefined;
-    const body: Fields = { name, description, goal, task_mode: mode, turbo: false, target_gate: true };
+    const body: Fields = { name, description: description + "\n\n" + artexArtifactRules, goal, task_mode: mode, turbo: false, target_gate: true };
     if (profile) body.coverage_profile = profile;
     return artexTask(await this.json("POST", "/api/tasks", body));
   }

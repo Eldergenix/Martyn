@@ -68,3 +68,13 @@ html[data-theme=dark] .nw .gptComposer { box-shadow: inset 0 0 1px 0 #fff3; }
 .nw .composerMenu button[role=menuitemradio] small { display: block; font-size: 12px; }
 .nw .composerMenu button[aria-checked=true] svg { color: var(--fg); }
 .nw .composerMenu button[aria-checked=true] { background: var(--hover); }
+/* Mode picker: Default, Council, Swarm or Research. */
+.nw .modePicker .modeIcon { width: 15px; height: 15px; color: var(--fg); }
+.nw .modeMenu { width: 300px; }
+.nw .modeMenu .modeRow { align-items: flex-start; padding-block: 7px; }
+.nw .modeMenu .modeRow > svg:first-child { width: 15px; height: 15px; margin-top: 2px; flex: none; }
+.nw .modeMenu .modeText { display: grid; gap: 1px; min-width: 0; text-align: start; }
+.nw .modeMenu .modeText small { color: var(--muted); font-size: 12px; line-height: 16px; white-space: normal; }
+.nw .modePicker svg.modeIcon, .nw .modeMenu .modeRow > svg:first-child { color: var(--fg); }
+/* Hints such as "PDF, DOCX, CSV" stay on one line at hint size. */
+.nw .composerMenu button:not([role=menuitemradio]) > small { flex: none; font-size: 12px; line-height: 16px; white-space: nowrap; padding-inline-start: 12px; }

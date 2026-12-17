@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { forgetTab } from "./TabState";
+import { closeTerminal } from "./terminal/sessions";
 import type { NullwrightBridge } from "../../../source/shared/nullwright";
 import type { ViewerBounds } from "../../../source/shared/viewer";
 import { panelKinds, emptyGroup, groups, insertTab, type Floating, modify, relocate, removeTab, setGroup, type Destination, type Panel, type Pane, type Tab } from "./panelLayout";
@@ -134,6 +135,7 @@ export function usePanelTabs(owner: string, bridge: NullwrightBridge) {
   }
   function close(id: string) {
     update(old => remove(old, id));
+    closeTerminal(id);
     void forgetTab(id).catch(fail);
   }
   function detach(id: string, bounds: ViewerBounds) {

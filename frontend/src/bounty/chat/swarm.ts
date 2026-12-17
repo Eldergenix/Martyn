@@ -10,11 +10,21 @@ const groupSize = 16;
 export function eligible(model: Model) {
   return !!model.id && model.source !== "sponsored" && chatProviders.includes(model.provider);
 }
-/** Automatic sub-agents come from these providers, in this order. */
-export const preferredSubAgents: readonly Provider[] = ["notholy", "abliteration", "hinoki"];
+/** Automatic sub-agents, in this order: Hinoki Offensive One, then NotHoly Vector Flash 1214, Shade and Pulse. */
+export const preferredSubAgents: readonly (readonly [Provider, string])[] = [
+  ["hinoki", "hinoki-offensive"], ["notholy", "notholy-vector-1214"], ["notholy", "notholy-shade"], ["notholy", "notholy-pulse"],
+];
+/** When none of those is connected, any model from these providers, in this order. */
+const fallbackProviders: readonly Provider[] = ["hinoki", "notholy", "abliteration"];
+const routeId = (m: Model) => m.modelId ?? m.id.slice(m.id.indexOf(":") + 1);
 export function automaticSubAgent(models: Model[]) {
-  for (const provider of preferredSubAgents) {
-    const match = models.find(m => m.provider === provider && eligible(m));
+  const options = models.filter(eligible);
+  for (const [provider, id] of preferredSubAgents) {
+    const match = options.find(m => m.provider === provider && routeId(m) === id);
+    if (match) return match;
+  }
+  for (const provider of fallbackProviders) {
+    const match = options.find(m => m.provider === provider);
     if (match) return match;
   }
 }

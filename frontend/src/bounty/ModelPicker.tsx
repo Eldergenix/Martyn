@@ -6,15 +6,20 @@ import { endpointStatus } from "../../../source/shared/deployments";
 import { message } from "./reports";
 import type { SettingsSection } from "./Settings";
 import { ProviderLogo } from "./ProviderLogo";
-import { isFree, matchesModel, modelContext, modelEffort, setModelEffort, setSubAgentChoice, useSubAgentChoice } from "./models/selection";
+import { councilSeats, isFree, matchesModel, modelContext, modelEffort, setCouncilChoice, setModelEffort, setSubAgentChoice, useCouncilChoice, useSubAgentChoice } from "./models/selection";
 import { automaticSubAgent, eligible } from "./chat/swarm";
 import { menuPosition, moveMenuFocus, usePickerMenu } from "./models/usePickerMenu";
 import { RankBadge } from "./models/Rankings";
 import { ObliterateButton, ObliteratedBadge, isObliterated, useObliterations } from "./models/Obliteration";
 import "./models/models.css";
 
-type Props = { model?: Model; models: Model[]; select: (id: string) => void; settings: (section: SettingsSection) => void; connectModel?: ConnectModel; chat?: boolean; worker?: boolean };
-type Submenu = "effort" | "more" | "agent";
+type Props = {
+  model?: Model; models: Model[]; select: (id: string) => void; settings: (section: SettingsSection) => void; connectModel?: ConnectModel;
+  chat?: boolean; worker?: boolean;
+  /** Council mode: the selected model chairs, and the user picks up to three more members. */
+  council?: boolean;
+};
+type Submenu = "effort" | "more" | "agent" | "council";
 const unavailable: Model = { id: "", provider: "claude", label: "Mythos 5.2" };
 // Display only. Availability still comes from a matching connected model.
 const pinnedModels: Model[] = [
@@ -94,10 +99,12 @@ function KeyForm({ target, connect, cancel, done }: {
   </form>;
 }
 
-export function ModelPicker({ model, models, select, settings, chat, worker, connectModel }: Props) {
+export function ModelPicker({ model, models, select, settings, chat, worker, connectModel, council }: Props) {
   const [sub, setSub] = useState<Submenu>();
   const [query, setQuery] = useState("");
   const [keyTarget, setKeyTarget] = useState<Shortcut>();
+  // Members listed first, fixed when the council submenu opens so rows don't move while ticking them.
+  const [councilFirst, setCouncilFirst] = useState<readonly string[]>([]);
   const { anchor, trigger, panel, host, show, close } = usePickerMenu("end", () => {
     setSub(undefined); setKeyTarget(undefined);
   });
@@ -105,6 +112,15 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   const more = useRef<HTMLButtonElement>(null);
   const effortButton = useRef<HTMLButtonElement>(null);
   const agentButton = useRef<HTMLButtonElement>(null);
+  const councilButton = useRef<HTMLButtonElement>(null);
+  // Council members other than the chair. Disconnected models drop out.
+  const savedCouncil = useCouncilChoice();
+  const councilOptions = council ? models.filter(m => m.id && chatProviders.includes(m.provider)) : [];
+  const members = savedCouncil.map(id => councilOptions.find(m => m.id === id)).filter((m): m is Model => !!m && m.id !== model?.id);
+  function toggleMember(m: Model) {
+    const ids = members.map(x => x.id);
+    setCouncilChoice(ids.includes(m.id) ? ids.filter(id => id !== m.id) : [...ids, m.id]);
+  }
   const listId = useId();
   // The chat picker also sets the model Swarm runs its sub-agents on.
   const savedAgent = useSubAgentChoice();
@@ -148,7 +164,9 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   const pinnedMatches = searching ? featured.filter(({ entry, route }) =>
     matchesModel(entry, query) || (route && matchesModel(route, query))) : [];
   const missingMatches = searching ? missing.filter(s => matchesModel({ ...s, id: "" }, query)) : [];
-  const target = sub === "effort" ? effortButton.current : sub === "agent" ? agentButton.current : more.current;
+  const target = sub === "effort" ? effortButton.current : sub === "agent" ? agentButton.current : sub === "council" ? councilButton.current : more.current;
+  const councilRows = sub === "council" ? councilOptions.filter(m => m.id !== model?.id && matchesModel(m, query))
+    .sort((a, b) => Number(councilFirst.includes(b.id)) - Number(councilFirst.includes(a.id))).slice(0, 60) : [];
   const agentRows = sub === "agent" ? agentOptions.filter(m => matchesModel(m, query)).slice(0, 60) : [];
 
   function open(withEffort = false) {
@@ -159,6 +177,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   }
   function reveal(kind?: Submenu, focus = false) {
     if (kind !== sub) setQuery("");
+    if (kind === "council" && sub !== "council") setCouncilFirst(members.map(m => m.id));
     setSub(kind);
     if (focus) requestAnimationFrame(() => {
       panel.current?.querySelector<HTMLElement>(".mpSub input, .mpSub [aria-checked=true]")?.focus();
@@ -191,7 +210,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
     if (e.key === "Escape" || (!input && e.key === "ArrowLeft" && sub)) back();
     else if (menu && (e.key === "ArrowDown" || e.key === "ArrowUp" || !input && ["Home", "End"].includes(e.key))) {
       moveMenuFocus(menu, e.key, node);
-    } else if (e.key === "ArrowRight" && (node === more.current || node === effortButton.current || node === agentButton.current)) node.click();
+    } else if (e.key === "ArrowRight" && (node === more.current || node === effortButton.current || node === agentButton.current || node === councilButton.current)) node.click();
     else if (e.key === "Enter" && input) menu?.querySelector<HTMLButtonElement>(".mpModel:enabled, .mpAddKey")?.click();
     else if (!input && menu === main.current && /^[1-9]$/.test(e.key)) {
       main.current?.querySelectorAll<HTMLButtonElement>(".mpTop .mpModel:enabled")[Number(e.key) - 1]?.click();
@@ -224,7 +243,9 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
       ...available.map(m => m.provider),
       ...locked.map(s => s.provider),
     ]);
-    return Array.from(providerIds, provider => <div key={provider} className="mpProviderGroup" role="group" aria-label={names[provider]}>
+    // NotHoly leads; the other providers keep their order.
+    const ordered = Array.from(providerIds).sort((a, b) => Number(b === "notholy") - Number(a === "notholy"));
+    return ordered.map(provider => <div key={provider} className="mpProviderGroup" role="group" aria-label={names[provider]}>
       <h3 className="mpProvider"><ProviderLogo provider={provider} size={15}/>{names[provider]}</h3>
       {pins.map(({ entry, route }) => {
         if ((route?.provider ?? entry.provider) !== provider) return null;
@@ -256,7 +277,8 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
       {model && <ProviderLogo provider={model.provider} size={15}/>}
       <span className="mpName">{model ? pickerLabel(model) : "Choose model"}</span>
       {effort && <small className="mpEffortValue">{effortLabel(effort)}</small>}
-      {model && badges(model, true, isObliterated(model, obliterations))}<ChevronDown/>
+      {model && badges(model, true, isObliterated(model, obliterations))}
+      {council && members.length > 0 && <small className="mpCouncilCount" title={members.map(pickerLabel).join(", ")}>+{members.length}</small>}<ChevronDown/>
     </button>
     {anchor && host && createPortal(<div ref={panel} onKeyDown={onKey}>
       {keyTarget && connectModel ? <div className="mpMenu" role="dialog" aria-label={"Connect " + keyTarget.label} id={listId} style={anchor}>
@@ -284,12 +306,16 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
           Sub-agent<span className="spacer"/><small className="mpAgentValue">{chosenAgent ? pickerLabel(chosenAgent) :
             "Auto" + (autoAgent ? " · " + pickerLabel(autoAgent) : "")}</small><ChevronRight/>
         </button>}
+        {council && <button ref={councilButton} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub === "council"}
+          onPointerEnter={() => reveal("council")} onClick={() => reveal("council", true)}>
+          Council<span className="spacer"/><small className="mpAgentValue">{members.length ? members.length + 1 + " models" : "Choose members"}</small><ChevronRight/>
+        </button>}
         <button ref={more} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub === "more"}
           onPointerEnter={() => reveal("more")} onClick={() => reveal("more", true)}>
           More models<span className="spacer"/><ChevronRight/>
         </button>
       </div>}
-      {!keyTarget && sub && target && <div className="mpMenu mpSub" role="menu" aria-label={sub === "more" ? "More models" : sub === "agent" ? "Sub-agent model" : "Effort"}
+      {!keyTarget && sub && target && <div className="mpMenu mpSub" role="menu" aria-label={sub === "more" ? "More models" : sub === "agent" ? "Sub-agent model" : sub === "council" ? "Council members" : "Effort"}
         style={menuPosition(target, "submenu")}>
         {sub === "effort" && model ? <>
           <p>Higher effort gives the model more time to think and can increase usage.</p>
@@ -297,13 +323,33 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
             aria-checked={value === (effort || "")} onClick={() => { setModelEffort(model, value); close(); }}>
             {effortLabel(value)}<span className="spacer"/>{value === (effort || "") && <Check className="mpCheck"/>}
           </button>)}
+        </> : sub === "council" ? <>
+          <p>The selected model chairs the council and writes the final answer. Add up to {councilSeats} more models to answer and review.</p>
+          <label className="mpSearch"><Search/><input aria-label="Search council models" placeholder="Search models" spellCheck={false}
+            value={query} onChange={e => setQuery(e.target.value)}/></label>
+          <div className="mpList">
+            {model && !query.trim() && <button type="button" className="mpModel" role="menuitemcheckbox" aria-checked="true" disabled>
+              <ProviderLogo provider={model.provider} size={14}/><span className="mpName">{pickerLabel(model)}</span>
+              <span className="spacer"/><small>Chair</small><Check className="mpCheck"/>
+            </button>}
+            {councilRows.map(m => {
+              const chosen = members.includes(m);
+              return <button key={m.id} type="button" className="mpModel" role="menuitemcheckbox" aria-checked={chosen}
+                disabled={!chosen && members.length >= councilSeats}
+                title={[names[m.provider], m.modelId, modelContext(m)].filter(Boolean).join("\n")} onClick={() => toggleMember(m)}>
+                <ProviderLogo provider={m.provider} size={14}/><span className="mpName">{pickerLabel(m)}</span>
+                <span className="spacer"/>{isFree(m) && <small className="mpFree">Free</small>}{chosen && <Check className="mpCheck"/>}
+              </button>;
+            })}
+            {!councilRows.length && <p>{query ? "No matching models" : "Connect another chat model in Settings."}</p>}
+          </div>
         </> : sub === "agent" ? <>
           <p>Swarm runs its sub-agents on this model. The orchestrator plans the work and writes the answer.</p>
           <label className="mpSearch"><Search/><input aria-label="Search sub-agent models" placeholder="Search models" spellCheck={false}
             value={query} onChange={e => setQuery(e.target.value)}/></label>
           <div className="mpList">
             {!query.trim() && <button type="button" className="mpModel" role="menuitemradio" aria-checked={!chosenAgent}
-              title="NotHoly, then Abliteration, then Hinoki. Otherwise the orchestrator."
+              title="Hinoki Offensive One, then NotHoly Vector Flash 1214, Shade and Pulse. Otherwise the orchestrator."
               onClick={() => { setSubAgentChoice(""); close(); }}>
               <span className="mpName">Automatic</span><span className="spacer"/>
               <small>{autoAgent ? pickerLabel(autoAgent) : "No eligible model"}</small>{!chosenAgent && <Check className="mpCheck"/>}

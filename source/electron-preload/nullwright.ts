@@ -1,4 +1,4 @@
-import type { NullwrightBridge } from "../shared/nullwright.js";
+import type { NullwrightBridge, TerminalEvent } from "../shared/nullwright.js";
 
 export function exposeNullwright() {
   const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
@@ -42,6 +42,15 @@ export function exposeNullwright() {
     pullRequest: url => ipcRenderer.invoke("nullwright:pullRequest", url),
     pullChanges: url => ipcRenderer.invoke("nullwright:pullChanges", url),
     openTerminal: () => ipcRenderer.invoke("nullwright:openTerminal"),
+    terminalStart: (cols, rows) => ipcRenderer.invoke("nullwright:terminalStart", cols, rows),
+    terminalWrite: (id, data) => ipcRenderer.invoke("nullwright:terminalWrite", id, data),
+    terminalResize: (id, cols, rows) => ipcRenderer.invoke("nullwright:terminalResize", id, cols, rows),
+    terminalStop: id => ipcRenderer.invoke("nullwright:terminalStop", id),
+    onTerminal: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: TerminalEvent) => listener(value);
+      ipcRenderer.on("nullwright:terminal", receive);
+      return () => { ipcRenderer.removeListener("nullwright:terminal", receive); };
+    },
     openPullRequest: url => ipcRenderer.invoke("nullwright:openPullRequest", url),
     listResources: endpoint => ipcRenderer.invoke("nullwright:listResources", endpoint),
     readResource: (endpoint, uri) => ipcRenderer.invoke("nullwright:readResource", endpoint, uri),
@@ -120,6 +129,49 @@ export function exposeNullwright() {
       ipcRenderer.on("nullwright:obliteration", receive);
       return () => { ipcRenderer.removeListener("nullwright:obliteration", receive); };
     },
+    monitors: () => ipcRenderer.invoke("nullwright:monitors"),
+    onMonitors: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/monitors.js").MonitorInfo[]) => listener(value);
+      ipcRenderer.on("nullwright:monitors", receive);
+      return () => { ipcRenderer.removeListener("nullwright:monitors", receive); };
+    },
+    checkMonitor: id => ipcRenderer.invoke("nullwright:checkMonitor", id),
+    pauseMonitor: (id, paused) => ipcRenderer.invoke("nullwright:pauseMonitor", id, paused),
+    deleteMonitor: id => ipcRenderer.invoke("nullwright:deleteMonitor", id),
+    createMonitor: input => ipcRenderer.invoke("nullwright:createMonitor", input),
+    monitorWakes: () => ipcRenderer.invoke("nullwright:monitorWakes"),
+    onMonitorWake: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/monitors.js").MonitorWake) => listener(value);
+      ipcRenderer.on("nullwright:monitorWake", receive);
+      return () => { ipcRenderer.removeListener("nullwright:monitorWake", receive); };
+    },
+    finishMonitorWake: (id, issue) => ipcRenderer.invoke("nullwright:finishMonitorWake", id, issue),
+    security: () => ipcRenderer.invoke("nullwright:security"),
+    onSecurity: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/security.js").SecurityState) => listener(value);
+      ipcRenderer.on("nullwright:security", receive);
+      return () => { ipcRenderer.removeListener("nullwright:security", receive); };
+    },
+    addSecurityTarget: input => ipcRenderer.invoke("nullwright:addSecurityTarget", input),
+    removeSecurityTarget: id => ipcRenderer.invoke("nullwright:removeSecurityTarget", id),
+    chooseSecurityFolder: () => ipcRenderer.invoke("nullwright:chooseSecurityFolder"),
+    startSecurityScan: input => ipcRenderer.invoke("nullwright:startSecurityScan", input),
+    cancelSecurityScan: id => ipcRenderer.invoke("nullwright:cancelSecurityScan", id),
+    updateFinding: (id, change) => ipcRenderer.invoke("nullwright:updateFinding", id, change),
+    generateFix: input => ipcRenderer.invoke("nullwright:generateFix", input),
+    applyFix: id => ipcRenderer.invoke("nullwright:applyFix", id),
+    discardFix: id => ipcRenderer.invoke("nullwright:discardFix", id),
+    saveFixPatch: id => ipcRenderer.invoke("nullwright:saveFixPatch", id),
+    importFindings: targetId => ipcRenderer.invoke("nullwright:importFindings", targetId),
+    exportFindings: (ids, format) => ipcRenderer.invoke("nullwright:exportFindings", ids, format),
+    securityRuns: () => ipcRenderer.invoke("nullwright:securityRuns"),
+    onSecurityRun: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/security.js").SecurityRun) => listener(value);
+      ipcRenderer.on("nullwright:securityRun", receive);
+      return () => { ipcRenderer.removeListener("nullwright:securityRun", receive); };
+    },
+    startedSecurityRun: id => ipcRenderer.invoke("nullwright:startedSecurityRun", id),
+    endedSecurityRun: (id, outcome) => ipcRenderer.invoke("nullwright:endedSecurityRun", id, outcome),
   } satisfies NullwrightBridge;
   contextBridge.exposeInMainWorld("nullwright", bridge);
 }

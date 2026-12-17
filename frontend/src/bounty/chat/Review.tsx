@@ -3,7 +3,7 @@ import { BookOpen, Check, ChevronRight, Search, Users, Workflow, X } from "lucid
 import { ThinkingOrb } from "thinking-orbs";
 import { briefLayout, journalMemory, readerKey, sourceKey } from "./literatureReview";
 import { names, type JournalIndex, type Model, type SourceExcerpt, type NullwrightBridge } from "../../../../source/shared/nullwright";
-import { isFree, modelEffort, useSubAgentChoice } from "../models/selection";
+import { isFree, modelEffort, useCouncilChoice, useSubAgentChoice } from "../models/selection";
 import { ModelPicker } from "../ModelPicker";
 import { eligible, maxWorkers, subAgentModel, swarmCalls } from "./swarm";
 import { ProviderLogo } from "../ProviderLogo";
@@ -37,7 +37,10 @@ export function Review({ options, models, model, draft, notes, bridge, manageMod
   const [query, setQuery] = useState(draft.trim().slice(0, 220));
   const [candidates, setCandidates] = useState<SourceExcerpt[]>([]);
   const [selected, setSelected] = useState<SourceExcerpt[]>(options.sources);
-  const [members, setMembers] = useState<Model[]>([model]);
+  // Starts from the council members chosen in the model selector. The chair is the selected model.
+  const savedCouncil = useCouncilChoice();
+  const [members, setMembers] = useState<Model[]>(() => [model, ...savedCouncil
+    .map(id => models.find(m => m.id === id)).filter((m): m is Model => !!m && m.id !== model.id)].slice(0, 4));
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(research && !resume);
   const [notice, setNotice] = useState("");

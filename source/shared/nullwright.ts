@@ -92,6 +92,8 @@ import type { ViewerBridge, ViewerBounds } from './viewer.js';
 import type { ExtensionsBridge } from './extensions.js';
 import type { SandboxSettingsBridge } from './sandboxCredentials.js';
 import type { ArtexBridge } from './artex.js';
+import type { MonitorsBridge } from './monitors.js';
+import type { SecurityBridge } from './security.js';
 import type { AgentControlBridge } from './agentControl.js';
 
 export type ChatFolder = {
@@ -100,7 +102,7 @@ export type ChatFolder = {
 };
 export type BranchSource = { scope: string; folderId: string; branch: string };
 
-export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexBridge, SandboxSettingsBridge, AgentControlBridge {
+export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexBridge, SandboxSettingsBridge, AgentControlBridge, MonitorsBridge, SecurityBridge {
   chatFolder(scope: string, action?: "choose" | "forget"): Promise<ChatFolder | undefined>;
   branchFiles(source: BranchSource): Promise<string[]>;
   branchCommits(source: BranchSource): Promise<Commit[]>;
@@ -122,6 +124,12 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   pullRequest(url: string): Promise<PullRequest>;
   pullChanges(url: string): Promise<PullChanges>;
   openTerminal(): Promise<void>;
+  /** Starts a shell for the side panel's Terminal tab. The main process picks the program and folder. */
+  terminalStart(cols: number, rows: number): Promise<TerminalStart>;
+  terminalWrite(id: string, data: string): Promise<void>;
+  terminalResize(id: string, cols: number, rows: number): Promise<void>;
+  terminalStop(id: string): Promise<void>;
+  onTerminal(listener: (event: TerminalEvent) => void): () => void;
   openPullRequest(url: string): Promise<void>;
   glass(dark: boolean): Promise<boolean>;
   renderChart(block: string): Promise<string>;
@@ -149,3 +157,6 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   cancelObliteration(repo: string): Promise<void>;
   onObliteration(listener: (run: Obliteration) => void): () => void;
 }
+
+export type TerminalEvent = { id: string; data?: string; exit?: { code: number | null } };
+export type TerminalStart = { id: string; /** False on Windows, where the shell runs without a terminal. */ pty: boolean };

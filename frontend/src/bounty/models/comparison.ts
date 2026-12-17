@@ -21,6 +21,7 @@ export const scores = [
   { value: "reasoning", label: "Reasoning" }, { value: "multimodalGrounded", label: "Multimodal" },
   { value: "knowledge", label: "Knowledge" }, { value: "multilingual", label: "Multilingual" },
   { value: "instructionFollowing", label: "Instruction following" }, { value: "math", label: "Math" },
+  { value: "bugHunt", label: "Bug Hunt Bench" },
 ];
 export const sortFields = [
   { value: "name", label: "Name" }, { value: "rank", label: "Public rank" },

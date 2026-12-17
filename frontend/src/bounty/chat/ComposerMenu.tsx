@@ -17,7 +17,7 @@ export function ComposerMenu({ kind, children, close, back }: {
       const area = pane.getBoundingClientRect();
       const anchor = button.getBoundingClientRect();
       const top = Math.max(0, area.top) + 10, bottom = Math.min(area.bottom, innerHeight) - 10;
-      const width = Math.min(kind === "plus" ? 248 : 326, area.width - 20);
+      const width = Math.min(kind === "plus" ? 272 : 326, area.width - 20);
       menu.style.width = width + "px";
       const left = Math.max(area.left + 10, Math.min(anchor.left, area.right - width - 10));
       const gap = 14; // 8px composer inset plus 6px clearance

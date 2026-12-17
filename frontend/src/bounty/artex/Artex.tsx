@@ -15,6 +15,7 @@ import { GraphView } from "./GraphView";
 import { kindLabel } from "./graph";
 import "../vault/vault.css";
 import "./artex.css";
+import { Button } from "../ui/Button";
 
 type Props = { bridge: NullwrightBridge; attach: (text: string) => void };
 type Tab = "overview" | "surface" | "topology" | "findings" | "report";
@@ -232,7 +233,7 @@ function Findings({ bridge, taskId, attach, version }: { bridge: NullwrightBridg
       (!q || [f.name, f.summary, f.vulnClass].some(v => v.toLowerCase().includes(q))))
       .sort((a, b) => order(a.severity) - order(b.severity));
   }, [data, severity, query]);
-  if (error) return <div className="v-status" role="alert">{error}<button className="secondary" onClick={reload}>Retry</button></div>;
+  if (error) return <div className="v-status" role="alert"><span>{error}</span><Button size="small" icon={RefreshCw} onClick={reload}>Retry</Button></div>;
   if (loading) return <p className="ax-none"><Loader2 className="spin"/>Loading findings…</p>;
   if (!data?.length) return <div className="v-empty"><ShieldAlert/><h2>No findings yet</h2><p>Confirmed vulnerabilities appear here as ARTEX proves them.</p></div>;
   const count = (s: string) => data.filter(f => f.severity === s).length;
@@ -257,7 +258,7 @@ function GraphTab({ load, graphKey, kinds, mode, empty, summary }: {
   empty: ReactNode; summary: (g: ArtexGraph) => ReactNode;
 }) {
   const { data, error, loading, reload } = useLoad(load, graphKey);
-  if (error) return <div className="v-status" role="alert">{error}<button className="secondary" onClick={reload}>Retry</button></div>;
+  if (error) return <div className="v-status" role="alert"><span>{error}</span><Button size="small" icon={RefreshCw} onClick={reload}>Retry</Button></div>;
   if (loading || !data) return <p className="ax-none"><Loader2 className="spin"/>Loading graph…</p>;
   if (!data.nodes.length) return <div className="v-empty">{empty}</div>;
   return <>
@@ -295,7 +296,7 @@ function Overview({ bridge, task }: { bridge: NullwrightBridge; task: ArtexTask 
 function Report({ bridge, task, attach }: { bridge: NullwrightBridge; task: ArtexTask; attach: Props["attach"] }) {
   const { data, error, loading, reload } = useLoad(() => bridge.artexReport(task.id), "report:" + task.id);
   const html = useMemo(() => data ? renderer.render(data) : "", [data]);
-  if (error) return <div className="v-status" role="alert">{error}<button className="secondary" onClick={reload}>Retry</button></div>;
+  if (error) return <div className="v-status" role="alert"><span>{error}</span><Button size="small" icon={RefreshCw} onClick={reload}>Retry</Button></div>;
   if (loading) return <p className="ax-none"><Loader2 className="spin"/>Generating report…</p>;
   return <article className="v-page ax-report">
     <div className="actions"><span className="spacer"/>
@@ -435,8 +436,8 @@ export function Artex({ bridge, attach }: Props) {
           <h2>{setup.state === "failed" ? "ARTEX setup stopped" : "Setting up ARTEX"}</h2>
           <SetupPanel setup={setup}/>
           {setup.state === "failed" && <div className="ax-connectActions">
-            {setup.needsDocker && <button className="secondary" onClick={() => void server("docker")}><Download/>Get Docker Desktop</button>}
-            <button className="primary" onClick={startSetup}><RefreshCw/>Try again</button>
+            {setup.needsDocker && <Button icon={Download} onClick={() => void server("docker")}>Get Docker Desktop</Button>}
+            <Button variant="primary" icon={RefreshCw} onClick={startSetup}>Try again</Button>
             <button className="secondary" onClick={() => { setSetup(undefined); setDialog("connect"); }}>Use another server</button>
           </div>}
         </> : status.managed ? <>

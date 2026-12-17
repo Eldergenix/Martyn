@@ -69,18 +69,23 @@ test("invalid sizes, stop and a provider failure leave no queue running", async 
   }
 });
 
-test("Sub-agents default to NotHoly, then Abliteration, then Hinoki, and a saved choice wins", () => {
-  const notholy = { provider:"notholy", id:"notholy:notholy-wraith", label:"Wraith" };
+test("Sub-agents default to Hinoki, then NotHoly Vector Flash 1214, Shade and Pulse, and a saved choice wins", () => {
+  const notholy = id => ({ provider:"notholy", id:"notholy:" + id, modelId:id, label:id });
+  const [vector, shade, pulse, wraith] = ["notholy-vector-1214", "notholy-shade", "notholy-pulse", "notholy-wraith"].map(notholy);
   const abliteration = { provider:"abliteration", id:"abliteration:abliterated-model-large-v2", label:"Abliterated Large v2" };
-  const hinoki = { provider:"hinoki", id:"hinoki:hinoki-offensive", label:"Hinoki Offensive One" };
+  const hinoki = { provider:"hinoki", id:"hinoki:hinoki-offensive", modelId:"hinoki-offensive", label:"Hinoki Offensive One" };
   const shared = { provider:"openrouter", id:"sponsored:free", label:"Free", source:"sponsored" };
-  for (const model of [notholy, abliteration, hinoki]) assert.ok(eligible(model), model.id);
+  for (const model of [vector, abliteration, hinoki]) assert.ok(eligible(model), model.id);
   assert.ok(!eligible(shared));
-  assert.equal(subAgentModel([lead, hinoki, abliteration, notholy], lead, ""), notholy);
-  assert.equal(subAgentModel([lead, hinoki, abliteration], lead, ""), abliteration);
-  assert.equal(subAgentModel([lead, hinoki], lead, ""), hinoki);
+  assert.equal(subAgentModel([lead, wraith, pulse, shade, vector, abliteration, hinoki], lead, ""), hinoki);
+  assert.equal(subAgentModel([lead, wraith, pulse, shade, vector, abliteration], lead, ""), vector);
+  assert.equal(subAgentModel([lead, wraith, pulse, shade, abliteration], lead, ""), shade);
+  assert.equal(subAgentModel([lead, wraith, pulse, abliteration], lead, ""), pulse);
+  // Without any of the four, another NotHoly model, then Abliteration.
+  assert.equal(subAgentModel([lead, abliteration, wraith], lead, ""), wraith);
+  assert.equal(subAgentModel([lead, abliteration], lead, ""), abliteration);
   assert.equal(subAgentModel([lead, worker], lead, ""), lead);
-  assert.equal(subAgentModel([lead, worker, notholy], lead, worker.id), worker);
+  assert.equal(subAgentModel([lead, worker, vector], lead, worker.id), worker);
   // A saved model that is no longer connected falls back to the automatic pick.
-  assert.equal(subAgentModel([lead, hinoki], lead, "gone:model"), hinoki);
+  assert.equal(subAgentModel([lead, pulse], lead, "gone:model"), pulse);
 });

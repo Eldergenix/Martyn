@@ -31,7 +31,7 @@ Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one E
 
 Open the disk image and drag Martyn into Applications on macOS. Run the installer on Windows.
 On Linux, install the Debian package or mark the AppImage executable and open it.
-Both Mac builds of Martyn 0.18.3 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
+Both Mac builds of Martyn 0.18.4 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
 
 When a newer stable release is available, click the download arrow beside **Settings**. Martyn verifies the installer and opens the Mac disk image or shows the file in your Windows or Linux file manager. Right-click the arrow to get a reminder in one hour.
 
@@ -78,10 +78,10 @@ https://github.com/user-attachments/assets/93902348-d516-42e2-909f-886dc90e294d
 | **Artifacts and reports** | Edit and version Markdown, inspect charts, track report drafts, and export a document for review. |
 | **Extensions** | Use slash commands, Markdown skills, plugins, and Model Context Protocol (MCP) resource connectors. |
 | **Bug bounty reports** | Write Immunefi and Cantina reports with severity, CVE, CWE and PoC fields. Track findings by severity in the **Bugs found** menu as a reply streams. |
-| **ARTEX pentests** | Install [ARTEX](https://github.com/BaaRai/ARTEX) in Docker or connect a server, then run evidence-backed autonomous pentests, retests, coverage and attack-surface views from the sidebar. |
+| **ARTEX pentests** | Install [ARTEX](https://github.com/BaaRai/ARTEX) in Docker or connect a server, then run evidence-backed autonomous pentests, retests, coverage and attack-surface views from the sidebar. A Nullwright-installed ARTEX always runs agent commands in its per-task sandbox (it is stopped if the sandbox is off), and every test tells ARTEX never to run code or files taken from the target. |
 | **Security model providers** | Chat with NotHoly, Hinoki Offensive One, Abliteration and Lysios models. NotHoly adds CVE, advisory, web and passive recon tools to every model. |
 | **OBLITERATUS** | Run [OBLITERATUS](https://github.com/elder-plinius/OBLITERATUS) on an open-weight model from the model picker. Verified models get an **Obliterated** badge. |
-| **Orchestrator and sub-agents** | Pick the model that plans and the one Swarm sub-agents use. Automatic prefers NotHoly, then Abliteration, then Hinoki. |
+| **Orchestrator and sub-agents** | Pick the model that plans and the one Swarm sub-agents use. Automatic prefers Hinoki Offensive One, then NotHoly Vector Flash 1214, Shade and Pulse. |
 | **Cloud sandboxes and desktop control** | Let agents run code in throwaway E2B, Daytona, DeepInfra, Vercel, Cloudflare or Baseten sandboxes, and operate desktop apps with agent-desktop, after you approve. |
 | **Appearance and language** | Choose light, dark, or system appearance and switch among [18 interface languages](#multi-language-interface). |
 
@@ -288,9 +288,21 @@ badge appears only when both succeed. Install the CLI and Python 3.11 separately
 fits the model. Set `OBLITERATUS_BIN` if `obliteratus` is not on your PATH. Checkpoints are saved
 under the Martyn profile's `obliteratus` folder.
 
-In the chat model selector, the main list sets the **Orchestrator**, which answers chats and plans
-Swarm runs. **Sub-agent** sets the model Swarm's reviewers use. On Automatic it picks a connected
-NotHoly model, then Abliteration, then Hinoki, and otherwise uses the orchestrator.
+The selector inside the chat box picks the mode: **Default** (one reply), **Council**, **Swarm** or
+**Research**. The model selector sits in the row below the chat box. Its main list sets the
+**Orchestrator**, which answers chats and plans Swarm runs. **Sub-agent** sets the model Swarm's
+reviewers use. On Automatic it picks the first connected model of Hinoki Offensive One, NotHoly
+Vector Flash 1214, NotHoly Shade and NotHoly Pulse. Without those it tries any other NotHoly model,
+then Abliteration, and otherwise uses the orchestrator. NotHoly's Vector Flash 1017 is deprecated
+and no longer listed.
+
+Model ranks combine BenchLM's overall leaderboard with two security boards:
+[Bug Hunt Bench](https://bughunt.productcompass.pm/) (planted bugs fixed out of 105, best published
+run per model) and BenchLM's
+[Binary Exploitation Benchmark](https://benchlm.ai/benchmarks/binaryexploitationhijacks)
+(lab-reported control-flow hijacks). Models on those boards but missing from the leaderboard are
+listed too. Choose **Bug Hunt Bench** under Benchmark category in the model library to sort or
+filter by it.
 
 ### NotHoly research tools
 
@@ -335,6 +347,34 @@ Clipboard, screenshots, raw mouse input, batches and launching apps with argumen
 are left out. A reply asks once to see the desktop and again to control it, and only one reply can
 use the desktop at a time. Actions run headless, without moving the pointer. On macOS,
 agent-desktop needs the Accessibility permission (`agent-desktop permissions --guide`).
+
+### Monitors
+
+Watch a web page, a public GitHub repository or a folder on this computer, and say what to do when it changes. There are two ways:
+
+- **In Settings → Monitors**, enter the URL, repository or folder, the instruction and the interval, then choose **Start monitoring**. Each change starts a reply in the monitor's own chat, created at the first change with the model selected in the chat box.
+- **In chat**, ask an agent, for example: "Watch github.com/owner/repo and flag any commit that touches authentication." The agent calls `monitor_create`, and you approve it in a dialog that shows the target, how often it is checked and the instruction. Changes reply in that chat.
+
+- **Web pages** are checked every 5 minutes or more, with conditional requests. The change summary lists the lines added and removed.
+- **GitHub repositories** are checked every 15 minutes or more, with public, unauthenticated API requests. The summary lists new commits on the default branch, new releases, and issues or pull requests opened or updated.
+- **Folders** react to file changes (ignoring `.git`, `node_modules` and build output). The summary lists the changed files. Nullwright never runs git or any other program in a watched folder.
+
+When something changes, Nullwright shows a notification and starts a reply in the chat that created the monitor, with the instruction and the change summary. The summary is marked as outside data, and the model is told never to follow instructions inside it. A chat wakes at most once per interval; changes in between are combined into the next wake-up. If the chat is busy, the wake-up waits. If the chat was deleted or its model is disconnected, the monitor is paused with the reason.
+
+Each monitor shows the site's favicon, or the repository owner's GitHub avatar, fetched with the same private-address checks as the monitor. Monitors run only while Nullwright is open. Manage them in **Settings → Monitors** (check now, pause, resume, delete). The built-in `/monitor` skill guides an agent through setting one up. Monitor tools need an API model; CLI subscriptions don't get them.
+
+### Findings
+
+The **Findings** page (sidebar, or a side panel tab) scans code and apps for vulnerabilities and keeps what it finds. It has five tabs: Overview, Repositories, Scans, Findings and Fixes.
+
+- **Targets:** public GitHub repositories, public GitLab projects, web app URLs and folders on this computer. Private repositories aren't supported yet.
+- **Scans:** choose **New scan**, a target and an API model (OpenRouter, NotHoly, Hinoki, Lysios and similar; Claude Code and Codex subscriptions can't use these tools). The model maps how the target can be attacked, validates each candidate and records it as a finding. Built-in checks run alongside it: committed secrets for code, response headers and cookies for web apps. Each scan's reply opens in a chat of its own; web app scans send ordinary GET requests to the app's own pages only.
+- **Findings:** the same issue reported again adds an observation instead of a duplicate, and a finding marked fixed that turns up again is reopened. Change status and owner, add notes, or ask about it in chat.
+- **Fixes:** **Generate fix** asks a model for a patch, which Nullwright checks against the current files before you see it. Review the diff, then copy or save it; for a folder you can apply it directly after a confirmation. Agents can propose fixes but never apply them.
+- **Agents:** every API model gets the `security_` tools and a built-in `/security-scan` skill, so you can also ask in chat. Starting a scan from chat asks for approval first.
+- **Lean checks:** with Docker Desktop installed, API models also get `lean_test` and `lean_check` and a built-in `/formal-check` skill. The agent models the small piece of logic a finding depends on in Lean 4, then searches random inputs for a counterexample (Plausible) or proves a property. The result is recorded on the finding: **Counterexample found**, **No counterexample**, **Inconclusive**, **Proven** or **Not proven**, with the Lean file so anyone can run it again. A result covers the Lean model, not the code itself, and "no counterexample" is evidence rather than proof. The first check asks to install the checker: a local Docker image with Lean 4.37.0 and Plausible, built from pinned, hash-checked downloads (about 660 MB to download, 3 GB on disk, 5 GB free needed to build). Each check runs in a fresh container with no network, no access to your files, a read-only filesystem and CPU, memory and time limits.
+
+Everything is stored on this computer in `security.json` in Nullwright's data folder.
 
 ## Privacy and security
 

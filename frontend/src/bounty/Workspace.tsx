@@ -5,7 +5,7 @@ import { Activity, FileDiff } from "lucide-react";
 import { SessionActivity } from "./chat/SessionActivity";
 import { ThreadList } from "./chat/ThreadList";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PlusCircle, PanelRight, History } from "lucide-react";
+import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PanelRight, History } from "lucide-react";
 import type { Connection, Model, NullwrightBridge } from "../../../source/shared/nullwright";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
 import { FindingDetail } from "./artifacts/FindingDetail";
@@ -20,6 +20,9 @@ import { ChatHistory, EditDialog, type Editing } from "./chat/Management";
 import { Settings, type Theme, type SettingsSection } from "./Settings";
 import { Vault } from "./vault/Vault";
 import { Artex } from "./artex/Artex";
+import { Findings } from "./findings/Findings";
+import { useSecurityRuns } from "./findings/useSecurity";
+import { TerminalPane } from "./terminal/TerminalPane";
 import { Viewer } from "./viewer/Viewer";
 import { ModelRankings } from "./models/Rankings";
 import { includeForChat, usePickerModels } from "./models/ModelLibrary";
@@ -32,10 +35,11 @@ import { ActionMenu, PanelLauncher, PanelPage, PanelChanges, PanelChat, ShareBut
 import { TabState } from "./TabState";
 import { usePanelTabs, type Panel } from "./usePanelTabs";
 import { Tasks } from "./chat/Tasks";
-import { Network, Globe, File, PanelsTopLeft, FolderCog, ListChecks, Layers, Crosshair } from "lucide-react";
+import { Network, Globe, File, PanelsTopLeft, FolderCog, ListChecks, Layers, Crosshair, ShieldCheck } from "lucide-react";
 import { Editor, stageIcon } from "./Editor";
 import { draft, hasWork, importReport, markdown, message, stages, type Report, type Stage } from "./reports";
 import { useI18n, type MessageKey } from "./i18n";
+import { useMonitorWakes } from "./chat/useMonitorWakes";
 
 export type { Panel } from "./usePanelTabs";
 type Filter = "All reports" | Stage;
@@ -44,7 +48,7 @@ const stageKey: Record<Stage, MessageKey> = { Draft: "reports.stage.draft", Subm
 const storageKey = "nullwright:reports:v1";
 
 export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
-  const [page, setPage] = useState<"chat" | "history" | "reports" | "vault" | "artex">("chat");
+  const [page, setPage] = useState<"chat" | "history" | "reports" | "vault" | "artex" | "findings">("chat");
   const [settings, setSettings] = useState<SettingsSection>();
   const chats = useChats(bridge, page === "chat" && !settings);
   const { t } = useI18n();
@@ -176,7 +180,12 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   const sponsored = useMemo(() => loading ? [] :
     shared.filter(m => !connections.some(c => c.provider === m.provider && c.connected)), [shared, connections, loading]);
   const models = usePickerModels(connections, sponsored);
+  // A monitor that sees a change starts a reply in the chat that created it.
   const selectedModel = chatSelection || models.find(m => m.provider === "claude" || m.provider === "codex")?.id || sponsored.find(m => models.includes(m))?.id || "";
+  useMonitorWakes(bridge, chats, models, selectedModel);
+  // Scans and fixes started on the Findings page each run as a reply in a chat of their own.
+  useSecurityRuns(bridge, chats, models);
+  function openChat(id: string) { const thread = chats.threadById(id); if (thread) chat(thread); }
   const folderScope = chats.projectId ? "project-" + chats.projectId : "thread-" + chats.currentId;
   function showPanel() {
     if (selectedPanel) dock.select(selectedPanel);
@@ -336,11 +345,12 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         <div className="tools drag"><span className="spacer"/>
           <button className="icon" title={t("nav.hideSidebar")} onClick={() => setCollapsed(true)}><PanelLeft/></button>
           <button className="icon" title={t("nav.searchChats")} onClick={() => history()}><Search/></button>
-          <button className="icon" title={t("nav.newReport")} onClick={() => create()}><SquarePen/></button>
+          <button className="icon" title={t("nav.newReport")} onClick={() => create()}><FilePlus2/></button>
         </div>
-        <button className="identity" onClick={() => chat()}><img className="brand" src={sidebarIcon} width={24} height={24} alt="" draggable={false}/>Martyn<span className="spacer"/><MessageSquare/></button>
+        <button className="identity" onClick={() => chat()}><img className="brand" src={sidebarIcon} width={24} height={24} alt="" draggable={false}/>Martyn<span className="spacer"/><SquarePen/></button>
         <nav>
-          <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><PlusCircle/>{t("nav.newChat")}</button>
+          <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><SquarePen/>{t("nav.newChat")}</button>
+          <button aria-current={page === "findings" ? "page" : undefined} onClick={() => navigate("findings")}><ShieldCheck/>{t("nav.findings")}</button>
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>
           <button aria-pressed={panel === "tasks"} onClick={() => toggle("tasks")}><ListChecks/>{t("nav.tasks")}</button>
           <button aria-current={page === "vault" ? "page" : undefined} onClick={() => navigate("vault")}><Network/>{t("nav.vault")}</button>
@@ -370,7 +380,6 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         <div className="canvas">
         <div className="bar tools drag">
           {collapsed && <button className="icon" title={t("nav.showSidebar")} onClick={() => setCollapsed(false)}><PanelLeft/></button>}
-          <button className="icon pinned" aria-pressed={page === "reports" && !active} title={t("bar.reports")} onClick={() => show("All reports")}><Files/></button>
           <button className="icon pinned" aria-pressed={page === "chat"} title={t("bar.conversation")} onClick={() => navigate("chat")}><MessageSquare/></button>
           <div className="tabs">{tabs.map(id => {
             const report = reports.find(r => r.id === id);
@@ -414,6 +423,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
             report={summary => { create({ ...draft(), projectId: chats.projectId, threadId: chats.currentId, title: chats.thread?.title || "", summary }); view({kind:"reports"}); }}/> :
           page === "vault" ? <Vault bridge={bridge} attach={attach}/> :
           page === "artex" ? <Artex bridge={bridge} attach={attach}/> :
+          page === "findings" ? <Findings bridge={bridge} models={models} selection={selectedModel} openChat={openChat} attach={attach}/> :
           page === "history" ? <ChatHistory chats={chats} project={contextProject} open={chat} create={() => chat(undefined, historyProject)} edit={setEditing}/> :
           active ? <Editor connectModel={connectModel} projects={chats.projects} report={active} bridge={bridge} selection={selection} select={id => { setSelection(id); localStorage.setItem("model", id); }}
             models={models} settings={setSettings} update={changes => setReports(old =>
@@ -470,6 +480,8 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
                     view({ kind: "artifact", turnId: id });
                   }}
                   jump={jumpToMessage}/> :
+                  tab.kind === "findings" ? <Findings compact bridge={bridge} models={models} selection={selectedModel} openChat={openChat} attach={attach}/> :
+                  tab.kind === "terminal" ? <TerminalPane bridge={bridge} tabId={tab.id}/> :
                   tab.kind === "tasks" ? <Tasks currentId={chats.currentId} stop={chats.stop} key={scope || ""} project={scope || ""} threads={projectThreads}
                   open={id => view({ kind: "artifact", turnId: id })}/> :
                   tab.kind === "reports" && tab.turnId ? <FindingDetail id={tab.turnId} thread={chats.thread}
