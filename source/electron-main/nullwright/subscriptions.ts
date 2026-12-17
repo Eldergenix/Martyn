@@ -7,13 +7,19 @@ import { delimiter, join, isAbsolute } from "node:path";
 import { type Connection, type Local, type Model } from "../../shared/nullwright.js";
 import { cliModels } from "./models.js";
 import { editingInstruction, runTime } from "./catalog.js";
-import { notholyMcp, type Toolset } from "./notholy.js";
-import { blockscoutMcp } from "./blockscout.js";
+import type { AgentTools } from "./agentTools.js";
+import { cliAgent, type CliInput, type CliProcess } from "./cliAgent.js";
+import { ProviderError, withRetries } from "./harness.js";
+
+/** CLI failures a later attempt can get past: rate limits, overloaded or failing servers and dropped connections. */
+const transientCli = /\b(overloaded(_error)?|rate[ _-]?limit(ed)?|too many requests|429|529|503|502|internal server error|bad gateway|service unavailable|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network error)\b/i;
+/** Plan and usage limits last hours. They are not retried. */
+const planLimit = /usage limit|plan limit|quota|billing/i;
 
 // Use the CLI's interactive login, without inheriting API billing credentials.
 async function run(provider: Local, args: string[], input?: string, signal?: AbortSignal, catalog = false, login = false,
                    extraEnv: Record<string, string> = {}, slow = false, onText?: (delta: string) => void,
-                   onEstimate?: (usd: number) => void) {
+                   onEstimate?: (usd: number) => void, timeoutMs?: number) {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of ["ANTHROPIC_API_KEY",
     "OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY", "CLAUDECODE", "CLAUDE_CODE_USE_BEDROCK",
@@ -34,11 +40,13 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
     return await new Promise<string>((resolve, reject) => {
       const stream = onText && provider === "claude" ? claudeStream(onText, onEstimate) : undefined;
       const child = execFile(provider, args, {
-        cwd, env, ...(signal && { signal }), windowsHide: true, timeout: login ? 300000 : catalog ? 9000 : slow ? runTime : input ? 120000 : 12000,
+        cwd, env, ...(signal && { signal }), windowsHide: true, timeout: timeoutMs ?? (login ? 300000 : catalog ? 9000 : slow ? runTime : input ? 120000 : 12000),
         maxBuffer: catalog || stream ? 8 * 1024 * 1024 : 512 * 1024,
       }, (err, stdout, stderr) => {
         if (err?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Error("The CLI output exceeded the local size limit. No complete reply was received."));
         else if (err?.killed && !signal?.aborted) reject(new Error("The CLI stopped before returning a reply. The request may have timed out."));
+        else if (err && input && !signal?.aborted && err.code !== "ENOENT" && transientCli.test(stdout + "\n" + stderr) && !planLimit.test(stdout + "\n" + stderr))
+          reject(new ProviderError("The CLI hit a temporary provider error. Try again shortly.", true));
         else if (err) reject(new Error(err.code === "ENOENT" ? "CLI not found" : input
           ? "Request failed. Check your CLI version, sign-in and plan limits." : "Sign-in required"));
         else if (stream) {
@@ -78,6 +86,25 @@ export async function signInCLI(provider: Local, signal: AbortSignal) {
 }
 
 const claudeArgs = ["--print", "--safe-mode", "--no-session-persistence", "--tools", "", "--strict-mcp-config"];
+
+/**
+ * Claude Code drops --mcp-config servers in safe mode, so a reply with tools uses restricted mode instead: no built-in
+ * tools, no user, project or local settings (and so none of the user's hooks, plugins or MCP servers), no skills or
+ * commands, and no CLAUDE.md or memory. CLIs without restricted mode keep the safe-mode arguments.
+ */
+const restrictedArgs = ["--print", "--restricted", "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--strict-mcp-config"];
+const restrictedEnv = { CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+const restrictedSupport = new Map<string, Promise<boolean>>();
+function claudeRestricted() {
+  // Keyed by PATH, which decides which CLI runs.
+  const key = process.env.PATH ?? "";
+  let known = restrictedSupport.get(key);
+  if (!known) {
+    known = run("claude", ["--help"]).then(help => /--restricted\b/.test(help) && /--disable-slash-commands\b/.test(help), () => false);
+    restrictedSupport.set(key, known);
+  }
+  return known;
+}
 
 async function checkLogin(provider: Local) {
   const result = await run(provider, provider === "claude" ? ["auth", "status", "--json"] : ["login", "status"]);
@@ -135,62 +162,68 @@ export async function subscriptionEdit(provider: Local, model: string, summary: 
   return subscriptionReply(provider, model, editingInstruction, JSON.stringify({ summary }));
 }
 
-/**
- * NotHoly and Blockscout as MCP servers for the CLI's own tool loop. NotHoly's key reaches the CLI only
- * through the NOTHOLY_API_KEY environment variable, never the command line. Blockscout needs no key.
- */
-function mcpServers(provider: Local, tools: Toolset | undefined, blockscout: string[]) {
-  const offered = tools ? tools.tools.map(tool => tool.name) : [];
-  if (provider === "claude") {
-    const servers: Record<string, unknown> = {};
-    const allowed: string[] = [], denied: string[] = [];
-    if (tools) {
-      servers.notholy = { type: "http", url: notholyMcp, headers: { Authorization: "Bearer ${NOTHOLY_API_KEY}" } };
-      allowed.push(...offered.map(name => "mcp__notholy__" + name));
-      denied.push(...tools.listed.filter(name => !offered.includes(name)).map(name => "mcp__notholy__" + name));
-    }
-    if (blockscout.length) {
-      servers.blockscout = { type: "http", url: blockscoutMcp };
-      allowed.push(...blockscout.map(name => "mcp__blockscout__" + name));
-    }
-    return ["--mcp-config", JSON.stringify({ mcpServers: servers }), "--allowedTools", allowed.join(","),
-      ...(denied.length ? ["--disallowedTools", denied.join(",")] : [])];
-  }
-  // Exec mode cannot ask, so the listed read-only tools are approved up front.
-  return [...(tools ? ["-c", "mcp_servers.notholy.url=" + JSON.stringify(notholyMcp),
-    "-c", 'mcp_servers.notholy.bearer_token_env_var="NOTHOLY_API_KEY"',
-    "-c", "mcp_servers.notholy.enabled_tools=" + JSON.stringify(offered),
-    "-c", 'mcp_servers.notholy.default_tools_approval_mode="approve"',
-    "-c", "mcp_servers.notholy.tool_timeout_sec=60"] : []),
-  ...(blockscout.length ? ["-c", "mcp_servers.blockscout.url=" + JSON.stringify(blockscoutMcp),
-    "-c", "mcp_servers.blockscout.enabled_tools=" + JSON.stringify(blockscout),
-    "-c", 'mcp_servers.blockscout.default_tools_approval_mode="approve"',
-    "-c", "mcp_servers.blockscout.tool_timeout_sec=60"] : [])];
+/** How long a CLI waits for one of Martyn's tools: long enough for a sub-agent and its wait for a slot. */
+const toolWait = 15 * 60;
+
+/** One CLI process for a reply with tools. Martyn's tools reach it as the "martyn" MCP server; the token only through the environment. */
+function cliProcess(provider: Local, model: string, effort?: string): CliProcess {
+  const selection = model === "default" ? [] : ["--model", model];
+  return async (instruction, input, served, timeMs, signal) => {
+    const restricted = provider === "claude" && await claudeRestricted();
+    const args = provider === "claude"
+      ? [...(restricted ? restrictedArgs : claudeArgs), ...selection, ...(effort ? ["--effort", effort] : []), "--output-format", "text", "--system-prompt", instruction,
+          "--mcp-config", JSON.stringify({ mcpServers: { martyn: { type: "http", url: served.url, headers: { Authorization: "Bearer ${MARTYN_TOOLS_TOKEN}" } } } }),
+          "--allowedTools", served.names.map(name => "mcp__martyn__" + name).join(",")]
+      : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
+          "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
+          "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "apps", "--disable", "hooks",
+          "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0",
+          // Exec mode can't ask, so Martyn's tools are approved up front; Martyn itself asks where a tool needs it.
+          "-c", "mcp_servers.martyn.url=" + JSON.stringify(served.url),
+          "-c", 'mcp_servers.martyn.bearer_token_env_var="MARTYN_TOOLS_TOKEN"',
+          "-c", "mcp_servers.martyn.enabled_tools=" + JSON.stringify(served.names),
+          "-c", 'mcp_servers.martyn.default_tools_approval_mode="approve"',
+          // Wait for Martyn's server and fail if it can't be reached, rather than answer without tools.
+          "-c", "mcp_servers.martyn.required=true",
+          "-c", "mcp_servers.martyn.tool_timeout_sec=" + toolWait, "-"];
+    const text = await run(provider, args, (provider === "codex" ? instruction + "\n" : "") + input, signal, false, false,
+      { MARTYN_TOOLS_TOKEN: served.token, MCP_TOOL_TIMEOUT: String(toolWait * 1000), ...(restricted ? restrictedEnv : {}) }, true, undefined, undefined, timeMs);
+    if (!text) throw new Error("The CLI returned no response.");
+    return text;
+  };
 }
 
-export async function subscriptionReply(provider: Local, model: string, instruction: string, content: string,
-                                        signal?: AbortSignal, effort?: string, notholy?: { key: string; tools: Toolset },
-                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void,
-                                        blockscout: string[] = []) {
+/**
+ * A reply from the Claude Code or Codex CLI. With tools, Martyn serves them to the CLI and adds goals, the polling
+ * breaker, retries and sub-agents (cliAgent). Without, one CLI run answers, retried on a temporary provider error
+ * unless part of the reply was already shown.
+ */
+export async function subscriptionReply(provider: Local, model: string, instruction: string, content: string | CliInput,
+                                        signal?: AbortSignal, effort?: string, tools?: AgentTools,
+                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void) {
   try { await checkLogin(provider); }
   catch { throw new Error("Check your CLI sign-in in Settings."); }
   signal?.throwIfAborted();
+  if (tools?.tools.length) {
+    const input = typeof content === "string" ? { messages: [{ role: "user", content }] } : content;
+    return cliAgent(cliProcess(provider, model, effort), instruction, input, tools, signal);
+  }
   const selection = model === "default" ? [] : ["--model", model];
-  const tooled = !!notholy || blockscout.length > 0;
-  const servers = tooled ? mcpServers(provider, notholy?.tools, blockscout) : [];
-  const preview = tooled ? undefined : onText;
   const args = provider === "claude"
     ? [...claudeArgs, ...selection, ...(effort ? ["--effort", effort] : []),
-        "--output-format", ...(preview ? ["stream-json", "--verbose", "--include-partial-messages"] : ["text"]),
-        "--system-prompt", instruction, ...servers]
+        "--output-format", ...(onText ? ["stream-json", "--verbose", "--include-partial-messages"] : ["text"]),
+        "--system-prompt", instruction]
     : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
         "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
         "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "apps", "--disable", "hooks",
-        "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0",
-        ...servers, "-"];
-  const input = (provider === "codex" ? instruction + "\n" : "") + content;
-  const text = await run(provider, args, input, signal, false, false,
-    notholy ? { NOTHOLY_API_KEY: notholy.key } : {}, tooled, preview, onEstimate);
-  if (!text) throw new Error("The CLI returned no response.");
-  return text;
+        "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0", "-"];
+  const text = typeof content === "string" ? content : JSON.stringify(content);
+  const input = (provider === "codex" ? instruction + "\n" : "") + text;
+  let shown = false;
+  const preview = onText && ((delta: string) => { shown = true; onText(delta); });
+  const reply = await withRetries(() => run(provider, args, input, signal, false, false, {}, false, preview, onEstimate)
+    .catch(error => { throw shown && error instanceof ProviderError ? new Error(error.message) : error; }),
+  signal ?? new AbortController().signal);
+  if (!reply) throw new Error("The CLI returned no response.");
+  return reply;
 }

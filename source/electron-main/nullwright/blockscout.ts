@@ -135,11 +135,6 @@ const chainTalk = new RegExp([
 /** Whether recent user messages are about on-chain data, so Blockscout's tools are worth offering. */
 export function mentionsChain(text: string) { return chainTalk.test(text); }
 
-/** For the Claude and Codex CLIs, which see the server's own tool names. */
-export const blockscoutCliInstruction = "You can use the Blockscout MCP server's tools for read-only on-chain data on EVM chains: blocks, transactions, " +
-  "addresses, token and NFT holdings and transfers, ENS names, verified contract source and ABIs, and view-function calls. They never send transactions. " +
-  "Call __unlock_blockchain_analysis__ once before the others. Cite the chain ID and the transaction hash, block or address for every fact they gave you.";
-
 export function blockscoutInstruction(names: string[]) {
   return "You can call Blockscout tools for read-only on-chain data on EVM chains: " + names.join(", ") + ". " +
     "They cover blocks, transactions, addresses, token and NFT holdings and transfers, ENS names, verified contract source and ABIs, " +
@@ -180,8 +175,3 @@ export async function blockscoutTools(signal?: AbortSignal, url = blockscoutMcp)
 
 /** Clears the cached tool list. For tests. */
 export function resetBlockscout() { catalog = undefined; listing = undefined; }
-
-/** The tool names the CLIs should allow, from the cached list; empty until a reply has listed them once. */
-export async function blockscoutNames(signal?: AbortSignal) {
-  try { return (await list(new Session(blockscoutMcp), signal)).map(tool => tool.remote); } catch { return []; }
-}

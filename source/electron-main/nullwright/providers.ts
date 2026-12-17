@@ -11,7 +11,7 @@ import { renew, type Grant } from "./oauth.js";
 import { subscription, subscriptionReply, subscriptionEdit } from "./subscriptions.js";
 import { gatedTools, notholyTools, type Gate, type Toolset } from "./notholy.js";
 import { combine, type AgentTools } from "./agentTools.js";
-import { blockscoutCliInstruction, blockscoutNames, blockscoutTools, mentionsChain } from "./blockscout.js";
+import { blockscoutTools, mentionsChain } from "./blockscout.js";
 import type { RecordCost } from "../../shared/sessionCost.js";
 
 type RecordEntry = { signedIn?: boolean; encrypted: string; namespace: string; gateway?: Required<GatewayOptions> | undefined };
@@ -335,17 +335,20 @@ export class Providers {
       const tools = notholy?.tools;
       // Blockscout's on-chain tools, offered when recent user messages are about on-chain data.
       const chain = mode !== "journal" && !model.startsWith("sponsored:") && mentionsChain(recent);
-      const chainNames = local && chain ? await blockscoutNames(task.signal) : [];
-      const toolLines = [...(tools ? [notholyInstruction(tools.tools.map(tool => tool.name))] : []), ...(chainNames.length ? [blockscoutCliInstruction] : [])];
-      const instruction = toolLines.length ? [...role, ...toolLines, toolsClosing].join("\n") : plain;
       if (local) {
+        // The CLI gets the same lookups as a cloud reply, served by Martyn, plus goals, retries and sub-agents (cliAgent).
         let estimate: number | undefined;
+        extra = combine([tools && {
+          tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
+          timeoutMs: () => 60000, call: tools.call, close: async () => undefined,
+        }, chain ? await blockscoutTools(task.signal) : undefined]);
+        const instruction = extra ? [...role, extra.instruction, toolsClosing].join("\n") : plain;
         reply = await subscriptionReply(local.provider, local.model, instruction,
-          JSON.stringify({ projectNotes: notes, messages: lines }), task.signal, effort, notholy, onText,
-          value => { estimate = value; }, chainNames);
+          { projectNotes: notes, messages: lines }, task.signal, effort, extra, onText, value => { estimate = value; });
         onCost?.({ kind: "subscription", ...(estimate !== undefined && { equivalent: estimate }) });
       } else {
-        const context = notes ? instruction + "\nProject notes: " + JSON.stringify(notes) : instruction;
+        // Sponsored models get no tools, so their prompt is the plain one.
+        const context = notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain;
         if (model.startsWith("sponsored:")) {
           const first = lines.find(line => line.role === "user")!;
           first.content = context + "\n\n" + first.content;

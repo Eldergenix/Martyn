@@ -8,7 +8,7 @@ import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply } from "./replyStream.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
-import { Goal, PollBreaker, ProviderError, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
+import { Goal, PollBreaker, ProviderError, callKey, maxRepeats, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
   noProgressCap, retryAfter, semaphore, subagentInstruction, subagentLimits, subagentMayUse, subagentPolicy, subagentReport,
   subagentTask, subagentTool, transientStatuses, withRetries, type CallResult, type Limits } from "./harness.js";
 
@@ -200,8 +200,6 @@ const parallelCalls = 5;
 // it. Trimming happens only when the limit is crossed, so the prompt prefix stays the same,
 // and cacheable, between trims. Long pentests resend far less each step.
 const contextBudget = 60000, keptHead = 600;
-// The same call with the same arguments runs at most this many times in one reply.
-const maxRepeats = 2;
 
 /** Shortens tool results before `from`, keeping each one's start. Returns the characters left. */
 export function trimToolOutputs(conversation: object[], from: number) {
@@ -218,13 +216,6 @@ export function trimToolOutputs(conversation: object[], from: number) {
   return left;
 }
 
-/** Stable key for a call: the tool name and its arguments with sorted keys. */
-function callKey(name: string, args: unknown) {
-  const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
-    : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted((value as Record<string, unknown>)[k])]))
-    : value;
-  return name + "\u0000" + JSON.stringify(sorted(args));
-}
 
 export async function complete(route: Route, key: string, messages: {role: string; content: string}[], signal?: AbortSignal,
                                toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal",
