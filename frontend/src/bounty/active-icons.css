@@ -30,3 +30,12 @@
 .nw :is(.empty .paperIcon, .mlRow button.subtle) {
   background: var(--hover);
 }
+
+/* The desktop sidebar uses its light foreground at 5% for the current row. */
+html[data-theme=light] .nw aside :is(button[aria-current=page], nav button[aria-pressed=true]) {
+  background: rgb(26 28 31 / 5%);
+  color: #1a1c1f;
+  & small { color: var(--muted); }
+  & svg { filter: drop-shadow(0 0 1px #1a1c1fcc); }
+  &:hover:not(:disabled) { background: rgb(26 28 31 / 5%); color: #1a1c1f; }
+}
