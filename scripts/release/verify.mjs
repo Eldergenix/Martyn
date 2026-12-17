@@ -14,7 +14,9 @@ export async function verify(executablePath, version) {
     const bridge = await page.evaluate(() => Object.keys(window.nullwright));
     for (const key of ["checkUpdate", "downloadUpdate", "onUpdateProgress", "chat", "connections", "importVault", "exportMarkdown", "sandboxKeys", "sandboxSample",
       "approvalGrants", "revokeApproval", "chatFolder", "branchFiles", "pullRequest", "pullChanges"]) assert(bridge.includes(key), key);
-    assert(!bridge.some(key => /artex|obliterat|sandbox(?!Keys$|Sample$)|agentActivity|agentControl/i.test(key)));
+    // Every download includes the full workspace: ARTEX pentests, OBLITERATUS and resumable agent tool runs.
+    for (const key of ["artexStatus", "artexSetup", "artexCreateTask", "artexFindings", "artexRetest", "obliterations", "obliterate",
+      "toolProgress"]) assert(bridge.includes(key), key);
     await page.locator("aside .settingsLink").click();
     await page.locator(".settings .settingsPage h1").first().waitFor();
     await page.getByRole("button", { name: "Sandboxes", exact: true }).click();
