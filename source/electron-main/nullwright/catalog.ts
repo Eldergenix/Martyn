@@ -6,7 +6,7 @@ import type { Toolset } from "./notholy.js";
 
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply } from "./replyStream.js";
-import { journalCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
+import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 
 const api = {
   ...publicGateways,
@@ -181,6 +181,35 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
 };
 // Same bounds as NotHoly's own chat: 12 model steps, 5 calls at a time, 10 minutes.
 const maxSteps = 12, parallelCalls = 5, toolBudget = 150000;
+// Tool output older than the latest round is trimmed once the transcript holds this much of
+// it. Trimming happens only when the limit is crossed, so the prompt prefix stays the same,
+// and cacheable, between trims. Long pentests resend far less each step.
+const contextBudget = 60000, keptHead = 600;
+// The same call with the same arguments runs at most this many times in one reply.
+const maxRepeats = 2;
+
+/** Shortens tool results before `from`, keeping each one's start. Returns the characters left. */
+export function trimToolOutputs(conversation: object[], from: number) {
+  let left = 0;
+  conversation.forEach((line, i) => {
+    const entry = line as { role?: string; content?: unknown };
+    const text = entry.content;
+    if (entry.role !== "tool" || typeof text !== "string") return;
+    const kept = i < from && text.length > keptHead + 200 ? text.slice(0, keptHead) + "\n[Trimmed " +
+      (text.length - keptHead) + " characters to save context. Call the tool again if you need the rest.]" : text;
+    entry.content = kept;
+    left += kept.length;
+  });
+  return left;
+}
+
+/** Stable key for a call: the tool name and its arguments with sorted keys. */
+function callKey(name: string, args: unknown) {
+  const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
+    : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted((value as Record<string, unknown>)[k])]))
+    : value;
+  return name + "\u0000" + JSON.stringify(sorted(args));
+}
 
 export async function complete(route: Route, key: string, messages: {role: string; content: string}[], signal?: AbortSignal,
                                toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal"): Promise<string> {
@@ -197,7 +226,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
   if (!toolbox) {
     const preview = route.url === api.openrouter || route.url === api.huggingface ? onText : undefined;
     const result = await request(route.url + "/chat/completions", key, { model, stream: !!preview, messages, ...usage }, signal, wake, preview);
-    onCost?.((mode === "journal" ? journalCost : responseCost)(route, object(result.usage)));
+    onCost?.((mode === "journal" ? meteredCost : responseCost)(route, object(result.usage)));
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
@@ -205,7 +234,8 @@ export async function complete(route: Route, key: string, messages: {role: strin
   const turn = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const tools = toolbox.tools.map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
   const conversation: object[] = [...messages];
-  let spent = 0;
+  let spent = 0, kept = 0;
+  const repeats = new Map<string, number>();
   for (let step = 0; step < maxSteps; step++) {
     // The last step offers no tools, so the model has to answer with what it has.
     const offer = step < maxSteps - 1;
@@ -213,7 +243,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
     try {
       result = await request(route.url + "/chat/completions", key,
         { model, stream: false, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake);
-      onCost?.(responseCost(route, object(result.usage)));
+      onCost?.(meteredCost(route, object(result.usage)));
     } catch (error) {
       // Some models and gateways reject function tools. Answer without them.
       if (step === 0 && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
@@ -228,6 +258,12 @@ export async function complete(route: Route, key: string, messages: {role: strin
     const calls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).map(object)
       .filter(call => typeof call.id === "string" && call.id.length <= 200 && typeof object(call.function).name === "string");
     if (!offer || !calls.length) return replyText(choice);
+    // Context editing: past the budget, rounds before the latest keep only the start of each output.
+    if (kept > contextBudget) {
+      let latest = conversation.length;
+      while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
+      if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
+    }
     conversation.push({
       role: "assistant", content: typeof message.content === "string" ? message.content : null,
       tool_calls: calls.map(call => ({ id: call.id, type: "function", function: {
@@ -240,6 +276,11 @@ export async function complete(route: Route, key: string, messages: {role: strin
         let args: unknown;
         try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); }
         catch { return "The arguments were not valid JSON."; }
+        // Self-healing: stop a model that keeps repeating an identical call.
+        const key = callKey(String(fn.name), args), seen = (repeats.get(key) ?? 0) + 1;
+        repeats.set(key, seen);
+        if (seen > maxRepeats) return "You already called " + String(fn.name) + " with these arguments " + maxRepeats +
+          " times in this reply. Use those results, change the arguments, or answer the user.";
         const limit = toolbox.timeoutMs?.(String(fn.name)) ?? 60000;
         const perCall = AbortSignal.any([turn, AbortSignal.timeout(limit)]);
         return toolbox.call(String(fn.name), args, perCall).catch(() => {
@@ -250,6 +291,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
       turn.throwIfAborted();
       calls.slice(i, i + parallelCalls).forEach((call, n) => {
         spent += outputs[n]!.length;
+        kept += outputs[n]!.length;
         conversation.push({ role: "tool", tool_call_id: call.id, content: outputs[n] });
       });
     }
