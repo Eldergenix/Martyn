@@ -15,6 +15,7 @@ export type Format = keyof typeof templates;
 export const stages = ["Draft", "Submitted", "Resolved"] as const;
 export type Stage = typeof stages[number];
 export type Report = {
+  threadId?: string;
   id: string; title: string; program: string; stage: Stage; format: Format;
   summary: string; body: string; updated: number; preamble?: string; artifact?: ArtifactFields; projectId?: string;
 };

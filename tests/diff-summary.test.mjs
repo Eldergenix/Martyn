@@ -6,7 +6,7 @@ const bundle = await build({
   entryPoints: ["frontend/src/bounty/chat/DiffSummary.tsx"], bundle: true, write: false,
   format: "esm", jsx: "automatic", loader: { ".css": "empty" },
 });
-const { diffFiles } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+const { diffFiles, fencedPatch } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
 
 test("only complete unified hunks count toward the proposed changes in a message", () => {
   const text = [
@@ -24,4 +24,13 @@ test("only complete unified hunks count toward the proposed changes in a message
   ]);
   assert.deepEqual(diffFiles("Changed 2 files +12 −1\n- old\n+ new"), []);
   assert.deepEqual(diffFiles("--- a/test\n+++ b/test\n@@ -1 +1,2 @@\n-old\n+incomplete"), []);
+});
+
+test("inline review preserves original line numbers and falls back for partial or mixed fences", () => {
+  const patch = "--- a/readme\n+++ b/readme\n@@ -17,2 +21,2 @@\n before\n-old\n+new\n";
+  assert.deepEqual(fencedPatch(patch)[0].hunks, [{
+    before: 17, after: 21, header: "@@ -17,2 +21,2 @@", lines: [" before", "-old", "+new"],
+  }]);
+  assert.deepEqual(fencedPatch(patch + "@@ -1 +1 @@\n-old"), []);
+  assert.deepEqual(fencedPatch(patch + "an explanation"), []);
 });

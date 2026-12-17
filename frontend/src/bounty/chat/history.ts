@@ -1,15 +1,19 @@
 import type { SwarmReport } from "./swarm";
 import type { CouncilRecord } from "./council";
+import type { FindingState } from "../artifacts/fields";
 import { documentIssue } from "./markdown";
 import { citationCheck } from "./literatureReview";
-import { contextLimit, type SourceExcerpt, type ChatLine, type Provider } from "../../../../source/shared/nullwright";
+import { contextLimit, type SourceExcerpt, type ChatLine, type Provider, type PullRequest } from "../../../../source/shared/nullwright";
 
 export type Project = { id: string; name: string; notes: string };
 export type Permission = "Manual" | "Accept edits" | "Plan";
 export type Turn = {
+  costs?: import("../../../../source/shared/sessionCost").CostEntry[];
+  inherited?: boolean;
   swarm?: SwarmReport;
   kind?: "Swarm" | "Research" | "Council" | "Artifact" | "Plan" | "Chat";
   readings?: import("./literatureReview").Reading[];
+  journal?: import("./literatureReview").JournalRun;
   records?: CouncilRecord[]; sources?: SourceExcerpt[]; skill?: string; progress?: string;
   id: string; prompt: string; provider: Provider; model: string; response?: string;
   // "complete" is the legacy spelling for a received reply, never proof of delivery.
@@ -20,7 +24,25 @@ export type Turn = {
 export type Thread = {
   id: string; title: string; projectId: string; updated: number; archived: boolean; pinned: boolean;
   modelId: string; turns: Turn[]; permission?: Permission;
+  unread?: "reply" | "manual" | false;
+  parentId?: string;
+  pr?: PullRequest | null;
+  fullActivity?: boolean;
+  // Local annotations never become part of the transcript sent to a provider.
+  findingNotes?: { id: string; turnId: string; text: string }[];
+  findingEdits?: Record<string, FindingState>;
 };
+
+export function forkThread(source: Thread): Thread {
+  if (source.turns.some(turn => turn.status === "pending")) throw new Error("Wait for the reply before forking.");
+  // Fork only the conversation. No live requests, draft, PR binding or open tabs.
+  return {
+    id: crypto.randomUUID(), title: ("Fork of " + source.title).slice(0, 96),
+    parentId: source.id, projectId: source.projectId, modelId: source.modelId,
+    permission: source.permission ?? "Manual", updated: Date.now(), archived: false, pinned: false,
+    turns: source.turns.map(turn => ({ ...turn, id: crypto.randomUUID(), inherited: true })),
+  };
+}
 
 export function transcript(thread: Thread, prompt: string): ChatLine[] {
   const messages: ChatLine[] = [{ role: "user", content: prompt }];
@@ -72,7 +94,8 @@ export function documentEvidence(turn: Turn) {
 export function restore(thread: Thread): Thread {
   return { ...thread, turns: thread.turns.map((t): Turn => {
     if (t.status === "pending")
-      return { ...t, status: "failed", interrupted: true, detail: "Interrupted. Delivery is unknown. No message was resent." };
+      return { ...t, status: "failed", interrupted: true, detail: "Interrupted. Delivery is unknown. No message was resent.",
+        ...(t.journal && { costs: [...t.costs ?? [], { kind: "unknown" as const }] }) };
     if (t.status === "complete") return received(t);
     if (t.status === "answered" || t.status === "verified") return checkSavedDocument(received(t), t);
     return t;
@@ -124,6 +147,16 @@ export async function persist(record: Thread | Project) {
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(name, "readwrite");
     tx.objectStore(name).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export async function deleteThread(id: string) {
+  const db = await connect();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("threads", "readwrite");
+    tx.objectStore("threads").delete(id);
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
   });

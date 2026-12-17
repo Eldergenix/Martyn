@@ -7,7 +7,8 @@ export type RequestOptions = {
   kind: NonNullable<Turn["kind"]>;
   sources: SourceExcerpt[];
   requiredSections?: string[];
-  reviewPapers?: boolean;
+  reviewPapers?: { journal: import("./literatureReview").JournalRun; readings: import("./literatureReview").Reading[] };
+  resumeId?: string;
   council: Model[];
   swarm?: import("./swarm").SwarmOptions;
   skill?: Skill;

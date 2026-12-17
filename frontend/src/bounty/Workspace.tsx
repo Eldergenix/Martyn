@@ -1,11 +1,15 @@
 import { AgentActivityBar } from "./AgentActivityBar";
 import { Activity } from "lucide-react";
 import { SessionActivity } from "./chat/SessionActivity";
-import { TurnOrb } from "./chat/TurnProgress";
+import { ThreadList } from "./chat/ThreadList";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, ShieldCheck, SlidersHorizontal, MessageSquare, Folder, PlusCircle, PanelRight, Pin, History, FolderPlus } from "lucide-react";
+import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PlusCircle, PanelRight, History } from "lucide-react";
+import sidebarIcon from "./brand/nullwright-light.png";
 import type { Connection, Model, NullwrightBridge } from "../../../source/shared/nullwright";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
+import { FindingDetail } from "./artifacts/FindingDetail";
+import type { FindingState } from "./artifacts/fields";
+import type { Finding } from "./chat/findings";
 import { useChats } from "./chat/useChats";
 import { searchHistory, type Thread } from "./chat/history";
 import { turnArtifact } from "./chat/Answer";
@@ -36,12 +40,13 @@ const stageKey: Record<Stage, MessageKey> = { Draft: "reports.stage.draft", Subm
 const storageKey = "nullwright:reports:v1";
 
 export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
-  const chats = useChats(bridge);
+  const [page, setPage] = useState<"chat" | "history" | "reports" | "vault" | "artex">("chat");
+  const [settings, setSettings] = useState<SettingsSection>();
+  const chats = useChats(bridge, page === "chat" && !settings);
   const { t } = useI18n();
   const label = (report: Report) => report.title.trim() || t("reports.untitled");
   const filterName = (value: Filter) => value === "All reports" ? t("nav.allReports") : value === "Draft" ? t("reports.drafts") : t(stageKey[value]);
   useEffect(() => { if (bridge.dictationAvailable) initializeVoice(); }, [bridge]);
-  const [page, setPage] = useState<"chat" | "history" | "reports" | "vault" | "artex">("chat");
   const [historyProject, setHistoryProject] = useState("");
   const [newChatId, setNewChatId] = useState(0);
   const [editing, setEditing] = useState<Editing>();
@@ -81,7 +86,6 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     return () => media.removeEventListener("change", resize);
   }, []);
   useEffect(() => { if (!paired) setNarrowSidebar(false); }, [paired]);
-  const [settings, setSettings] = useState<SettingsSection>();
   function attach(text: string) {
     if (chats.thread?.archived) { setError(t("reports.restoreBeforeAttach")); return; }
     chats.changeDraft([chats.draft, text].filter(Boolean).join("\n\n"));
@@ -99,7 +103,6 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   const active = page === "reports" ? reports.find(r => r.id === current) : undefined;
   const scope = page === "reports" ? active?.projectId : page === "history" ? historyProject : chats.projectId;
   const contextProject = chats.projects.find(p => p.id === scope);
-  const recentChats = searchHistory(chats.threads, "", false).slice(0, 12);
   function navigate(next: typeof page) {
     if (dock.expanded && next !== "chat") dock.patch({ expanded: false });
     setPage(next);
@@ -119,7 +122,26 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       if (fields) { fields.open = true; fields.scrollIntoView({ block: "nearest" }); fields.querySelector("select")?.focus(); }
     });
   }
-  const saved = reports.filter(hasWork).sort((a, b) => b.updated - a.updated);
+  function jumpToMessage(id: string) {
+    if (dock.expanded) dock.patch({ expanded: false });
+    navigate("chat");
+    requestAnimationFrame(() => {
+      const message = document.getElementById("message-" + id);
+      message?.focus({ preventScroll: true });
+      message?.scrollIntoView({ block: "center" });
+    });
+  }
+  const saved = useMemo(() => reports.filter(hasWork).sort((a, b) => b.updated - a.updated), [reports]);
+  function changeFinding(row: Finding, next: FindingState) {
+    if (row.report) {
+      const severity = next.level === "Unrated" ? undefined : next.level;
+      setReports(old => old.map(report => report.id !== row.report?.id ? report : {
+        ...report, updated: Date.now(), artifact: { ...report.artifact, severity, validation: next.validation },
+      }));
+    } else if (chats.thread) {
+      chats.update(chats.thread.id, { findingEdits: { ...chats.thread.findingEdits, [row.id]: next } });
+    }
+  }
   const artifactTab = panels.find(p => p.kind === "artifact");
   const projectThreads = artifactTab || panels.some(p => p.kind === "tasks")
     ? searchHistory(chats.threads, "", false, scope ?? "") : [];
@@ -303,7 +325,10 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           <button className="icon" title={t("nav.searchChats")} onClick={() => history()}><Search/></button>
           <button className="icon" title={t("nav.newReport")} onClick={() => create()}><SquarePen/></button>
         </div>
-        <button className="identity" onClick={() => chat()}><span className="brand"><ShieldCheck/></span>Nullwright<span className="spacer"/><MessageSquare/></button>
+        <button className="identity" onClick={() => chat()}>
+          <img className="brand" src={sidebarIcon} width={24} height={24} alt="" draggable={false}/>
+          Nullwright<span className="spacer"/><MessageSquare/>
+        </button>
         <nav>
           <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><PlusCircle/>{t("nav.newChat")}</button>
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>
@@ -313,22 +338,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           <button aria-current={page === "history" && !historyProject ? "page" : undefined} onClick={() => history()}><History/>{t("nav.history")}</button>
         </nav>
         <div className="sideScroll">
-          <div className="sideHead"><h3>{t("nav.projects")}</h3><button title={t("nav.newProject")} disabled={!chats.ready} className="icon" onClick={() => setEditing({ type: "project" })}><Plus/></button></div>
-          <nav>
-            {!chats.projects.length && <button disabled={!chats.ready} className="quiet" onClick={() => setEditing({ type: "project" })}><FolderPlus/>{t("nav.newProject")}</button>}
-            {chats.projects.map(p => <button key={p.id} aria-current={page === "history" && historyProject === p.id ? "page" : undefined} onClick={() => history(p.id)}>
-              <Folder/><span>{p.name}</span>
-            </button>)}
-          </nav>
-          {recentChats.length > 0 && <>
-            <div className="sideHead"><h3>{t("nav.recentChats")}</h3></div>
-            <nav>{recentChats.map(t => {
-              const last = t.turns.at(-1);
-              return <button key={t.id} title={t.title} onClick={() => chat(t)} aria-current={page === "chat" && chats.thread?.id === t.id ? "page" : undefined}>
-                {last?.status === "pending" ? <TurnOrb turn={last}/> : t.pinned ? <Pin/> : <MessageSquare/>}<span>{t.title}</span>
-              </button>;
-            })}</nav>
-          </>}
+          <ThreadList chats={chats} bridge={bridge} edit={setEditing} open={chat} history={history} active={page === "chat"} historyProject={page === "history" ? historyProject : ""}/>
           {saved.length > 0 && <>
             <div className="sideHead"><h3>{t("nav.recentReports")}</h3></div>
             <nav>{saved.slice(0, 6).map(r => <button key={r.id} aria-current={active?.id === r.id ? "page" : undefined} onClick={() => open(r.id)}>
@@ -370,10 +380,11 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         <div className="workspaceBody">
         {!settings && <main key={page + (page === "reports" ? (current || filter) + detailId : page === "history" ? historyProject : "")}>
           {page === "chat" ? <Conversation bridge={bridge} connectModel={connectModel} key={chats.thread?.id || "new" + newChatId} chats={chats} models={models} loading={loading}
+            reports={saved} openFinding={(turnId, title) => dock.view({ kind: "reports", turnId, title })}
             selection={chatSelection || models.find(m => m.provider === "claude" || m.provider === "codex")?.id || sponsored.find(m => models.includes(m))?.id || ""}
             select={id => { setChatSelection(id); localStorage.setItem("chatModel", id); }}
             settings={setSettings} view={view} vault={() => navigate("vault")} edit={setEditing} newChat={() => chat(undefined, chats.projectId)}
-            report={summary => { create({ ...draft(), projectId: chats.projectId, title: chats.thread?.title || "", summary }); view({kind:"reports"}); }}/> :
+            report={summary => { create({ ...draft(), projectId: chats.projectId, threadId: chats.currentId, title: chats.thread?.title || "", summary }); view({kind:"reports"}); }}/> :
           page === "vault" ? <Vault bridge={bridge} attach={attach}/> :
           page === "artex" ? <Artex bridge={bridge} attach={attach}/> :
           page === "history" ? <ChatHistory chats={chats} project={contextProject} open={chat} create={() => chat(undefined, historyProject)} edit={setEditing}/> :
@@ -414,7 +425,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
             return {
               id: tab.id, kind: tab.kind, number: tab.number, title: source?.label || tab.title,
               context: tab.kind === "activity" ? chats.thread?.title : tab.kind === "tasks" ? contextProject?.name || t("panel.personal") :
-                tab.kind === "reports" ? contextProject?.name || t("nav.allReports") : undefined,
+                tab.kind === "reports" ? (tab.turnId?.startsWith("chat:") ? chats.thread?.title : contextProject?.name || t("nav.allReports")) : undefined,
               content: <TabState id={tab.id} visible={visible} key={tab.turnId ?? tab.id} identity={tab.turnId}>
                 {tab.kind === "activity" ? <SessionActivity thread={chats.thread}
                   reveal={reveal?.tab === tab.id ? reveal.turn : undefined} onReveal={() => setReveal(undefined)}
@@ -422,17 +433,11 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
                     if (page !== "chat") navigate("chat");
                     view({ kind: "artifact", turnId: id });
                   }}
-                  jump={id => {
-                    if (dock.expanded) dock.patch({ expanded: false });
-                    navigate("chat");
-                    requestAnimationFrame(() => {
-                      const message = document.getElementById("message-" + id);
-                      message?.focus({ preventScroll: true });
-                      message?.scrollIntoView({ block: "center" });
-                    });
-                  }}/> :
+                  jump={jumpToMessage}/> :
                   tab.kind === "tasks" ? <Tasks currentId={chats.currentId} stop={chats.stop} key={scope || ""} project={scope || ""} threads={projectThreads}
                   open={id => view({ kind: "artifact", turnId: id })}/> :
+                  tab.kind === "reports" && tab.turnId ? <FindingDetail id={tab.turnId} thread={chats.thread}
+                    reports={saved} edit={artifact} jump={jumpToMessage} change={changeFinding}/> :
                   tab.kind === "reports" ? <ArtifactPanel
                     reports={contextProject ? saved.filter(r => r.projectId === contextProject.id) : saved} onOpen={artifact}/> :
                   <Viewer detached={detached} kind={tab.kind} tabId={tab.id} bridge={bridge} url={tab.url} visible={visible}

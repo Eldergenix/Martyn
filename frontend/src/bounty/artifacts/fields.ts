@@ -1,6 +1,11 @@
 export const severities = ["Critical", "High", "Medium", "Low", "Info"] as const;
 export const validations = ["Pending", "Validated", "Rejected"] as const;
 
+export type FindingState = {
+  level: typeof severities[number] | "Unrated";
+  validation: typeof validations[number];
+};
+
 export type ArtifactFields = {
   severity?: typeof severities[number];
   validation?: typeof validations[number];

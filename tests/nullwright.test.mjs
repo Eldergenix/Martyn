@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { build } from "esbuild";
 import { draft, importReport, markdown } from "../frontend/src/bounty/reports.ts";
+import { checkState, pullRequestURL } from "../source/electron-main/nullwright/pullRequest.ts";
 
 const bundle = await build({
   entryPoints: ["source/electron-main/nullwright/providers.ts"],
@@ -105,6 +106,31 @@ test("picker requires authentication and the exact model before replacing a save
   assert.deepEqual((await store.refresh("notholy")).models, result.models);
 });
 
+test("journal mode bypasses tool discovery and records only reported cache usage", async t => {
+  const path = await mkdtemp(join(tmpdir(), "nw-reader-"));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  const requests = [], costs = [];
+  let discoveries = 0;
+  const store = new Providers(path, {}, {openrouter:"fixture", notholy:"unused"}, async () => { discoveries++; });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push(url);
+    if (url.endsWith("/key")) return Response.json({data:{}});
+    if (url.endsWith("/models")) return Response.json({data:[{id:"lab/text",architecture:{input_modalities:["text"],output_modalities:["text"]}}]});
+    const body = JSON.parse(options.body);
+    assert.equal(body.tools, undefined);
+    assert.match(body.messages[0].content,/You have no tools/);
+    return Response.json({choices:[{message:{content:"A publication"}}],
+      usage:{cost:0.02,prompt_tokens:1400,prompt_tokens_details:{cached_tokens:1024}}});
+  });
+  const {models} = await store.refresh("openrouter");
+  const reply = await store.chat(crypto.randomUUID(),models[0].id,[{role:"user", content:"Journal record"}],"",
+    undefined, undefined, value => costs.push(value), "journal");
+  assert.equal(reply, "A publication");
+  assert.equal(discoveries,0);
+  assert.ok(requests.every(url => url.startsWith("https://openrouter.ai/")));
+  assert.deepEqual(costs,[{kind:"reported",usd:0.02,tokens:{input:1400,cached:1024}}]);
+});
+
 test("OpenRouter validates before saving, routes text chats and cancels without replay", async t => {
   const path = await mkdtemp(join(tmpdir(), "nw-openrouter-"));
   t.after(() => rm(path, { recursive: true, force: true }));
@@ -125,7 +151,7 @@ test("OpenRouter validates before saving, routes text chats and cancels without 
       { id: "lab/picture", architecture: { output_modalities: ["image"] } },
     ] });
     if (hold) return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)));
-    return Response.json({ choices: [{ message: { content: "Answer" } }] });
+    return Response.json({ choices: [{ message: { content: "Answer" } }], usage: { cost: 0 } });
   });
   const store = new Providers(path, vault);
   await assert.rejects(store.configure("openrouter", "bad", ""), /denied/);
@@ -136,11 +162,14 @@ test("OpenRouter validates before saving, routes text chats and cancels without 
   const id = connection.models[0].id;
   const messages = [{ role: "user", content: "First" }, { role: "assistant", content: "Hi" }, { role: "user", content: "Second" }];
   await assert.rejects(store.chat(crypto.randomUUID(), id, [{ role: "system", content: "X" }, ...messages], ""), /Invalid message/);
-  assert.equal(await store.chat(crypto.randomUUID(), id, messages, "Short replies"), "Answer");
+  const costs = [];
+  assert.equal(await store.chat(crypto.randomUUID(), id, messages, "Short replies", undefined, undefined, entry => costs.push(entry)), "Answer");
+  assert.deepEqual(costs, [{ kind: "reported", usd: 0 }]);
   const { url, options } = calls.at(-1);
   assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
   const sent = JSON.parse(options.body);
   assert.equal(sent.model, "lab/text:free");
+  assert.equal(sent.usage.include, true);
   assert.match(sent.messages[0].content, /Short replies/);
   assert.deepEqual(sent.messages.slice(1), messages);
   assert.ok(!JSON.stringify(connection).includes("test-only"));
@@ -155,15 +184,37 @@ test("OpenRouter validates before saving, routes text chats and cancels without 
   assert.equal(calls.filter(c => c.url === url).length, 2);
 });
 
+test("thread PR links restrict the destination and distinguish missing checks from passing checks", () => {
+  assert.equal(pullRequestURL("https://github.com/example/app/pull/29/").number, 29);
+  for (const invalid of ["https://github.com.evil.example/a/b/pull/1", "https://github.com/a/../pull/1", "https://github.com/a/b/pull/1?token=x"])
+    assert.throws(() => pullRequestURL(invalid));
+  const status = { total_count: 0, state: "pending" };
+  const success = { total_count: 1, check_runs: [{ status: "completed", conclusion: "success" }] };
+  assert.equal(checkState({ total_count: 0, check_runs: [] }, status), "none");
+  assert.equal(checkState(success, status), "passing");
+  assert.equal(checkState(success, { total_count: 1, state: "failure" }), "failed");
+  assert.equal(checkState({ ...success, total_count: 101 }, status), "unknown");
+  assert.equal(checkState(undefined, status), "unknown");
+});
+
 test("history keeps archives separate, searches replies, and resumes only complete turns", async () => {
   const result = await build({ entryPoints: ["frontend/src/bounty/chat/history.ts"], bundle: true, write: false, format: "esm" });
-  const { searchHistory, transcript, restore, outcomeLabel, received, checkSavedDocument } = await import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64"));
+  const { searchHistory, transcript, restore, outcomeLabel, received, checkSavedDocument, forkThread } = await import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64"));
   const thread = { title: "Draft", projectId: "one", archived: false, pinned: false, updated: 2, turns: [
     { status: "complete", prompt: "First", response: "a".repeat(48000) },
     { status: "complete", prompt: "Next", response: "Decision" },
     { status: "pending", prompt: "Interrupted" },
   ] };
   const recovered = restore(thread);
+  assert.throws(() => forkThread(thread), /Wait for the reply/);
+  const fork = forkThread({ ...recovered, id: "original", unread: "manual", pinned: true, pr: { number: 29 } });
+  assert.equal(fork.parentId, "original");
+  assert.notEqual(fork.id, fork.parentId);
+  assert.equal(fork.projectId, thread.projectId);
+  assert.equal(fork.pinned, false);
+  assert.equal(fork.unread, undefined);
+  assert.equal(fork.pr, undefined);
+  assert.deepEqual(transcript(fork, "Next"), transcript(recovered, "Next"));
   assert.equal(recovered.turns.at(-1).status, "failed");
   assert.equal(outcomeLabel(recovered.turns.at(-1)), "Interrupted");
   assert.equal(outcomeLabel(recovered.turns[1]), "Reply received");

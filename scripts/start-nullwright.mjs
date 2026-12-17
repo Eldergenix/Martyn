@@ -1,6 +1,6 @@
 import { buildDictation } from "./build-nullwright-dictation.mjs";
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -15,6 +15,7 @@ catch (error) { if (error?.code !== "ENOENT") throw error; }
 const app = join(root, ".build/nullwright");
 const dist = join(app, "dist");
 await mkdir(dist, { recursive: true });
+await cp(join(root, "src/app/assets/nullwright"), join(dist, "icons"), { recursive: true });
 await buildDictation(dist);
 await copyAgentDesktop(dist);
 await writeFile(join(app, "package.json"), JSON.stringify({

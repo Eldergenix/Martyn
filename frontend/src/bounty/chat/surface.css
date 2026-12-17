@@ -7,7 +7,6 @@ html[data-theme=dark][data-glass=true] .nw.darwin {
 html[data-theme=dark][data-glass=true] .nw.darwin :is(main,.artifactPanel) { background: oklch(.191 0 0 / .72); }
 
 .nw .chatBox, .nw .threadHead { position: relative; }
-.nw .threadName svg { opacity: .65; }
 .nw .nwTrigger[aria-expanded=true] { background: var(--fill); color: var(--fg); }
 .nw .modeButton { padding-inline: 7px; flex-shrink: 0; }
 .nw :is(.chatPrompts, .taskLabels) { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
@@ -27,8 +26,6 @@ html[data-theme=dark][data-glass=true] .nw.darwin :is(main,.artifactPanel) { bac
   animation: nw-in .13s ease-out;
 }
 .nw .fresh .nwPop { max-height: min(360px,39vh); }
-.nw .nwPop.threadPop { top: 43px; left: 14px; bottom: auto; }
-.nw .nwPop.folderMenu { bottom: calc(100% + 4px); left: 0; width: min(260px,86cqw); }
 .nw .nwPop :is(button, div) { display: flex; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; justify-content: start; }
 .nw .nwPop button[aria-selected=true] { background: var(--hover); }
 .nw .nwPop button svg { color: var(--muted); }
@@ -74,7 +71,7 @@ html[data-theme=dark][data-glass=true] .nw.darwin :is(main,.artifactPanel) { bac
 .nw .nwReview .sourceChoice summary { display: flex; align-items: center; gap: 4px; }
 .nw .nwReview .sourceChoice summary svg { width: 13px; }
 .nw .nwReview .sourceChoice details[open] svg { transform: rotate(90deg); }
-.nw .nwReview .jrReaders small { display: block; margin-top: 4px; }
+.nw .nwReview .reviewOption small { display: block; margin-top: 4px; }
 .nw .reviewBody .search { flex: 1; min-width: 0; margin: 0; }
 .nw .reviewOption, .nw .nwGenerated label { display: flex; align-items: center; gap: 9px; padding: 8px 4px; cursor: pointer; }
 .nw :is(.nwReview,.nwGenerated) input[type=checkbox] { accent-color: var(--fg); width: 15px; height: 15px; flex-shrink: 0; }
@@ -103,7 +100,6 @@ html[data-theme=dark][data-glass=true] .nw.darwin :is(main,.artifactPanel) { bac
 .nw .chartRow meter { width: 100%; }
 .nw .chartRow meter::-webkit-meter-optimum-value { background: var(--accent); }
 @container (max-width: 540px) {
-  .nw .projectLine small:not([role=alert]) { display: none; }
   .nw .chatDock, .nw .transcript { width: calc(100% - 22px); }
   .nw .chatBox .actions { gap: 2px; }
   .nw .chatPrompts { gap: 3px; }

@@ -68,8 +68,7 @@ html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklc
   margin: 4px 0 12px; border-radius: 12px; box-shadow: var(--shadow); font-weight: 600;
 }
 .nw .identity > svg { color: var(--muted); width: 14px; }
-.nw .brand { display: grid; place-items: center; width: 20px; height: 20px; color: #fff; background: var(--accent); border-radius: 6px; }
-.nw .brand svg { width: 14px; height: 14px; stroke-width: 2; }
+.nw .identity .brand { display: block; flex: none; filter: drop-shadow(0 1px 1px #0002); }
 .nw nav { display: flex; flex-direction: column; gap: 2px; }
 .nw nav button { padding: 0 8px; width: 100%; gap: 12px; min-height: 32px; border-radius: 12px; justify-content: flex-start; }
 .nw nav button svg { color: var(--muted); margin-inline: 2px; }

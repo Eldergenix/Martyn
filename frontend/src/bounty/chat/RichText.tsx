@@ -1,6 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import { blocks, blockText, SavedChecklist } from "./Tasks";
+import { ConversationTable } from "./ConversationTable";
 import { renderer } from "./markdown";
+import { Check, Copy } from "lucide-react";
+import { DiffSummary, fencedPatch, PatchSummary } from "./DiffSummary";
+import { ThreadTip } from "./ThreadTip";
 import { parseCard, type Checklist } from "../../../../source/shared/chart";
 
 function ChecklistCard({data}: {data:Checklist}) {
@@ -30,8 +34,61 @@ function ChartCard({block}: {block:string}) {
   return chart ?? <p role="status">Rendering chart…</p>;
 }
 
-export function RichText({text, turnId}: {text:string; turnId?:string}) {
-  return <div className="responseText">{blocks(text).map((part,i) => {
+function CodeBlock({ text, language, streaming }: { text: string; language: string; streaming: boolean }) {
+  const [status, setStatus] = useState("");
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setStatus("Copied"); }
+    catch { setStatus("Copy failed"); }
+    setTimeout(() => setStatus(""), 1600);
+  }
+  return <div className="codeBlock">
+    <div className="codeBar"><span>{language}</span>
+      {!streaming && <ThreadTip label={status || "Copy code"}>
+        <button type="button" className="icon" aria-label={status || "Copy code"} onClick={copy}>
+          {status === "Copied" ? <Check/> : <Copy/>}
+        </button>
+      </ThreadTip>}
+    </div>
+    <pre tabIndex={0} dir="ltr"><code>{text}</code></pre>
+  </div>;
+}
+
+const Markdown = memo(function Markdown({source, streaming}: {source:string; streaming:boolean}) {
+  const env = {};
+  const tokens = renderer.parse(source, env);
+  const render = (from:number, to:number) => renderer.renderer.render(tokens.slice(from, to), renderer.options, env);
+  const parts: ReactNode[] = [];
+  let start = 0;
+  let lines: string[] | undefined;
+  // Keep block quotes and lists intact. Only split at complete top-level boundaries.
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === "fence" && token.level === 0 && token.map) {
+      if (start < i) parts.push(<div key={start} dangerouslySetInnerHTML={{__html:render(start, i)}}/>);
+      const language = token.info.trim().split(/\s+/)[0];
+      const diff = !streaming && /^(diff|patch)$/i.test(language);
+      const closed = diff && (lines ??= source.split(/\r?\n/))[token.map[1] - 1]?.trim().startsWith(token.markup);
+      const files = closed ? fencedPatch(token.content) : [];
+      parts.push(files.length ? <PatchSummary key={i} files={files} patch={token.content}/> :
+        <CodeBlock key={i} language={language} text={token.content} streaming={streaming}/>);
+      start = i + 1;
+      continue;
+    }
+    if (tokens[i].type !== "table_open" || tokens[i].level !== 0) continue;
+    let end = i + 1;
+    while (end < tokens.length && tokens[end].type !== "table_close") end++;
+    if (end === tokens.length) break;
+    if (start < i) parts.push(<div key={start} dangerouslySetInnerHTML={{__html:render(start, i)}}/>);
+    parts.push(<ConversationTable key={i} html={render(i, end + 1)} streaming={streaming}/>);
+    start = end + 1;
+    i = end;
+  }
+  if (start < tokens.length) parts.push(<div key={start} dangerouslySetInnerHTML={{__html:render(start, tokens.length)}}/>);
+  return <>{!streaming && source.includes("@@ -") && <DiffSummary text={source} skipFenced/>}{parts}</>;
+});
+
+export function RichText({text, turnId, streaming = false}: {text:string; turnId?:string; streaming?:boolean}) {
+  return <div className="responseText">{(streaming ? [text] : blocks(text)).map((part,i) => {
     if (!part) return null;
     if (i % 2) {
       const block = blockText(part);
@@ -39,6 +96,6 @@ export function RichText({text, turnId}: {text:string; turnId?:string}) {
       if (data?.type === "checklist") return turnId ? <SavedChecklist key={i} id={turnId + ":" + i} data={data}/> : <ChecklistCard key={i+part} data={data}/>;
       if (data) return <ChartCard key={i+part} block={block}/>;
     }
-    return <div key={i} dangerouslySetInnerHTML={{__html:renderer.render(part)}}/>;
+    return <Markdown key={i} source={part} streaming={streaming}/>;
   })}</div>;
 }

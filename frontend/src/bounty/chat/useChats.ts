@@ -1,19 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { forgetThreadPanels } from "../usePanelTabs";
+import { previewReply } from "./replyPreview";
 import { chatProviders, summaryLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
 import { runSwarm } from "./swarm";
-import { reviewPapers } from "./literatureReview";
+import { readerKey, resumableJournal, reviewPapers } from "./literatureReview";
 import { runCouncil } from "./council";
 import { modelEffort } from "../models/selection";
 import { type RequestOptions, requestText } from "./requests";
 import { message } from "../reports";
-import { checkSavedDocument, persist, readHistory, readSavedTurn, received, transcript, type Project, type Thread, type Turn } from "./history";
+import { checkSavedDocument, deleteThread, forkThread, persist, readHistory, readSavedTurn, received, transcript, type Project, type Thread, type Turn } from "./history";
 
 const lastChat = "nullwright:last-conversation";
 const draftIdKey = (project: string) => "nullwright:unsent:" + project;
+const draftTextKey = (id: string) => "nullwright:draft:" + id;
 
 export type Chats = ReturnType<typeof useChats>;
 
-export function useChats(bridge: NullwrightBridge) {
+export function useChats(bridge: NullwrightBridge, visible: boolean) {
   const [threads, setThreads] = useState<Thread[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [ready, setReady] = useState(false);
@@ -27,8 +30,19 @@ export function useChats(bridge: NullwrightBridge) {
   const stopping = useRef(new Set<string>());
   const thread = threads.find(t => t.id === currentId);
   const project = projects.find(p => p.id === projectId);
-  const draftKey = thread?.id || "new";
-  const draft = drafts[draftKey] ?? "";
+  const draft = drafts[currentId] ?? "";
+  const viewing = useRef("");
+
+  useLayoutEffect(() => {
+    viewing.current = visible ? currentId : "";
+    function readReply() {
+      const current = records.current.get(viewing.current);
+      if (document.hasFocus() && current?.unread === "reply") update(current.id, { unread: false });
+    }
+    readReply();
+    window.addEventListener("focus", readReply);
+    return () => window.removeEventListener("focus", readReply);
+  }, [currentId, visible]);
 
   useEffect(() => {
     let alive = true;
@@ -37,24 +51,36 @@ export function useChats(bridge: NullwrightBridge) {
       records.current = new Map(rows.threads.map(t => [t.id, t]));
       const last = localStorage.getItem(lastChat) || "";
       const group = last.startsWith("new:") ? last.slice(4) : "";
-      open(records.current.get(last), rows.projects.some(p => p.id === group) ? group : "");
+      open(records.current.get(last), rows.projects.some(p => p.id === group) ? group : "", false, true);
       setThreads(rows.threads); setProjects(rows.projects); setReady(true);
     }).catch(() => setIssue("Cannot open local chat history. Check storage before sending."));
     return () => { alive = false; };
   }, []);
 
-  function changeDraft(value: string) { setDrafts(old => ({ ...old, [draftKey]: value })); }
-  function open(target?: Thread, group = "", keepPermission = false) {
+  // Persist on input, including paste and dictation. A quick quit must not
+  // depend on a debounce timer or an asynchronous unload callback.
+  function changeDraft(value: string) {
+    if (!currentId) return;
+    setDrafts(old => ({ ...old, [currentId]: value }));
+    try {
+      if (value) localStorage.setItem(draftTextKey(currentId), value);
+      else localStorage.removeItem(draftTextKey(currentId));
+    } catch { setIssue("Couldn’t save this draft on this device. Copy it before closing."); }
+  }
+  function open(target?: Thread, group = "", keepPermission = false, restoring = false) {
     // Reserve the future thread ID for an unsent chat. Its tabs keep the
     // same keys when the first message is saved, without a placeholder thread.
     const key = draftIdKey(group);
     const reserved = localStorage.getItem(key);
     const id = target?.id ?? (reserved && !records.current.has(reserved) ? reserved : crypto.randomUUID());
     try {
+      const saved = localStorage.getItem(draftTextKey(id));
+      if (saved !== null) setDrafts(old => Object.hasOwn(old, id) ? old : { ...old, [id]: saved });
       if (!target) localStorage.setItem(key, id);
       localStorage.setItem(lastChat, target?.id ?? "new:" + group);
     } catch { setIssue("Couldn't remember the active chat on this device."); }
     setCurrentId(id);
+    if (!restoring && target?.unread) update(id, { unread: false });
     if (!target && !keepPermission) setNewPermission("Manual");
     setProjectId(target?.projectId ?? group);
   }
@@ -67,11 +93,43 @@ export function useChats(bridge: NullwrightBridge) {
     publish(record);
     return persist(record);
   }
-  function update(id: string, patch: Partial<Pick<Thread, "archived" | "title" | "pinned" | "modelId" | "projectId" | "permission">>) {
+  function update(id: string, patch: Partial<Omit<Thread, "turns" | "id" | "updated">>) {
     const current = records.current.get(id);
     if (!current) return;
     if (id === currentId && patch.projectId !== undefined) setProjectId(patch.projectId);
     void save({ ...current, ...patch }).catch(() => setIssue("Chat changes could not be saved on this device."));
+  }
+  async function fork(id: string) {
+    const source = records.current.get(id);
+    if (!source) return;
+    const child = forkThread(source);
+    await persist(child);
+    publish(child);
+    return child;
+  }
+  async function remove(id: string) {
+    const source = records.current.get(id);
+    if (!source || source.turns.some(turn => turn.status === "pending")) return;
+    await deleteThread(id);
+    localStorage.removeItem(draftTextKey(id));
+    records.current.delete(id);
+    setThreads(Array.from(records.current.values()));
+    setDrafts(old => { const next = { ...old }; delete next[id]; return next; });
+    const reservation = draftIdKey(source.projectId);
+    if (localStorage.getItem(reservation) === id) localStorage.removeItem(reservation);
+    if (id === currentId) open(undefined, source.projectId);
+    try {
+      localStorage.removeItem("nullwright:branch:" + id);
+      await Promise.all([forgetThreadPanels(id), bridge.chatFolder("thread-" + id, "forget")]);
+    }
+    catch { setIssue("Chat deleted. Some saved panel data could not be removed."); }
+  }
+  async function refreshPR(target: Thread) {
+    const prior = target.pr;
+    if (!prior) return;
+    const fresh = await bridge.pullRequest(prior.url);
+    // Ignore a late refresh if the link changed while GitHub was responding.
+    if (records.current.get(target.id)?.pr === prior) update(target.id, { pr: fresh });
   }
   async function saveProject(value: Project) {
     await persist(value);
@@ -93,7 +151,9 @@ export function useChats(bridge: NullwrightBridge) {
     }
     const turns = current.turns.map(t => t.id === turnId ? result : t);
     try {
-      await save({ ...current, turns, updated: Date.now() });
+      const unseen = viewing.current !== id || !document.hasFocus();
+      await save({ ...current, turns, updated: Date.now(),
+        unread: unseen && !!result.response && result.status !== "stopped" ? "reply" : false });
       if (result.status !== "answered" || result.kind !== "Artifact") return;
       // The artifact viewer reads the saved turn. Only a separate read after commit can verify it.
       result = checkSavedDocument(result, await readSavedTurn(id, turnId));
@@ -106,33 +166,54 @@ export function useChats(bridge: NullwrightBridge) {
     if (latest) publish({ ...latest, turns: latest.turns.map(t => t.id === turnId ? result : t) });
   }
   async function send(model: Model, options: RequestOptions) {
-    const prompt = draft.trim();
+    const effort = modelEffort(model);
+    const review = options.kind === "Research" ? options.reviewPapers : undefined;
+    const resume = options.resumeId ? records.current.get(currentId)?.turns.at(-1) : undefined;
+    if (review && review.journal.readerKey !== readerKey(model, effort))
+      throw new Error("Model settings changed. Review the call count again.");
+    if (options.resumeId && (!review || !resume || resume.id !== options.resumeId || options.permission === "Plan" ||
+        !resumableJournal(resume, review.journal.readerKey) || options.skill ||
+        JSON.stringify(resume.sources) !== JSON.stringify(options.sources)))
+      throw new Error("This review changed. Reopen the conversation before continuing.");
+    const prompt = resume?.prompt ?? draft.trim();
     if (!prompt || !ready) return;
     const proofreading = !chatProviders.includes(model.provider);
     if (proofreading && (prompt.length > summaryLimit || options.kind !== "Chat" || options.skill))
       throw new Error("This model can only proofread a short summary.");
-    const content = proofreading ? prompt : requestText(prompt, options);
+    const content = proofreading ? prompt : requestText(review ? "" : prompt, options);
     const current: Thread = records.current.get(currentId) ?? {
       id: currentId, projectId, turns: [], updated: Date.now(), pinned: false,
       archived: false, title: prompt.replace(/\s+/g, " ").slice(0, 70), modelId: model.id,
     };
     if (current.archived || current.turns.at(-1)?.status === "pending") return;
+    const costs: NonNullable<Turn["costs"]> = [...resume?.costs ?? []];
+    const recordCost = (entry: typeof costs[number]) => { costs.push(entry); };
     const turn: Turn = {
-      id: crypto.randomUUID(), prompt, status: "pending", model: model.label, provider: model.provider, startedAt: Date.now(),
+      id: resume?.id ?? crypto.randomUUID(), prompt, status: "pending", model: model.label, provider: model.provider, startedAt: Date.now(),
+      ...(review && { journal: review.journal, readings: review.readings, costs: [...costs] }),
       ...(model.endpointState === "scaledToZero" && { progress: "Waking the Hugging Face endpoint. This can take several minutes" }),
       kind: options.kind, sources: options.sources, ...(options.skill && { skill: options.skill.name }),
       ...(options.kind === "Artifact" && { requiredSections: options.requiredSections ?? [] }),
     };
-    const next = { ...current, permission: options.permission, modelId: model.id, updated: Date.now(), turns: [...current.turns, turn] };
+    const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(),
+      turns: [...(resume ? current.turns.slice(0, -1) : current.turns), turn] };
     const pending = save(next);
-    changeDraft(""); open(next);
+    if (!resume) {
+      setDrafts(old => ({ ...old, [currentId]: "" }));
+      open(next);
+    }
     try {
       await pending;
     } catch {
+      if (!resume) setDrafts(old => old[currentId] ? old : { ...old, [currentId]: draft });
       await finish(next.id, turn.id, { status: "failed", detail: "Couldn't save the message. It wasn't sent." });
       stopping.current.delete(turn.id);
       return;
     }
+    // The pending message is durable. Do not erase a newer follow-up.
+    try {
+      if (!resume && localStorage.getItem(draftTextKey(currentId)) === draft) localStorage.removeItem(draftTextKey(currentId));
+    } catch { setIssue("Couldn’t clear the saved draft. It may reappear when you reopen the chat."); }
     try {
       if (stopping.current.has(turn.id)) throw new Error("Stopped before delivery.");
       if (proofreading) {
@@ -143,21 +224,26 @@ export function useChats(bridge: NullwrightBridge) {
         return;
       }
       let prepared = content;
-      if (options.kind === "Research" && options.reviewPapers) {
-        prepared = await reviewPapers(options.sources, content, async prompt => {
+      if (review) {
+        prepared = await reviewPapers(options.sources, prompt, async record => {
           if (stopping.current.has(turn.id)) throw new Error("Stopped before the next reading.");
-          return bridge.chat(turn.id, model.id, [{ role: "user", content: prompt }], "", modelEffort(model));
-        }, (readings, current) => {
+          return bridge.chat(turn.id, model.id, [{ role: "user", content: record }], "", effort, undefined, recordCost, "journal");
+        }, async (readings, current) => {
           const latest = records.current.get(next.id);
-          if (!latest) return;
+          if (!latest || latest.turns.at(-1)?.id !== turn.id || latest.turns.at(-1)?.status !== "pending")
+            throw new Error("The review is no longer active.");
           const progress = current ? "Reading journal record [" + current + "]" : "Writing the research brief";
-          records.current.set(next.id, { ...latest, turns: latest.turns.map(t => t.id === turn.id ? { ...t, progress, readings } : t) });
-          setThreads(Array.from(records.current.values()));
-        });
+          const checkpoint = { ...latest, turns: latest.turns.map(t => t.id === turn.id ? { ...t, progress, readings, costs: [...costs] } : t) };
+          // The initial pending turn already committed these readings.
+          if (readings.length === review.readings.length) return publish(checkpoint);
+          await save(checkpoint)
+            .catch(() => { throw new Error("Couldn’t save the reading checkpoint. Remaining calls were paused."); });
+        }, { instructions: content, readings: review.readings, citationHint: review.journal.citationHint });
         if (stopping.current.has(turn.id)) throw new Error("Stopped before synthesis.");
       }
-      const lines = transcript(current, prepared);
-      const notes = project?.notes ?? "";
+      const sourcesOnly = review?.journal.sourcesOnly;
+      const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared);
+      const notes = sourcesOnly ? "" : project?.notes ?? "";
       if (options.kind === "Swarm") {
         if (!options.swarm) throw new Error("Choose a sub-agent model and count.");
         const stop = new AbortController();
@@ -166,7 +252,7 @@ export function useChats(bridge: NullwrightBridge) {
           const request = crypto.randomUUID();
           const cancel = () => { void bridge.cancelChat(request).catch(() => setIssue("Couldn’t confirm a worker stopped.")); };
           signal.addEventListener("abort", cancel, { once: true });
-          try { return await bridge.chat(request, member.id, messages, notes, modelEffort(member)); }
+          try { return await bridge.chat(request, member.id, messages, notes, modelEffort(member), undefined, recordCost); }
           finally { signal.removeEventListener("abort", cancel); }
         }, stop.signal, (progress, swarm) => {
           const current = records.current.get(next.id);
@@ -174,25 +260,30 @@ export function useChats(bridge: NullwrightBridge) {
           records.current.set(next.id, { ...current, turns: current.turns.map(t => t.id === turn.id ? { ...t, progress, swarm } : t) });
           setThreads(Array.from(records.current.values()));
         });
-        await finish(next.id, turn.id, { status: "answered", ...result });
+        await finish(next.id, turn.id, { status: "answered", ...result, costs });
       } else if (options.kind === "Council") {
         const result = await runCouncil(options.council, lines, notes, async (id, messages, memory) => {
           if (stopping.current.has(turn.id)) throw new Error("Council stopped. Earlier requests may have completed.");
           const member = options.council.find(m => m.id === id)!;
-          return bridge.chat(turn.id, id, messages, memory, modelEffort(member));
+          return bridge.chat(turn.id, id, messages, memory, modelEffort(member), undefined, recordCost);
         }, progress => {
           const latest = records.current.get(next.id);
           if (!latest) return;
           records.current.set(next.id, { ...latest, turns: latest.turns.map(t => t.id === turn.id ? { ...t, progress } : t) });
           setThreads(Array.from(records.current.values()));
         });
-        await finish(next.id, turn.id, { status: "answered", ...result });
+        await finish(next.id, turn.id, { status: "answered", ...result, costs });
       } else {
-        const response = await bridge.chat(turn.id, model.id, lines, notes, modelEffort(model));
-        await finish(next.id, turn.id, { status: "answered", response });
+        await previewReply(turn.id, async write => {
+          const response = await bridge.chat(turn.id, model.id, lines, notes, effort, write, recordCost,
+            options.kind === "Research" ? "journal" : undefined);
+          await finish(next.id, turn.id, { status: "answered", response, costs });
+          return response;
+        });
       }
     } catch (err) {
-      await finish(next.id, turn.id, { status: stopping.current.has(turn.id) ? "stopped" : "failed", detail: message(err) });
+      await finish(next.id, turn.id, { status: stopping.current.has(turn.id) ? "stopped" : "failed", detail: message(err),
+        costs: [...costs, { kind: "unknown" }] });
     } finally { swarms.current.delete(turn.id); stopping.current.delete(turn.id); }
   }
   function stop(turn: Turn) {
@@ -208,5 +299,5 @@ export function useChats(bridge: NullwrightBridge) {
     if (thread) update(thread.id, { permission: value });
     else setNewPermission(value);
   }
-  return { currentId, permission, setPermission, ready, issue, threads, thread, projects, project, projectId, open, update, saveProject, chooseProject, draft, changeDraft, send, stop };
+  return { currentId, permission, setPermission, ready, issue, threads, thread, projects, project, projectId, open, update, fork, remove, refreshPR, saveProject, chooseProject, draft, changeDraft, send, stop };
 }

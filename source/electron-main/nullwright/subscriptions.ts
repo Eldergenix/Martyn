@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
+import { claudeStream } from "./replyStream.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join, isAbsolute } from "node:path";
@@ -10,7 +11,8 @@ import { notholyMcp, type Toolset } from "./notholy.js";
 
 // Use the CLI's interactive login, without inheriting API billing credentials.
 async function run(provider: Local, args: string[], input?: string, signal?: AbortSignal, catalog = false, login = false,
-                   extraEnv: Record<string, string> = {}, slow = false) {
+                   extraEnv: Record<string, string> = {}, slow = false, onText?: (delta: string) => void,
+                   onEstimate?: (usd: number) => void) {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of ["ANTHROPIC_API_KEY",
     "OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY", "CLAUDECODE", "CLAUDE_CODE_USE_BEDROCK",
@@ -29,16 +31,23 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
   const cwd = await mkdtemp(join(tmpdir(), "nullwright-"));
   try {
     return await new Promise<string>((resolve, reject) => {
+      const stream = onText && provider === "claude" ? claudeStream(onText, onEstimate) : undefined;
       const child = execFile(provider, args, {
         cwd, env, ...(signal && { signal }), windowsHide: true, timeout: login ? 300000 : catalog ? 9000 : slow ? 600000 : input ? 120000 : 12000,
-        maxBuffer: catalog ? 8 * 1024 * 1024 : 512 * 1024,
+        maxBuffer: catalog || stream ? 8 * 1024 * 1024 : 512 * 1024,
       }, (err, stdout, stderr) => {
         if (err?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Error("The CLI output exceeded the local size limit. No complete reply was received."));
         else if (err?.killed && !signal?.aborted) reject(new Error("The CLI stopped before returning a reply. The request may have timed out."));
         else if (err) reject(new Error(err.code === "ENOENT" ? "CLI not found" : input
           ? "Request failed. Check your CLI version, sign-in and plan limits." : "Sign-in required"));
-        else resolve((input ? stdout : stdout || stderr).trim());
+        else if (stream) {
+          const final = stream.final();
+          if (!final || Buffer.byteLength(final) > 512 * 1024) reject(new Error("No complete response returned."));
+          else resolve(final);
+        } else resolve((input ? stdout : stdout || stderr).trim());
       });
+      if (stream && child.stdout) createInterface({input:child.stdout}).on("line", stream.line);
+      else if (onText) child.stdout?.setEncoding("utf8").on("data", onText);
       child.stdin?.on("error", () => {});
       if (args[0] !== "app-server" || !child.stdout || !child.stdin) {
         child.stdin?.end(input ?? "");
@@ -148,14 +157,17 @@ function notholyServer(provider: Local, tools: Toolset) {
 }
 
 export async function subscriptionReply(provider: Local, model: string, instruction: string, content: string,
-                                        signal?: AbortSignal, effort?: string, notholy?: { key: string; tools: Toolset }) {
+                                        signal?: AbortSignal, effort?: string, notholy?: { key: string; tools: Toolset },
+                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void) {
   try { await checkLogin(provider); }
   catch { throw new Error("Check your CLI sign-in in Settings."); }
   signal?.throwIfAborted();
   const selection = model === "default" ? [] : ["--model", model];
+  const preview = notholy ? undefined : onText;
   const args = provider === "claude"
     ? [...claudeArgs, ...selection, ...(effort ? ["--effort", effort] : []),
-        "--output-format", "text", "--system-prompt", instruction, ...(notholy ? notholyServer(provider, notholy.tools) : [])]
+        "--output-format", ...(preview ? ["stream-json", "--verbose", "--include-partial-messages"] : ["text"]),
+        "--system-prompt", instruction, ...(notholy ? notholyServer(provider, notholy.tools) : [])]
     : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
         "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
         "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "apps", "--disable", "hooks",
@@ -163,7 +175,7 @@ export async function subscriptionReply(provider: Local, model: string, instruct
         ...(notholy ? notholyServer(provider, notholy.tools) : []), "-"];
   const input = (provider === "codex" ? instruction + "\n" : "") + content;
   const text = await run(provider, args, input, signal, false, false,
-    notholy ? { NOTHOLY_API_KEY: notholy.key } : {}, !!notholy);
+    notholy ? { NOTHOLY_API_KEY: notholy.key } : {}, !!notholy, preview, onEstimate);
   if (!text) throw new Error("The CLI returned no response.");
   return text;
 }

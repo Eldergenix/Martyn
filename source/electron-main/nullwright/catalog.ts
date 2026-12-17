@@ -5,6 +5,8 @@ import { obliterationRepo } from "../../shared/nullwright.js";
 import type { Toolset } from "./notholy.js";
 
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
+import { readReply } from "./replyStream.js";
+import { journalCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 
 const api = {
   ...publicGateways,
@@ -18,14 +20,15 @@ const obliteratusCatalog = "https://huggingface.co/api/models?author=OBLITERATUS
 export type Route = Model & { url: string; model: string; managed?: boolean };
 class CredentialError extends Error {}
 
-async function request(url: string, key?: string, body?: object, signal?: AbortSignal, wake = false): Promise<Record<string, unknown>> {
+async function request(url: string, key?: string, body?: object, signal?: AbortSignal, wake = false,
+                       onText?: (delta: string) => void): Promise<Record<string, unknown>> {
   const timeout = AbortSignal.timeout(wake ? 615000 : body ? 90000 : 15000);
   let response: Response;
   try {
     response = await fetch(url, {
       headers: {
         ...(wake && { "X-Scale-Up-Timeout": "600" }),
-        ...(key && { Authorization: "Bearer " + key }), Accept: "application/json", "Content-Type": "application/json",
+        ...(key && { Authorization: "Bearer " + key }), Accept: onText ? "text/event-stream, application/json" : "application/json", "Content-Type": "application/json",
         ...(url.startsWith("https://api.cloudflare.com/client/v4/accounts/") && { "cf-aig-gateway-id": "default" }),
       },
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
@@ -38,6 +41,11 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
   if (response.status === 429) throw new Error("Provider rate limit reached. Try later.");
   if (response.status === 503) throw new Error("Endpoint unavailable. It may still be starting.");
   if (!response.ok) throw new Error("Provider returned HTTP " + response.status + ".");
+  if (onText && response.headers.get("content-type")?.includes("text/event-stream")) {
+    let usage: unknown;
+    const content = await readReply(response, onText, value => { usage = value; });
+    return { choices: [{ message: { content } }], usage };
+  }
   try { return object(await response.json()); }
   catch { throw new Error("The provider returned unreadable data."); }
 }
@@ -175,7 +183,7 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
 const maxSteps = 12, parallelCalls = 5, toolBudget = 150000;
 
 export async function complete(route: Route, key: string, messages: {role: string; content: string}[], signal?: AbortSignal,
-                               toolbox?: Toolbox): Promise<string> {
+                               toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal"): Promise<string> {
   // Only a user-initiated request may wake a replica. The engine can serve a model alias.
   let model = route.model;
   if (route.managed) {
@@ -185,8 +193,11 @@ export async function complete(route: Route, key: string, messages: {role: strin
     model = id;
   }
   const wake = route.source === "dedicated";
+  const usage = onCost && route.provider === "openrouter" ? { usage: { include: true } } : {};
   if (!toolbox) {
-    const result = await request(route.url + "/chat/completions", key, { model, stream: false, messages }, signal, wake);
+    const preview = route.url === api.openrouter || route.url === api.huggingface ? onText : undefined;
+    const result = await request(route.url + "/chat/completions", key, { model, stream: !!preview, messages, ...usage }, signal, wake, preview);
+    onCost?.((mode === "journal" ? journalCost : responseCost)(route, object(result.usage)));
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
@@ -201,12 +212,13 @@ export async function complete(route: Route, key: string, messages: {role: strin
     let result: Record<string, unknown>;
     try {
       result = await request(route.url + "/chat/completions", key,
-        { model, stream: false, messages: conversation, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake);
+        { model, stream: false, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake);
+      onCost?.(responseCost(route, object(result.usage)));
     } catch (error) {
       // Some models and gateways reject function tools. Answer without them.
       if (step === 0 && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
         const plain = messages.map((line, i) => i === 0 && line.role === "system" ? { ...line, content: toolbox.plainSystem } : line);
-        return complete(route, key, plain, signal);
+        return complete(route, key, plain, signal, undefined, undefined, onCost);
       }
       if (deadline.aborted && !signal?.aborted) throw new Error("This reply took longer than 10 minutes.");
       throw error;
