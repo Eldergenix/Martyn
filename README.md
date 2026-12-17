@@ -1,165 +1,87 @@
 <div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/martyn/Martyn-Dark.png">
+    <img src="docs/assets/martyn/Martyn-Light.png" width="116" height="116" alt="Martyn">
+  </picture>
 
-# Nullwright
+# Martyn
 
-### The local-first AI workspace for security researchers, bug bounty hunters and red teams
+**A local-first AI desktop app for multi-model chat, linked notes, and Markdown reports.**
 
-Chat with any model, run multi-model **LLM Councils** and **Swarms**, research with a linked
-**knowledge vault**, write **Immunefi** and **Cantina** bug bounty reports, launch **ARTEX**
-autonomous pentests and give agents **cloud sandboxes** and **desktop control**, all in one
-desktop app. Bring your own keys. Your data stays on your machine.
-
-[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000?logo=apple&logoColor=white)](#quick-start)
-[![Windows](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white)](#quick-start)
-[![Electron](https://img.shields.io/badge/Electron-42-47848F?logo=electron&logoColor=white)](package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](frontend/)
-[![Languages](https://img.shields.io/badge/UI%20languages-18-8A2BE2)](#multi-language-interface)
-[![Providers](https://img.shields.io/badge/model%20providers-13-2EA44F)](#supported-model-providers)
-[![BYOK](https://img.shields.io/badge/BYOK-local--first-111)](#privacy-and-security)
-
-[Features](#features) · [Providers](#supported-model-providers) · [Languages](#multi-language-interface) ·
-[Screenshots](#screenshots) · [Quick start](#quick-start) · [FAQ](#faq)
-
-**English** · 简体中文 · 繁體中文 · 日本語 · 한국어 · Español · Português · Français · Deutsch ·
-Italiano · Русский · Türkçe · العربية · اردو · हिन्दी · বাংলা · Bahasa Indonesia · Tiếng Việt
-
-<img alt="Nullwright home: chat composer with model picker and Research, Artifact, Council and Swarm modes" src="docs/assets/nullwright/home-dark.png" width="100%">
+[Desktop demo](#desktop-demo) · [Features](#features) · [Model providers](#supported-model-providers) · [Quick start](#quick-start) · [FAQ](#faq)
 
 </div>
 
-> 面向安全研究员和漏洞赏金猎人的本地 AI 工作区 · セキュリティ研究者とバグバウンティハンターのためのローカル AI ワークスペース ·
-> Espacio de trabajo de IA local para investigadores de seguridad y cazadores de bug bounty ·
-> Lokaler KI-Arbeitsbereich für Sicherheitsforscher · Локальное ИИ-пространство для исследователей безопасности
+Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one Electron workspace for macOS and Windows. Keep a conversation beside its source documents, compare model responses, and turn the result into an editable brief. Use an existing CLI login or bring your own API key (BYOK).
 
-## Contents
+**Building from source?** Check the [requirements](#requirements) first. The build depends on two local Praxa SDKs that aren’t included in this repository.
 
-- [Why Nullwright](#why-nullwright)
-- [Features](#features)
-- [Supported model providers](#supported-model-providers)
-- [Multi-language interface](#multi-language-interface)
-- [Screenshots](#screenshots)
-- [Quick start](#quick-start)
-- [Keyboard shortcuts](#keyboard-shortcuts)
-- [Detailed guide](#detailed-guide)
-- [Privacy and security](#privacy-and-security)
-- [FAQ](#faq)
-- [Project background and provenance](#project-background-and-provenance)
-- [Development](#development)
+## Desktop demo
 
-## Why Nullwright
+[![Play the 53-second Martyn desktop tour with model settings, project chat, linked notes, and a Markdown brief](docs/assets/martyn/tour-cover.png)](docs/assets/martyn/martyn-tour.mp4?raw=true)
 
-| | |
+[Watch or download the MP4](docs/assets/martyn/martyn-tour.mp4?raw=true) · 53 seconds · On-screen captions
+
+**Where did shade make the biggest difference at noon?** Follow a sample urban heat study from a set of linked notes to a table of readings and a short field brief. The tour uses illustrative replies and sample data. No live model calls were used to create it.
+
+| Time | In the tour |
 | --- | --- |
-| **One workspace for the whole finding** | Research a target, discuss it with several models, collect evidence in a vault and turn the best reply into a disclosure-ready report without leaving the app. |
-| **Any model, your keys** | Claude Code and Codex subscriptions, OpenRouter, Hugging Face, Vercel AI Gateway, NVIDIA, LiteLLM, Cloudflare AI Gateway, NotHoly, Hinoki, Abliteration, Lysios and any OpenAI-compatible endpoint. No keys ship with the app. |
-| **Local-first and private** | Chats, projects, reports and vault notes live in your local profile. Keys are encrypted with the system keychain. Nothing is sent until you send it. |
-| **Built for offensive security** | Immunefi and Cantina report templates, CVE/CWE/PoC finding details, ARTEX autonomous pentests, NotHoly recon tools and one-click OBLITERATUS for open-weight models. |
-| **Human in the loop** | Every sandbox, desktop action, port scan and file upload asks first. Manual, Accept edits and Plan permission modes control what models may do. |
-| **Speaks your language** | 18 interface languages, including right-to-left Arabic and Urdu, selected automatically from your system. |
+| 0:04 | Compare sign-in options, API gateways, and model filters. |
+| 0:18 | Open research commands and explore the knowledge graph. |
+| 0:27 | Revisit a project chat and check the answer against a CSV. |
+| 0:36 | Split the side panel between a table and a checklist, then review a Markdown draft. |
+| 0:45 | See the interface in five languages, including right-to-left Arabic. |
 
 ## Features
 
-### AI chat with multi-model workflows
+| Feature | What you can do |
+| --- | --- |
+| **Multi-model chat** | Switch models in a thread, choose reasoning effort where available, and reuse selected text from notes. |
+| **Projects and history** | Group conversations and reports, add project memory, pin a thread, search earlier replies, and restore archived chats. |
+| **Model comparison** | Filter by context window, price, or provider. Compare several responses with [LLM Council](https://github.com/karpathy/llm-council) and read the synthesis. |
+| **Literature search** | Find publications through Crossref and OpenAlex. Review sources before adding excerpts to a conversation. |
+| **Knowledge graph** | Import an Obsidian vault, Markdown files, or a public GitHub repository. Follow `[[wiki links]]` and backlinks between notes. |
+| **Document viewer** | Read PDFs and DOCX files, filter CSV and TSV tables, or open a browser tab alongside chat. |
+| **Tabs and tasks** | Split panes, detach tabs into separate windows, and reopen a conversation with its layout and checklists. |
+| **Artifacts and reports** | Edit and version Markdown, inspect charts, track report drafts, and export a document for review. |
+| **Extensions** | Use slash commands, Markdown skills, plugins, and Model Context Protocol (MCP) resource connectors. |
+| **Appearance and language** | Choose light, dark, or system appearance and switch among [18 interface languages](#multi-language-interface). |
 
-- **Chat** with any connected model, choose the reasoning effort it advertises and switch models mid-thread. Recent turns travel with you to the new provider.
-- **Research** suggests excerpts from your vault and searches **Crossref** and **OpenAlex** for publications. Review every source before it is sent.
-- **LLM Council** runs the [three-stage council](https://github.com/karpathy/llm-council) with two to four models: each answers, reviews anonymized peers, and a chair synthesizes the result.
-- **Swarm** coordinates independent sub-agent reviews, planned by an orchestrator model.
-- **Artifact** produces Markdown documents and charts you can version, comment on and download.
-- **Projects** group chats and reports and carry optional project memory.
-- **Slash commands** (`/research`, `/council`, `/swarm`, `/find_skill` and more) and `@` mentions for vault excerpts.
-- **Skills, plugins and MCP connectors**: import Markdown skills, enable writing plugins and read resources from public Streamable HTTP MCP servers.
-
-<table>
-<tr>
-<td width="50%"><img alt="Composer menu with files, documents, tasks, knowledge vault, skills, plugins, connectors, permission modes and Research, Artifact, Council and Swarm" src="docs/assets/nullwright/composer-menu-dark.png"></td>
-<td width="50%"><img alt="Slash command menu listing research, artifact, swarm, council, model and plan commands" src="docs/assets/nullwright/slash-commands-dark.png"></td>
-</tr>
-</table>
-
-### Bug bounty report writer
-
-Start an **Immunefi** or **Cantina** report, or import a Markdown report in the
-[harness formats](https://github.com/Eldergenix/bug-bounty-harness/tree/main/templates/target).
-Turn any chat reply into a draft with **Save to report**, record classification, severity,
-validation, CVE, CWE, PoC and references in **Finding details**, proofread the disclosure
-summary with a model of your choice and **Export** clean Markdown. Track Draft, Submitted and
-Resolved status locally. Nullwright never submits reports for you.
-
-<img alt="Report editor with a sample Immunefi report, finding details, disclosure summary and Markdown report sections" src="docs/assets/nullwright/report-editor-dark.png" width="100%">
-
-### Knowledge vault
-
-An Obsidian-style vault with a live graph of linked pages. Import an Obsidian folder, Markdown or
-text files, or a public GitHub repository. Link notes with `[[Page title]]`, follow backlinks and
-insert excerpts into any chat. Reimports keep your local edits. The source, wiki and output layout
-draws on the [Karpathy Obsidian vault](https://github.com/joshpocock/karpathy-obsidian-vault).
-
-### ARTEX autonomous penetration testing
-
-Connect a self-hosted [ARTEX](https://github.com/BaaRai/ARTEX) server, or let Nullwright install
-it in Docker for you, then run evidence-backed autonomous pentests from the sidebar. Nullwright is
-a client of ARTEX's authenticated API and never bypasses its approval gates.
-
-<table>
-<tr>
-<td width="50%"><img alt="Knowledge vault graph view with linked notes" src="docs/assets/nullwright/vault-dark.png"></td>
-<td width="50%"><img alt="ARTEX pentests page offering to install ARTEX in Docker or connect an existing server" src="docs/assets/nullwright/artex-dark.png"></td>
-</tr>
-</table>
-
-### Agents with cloud sandboxes and desktop control
-
-API models in Chat, Research, Council and Swarm can start **cloud sandboxes** (E2B, Daytona,
-DeepInfra, Vercel, Cloudflare, Baseten) and operate desktop apps through the accessibility tree
-with the bundled [agent-desktop](https://github.com/vercel-labs/agent-desktop). Each sandbox and
-each desktop session needs your approval. See [Cloud sandboxes and desktop control](#cloud-sandboxes-and-desktop-control).
-
-### Documents, tasks and browser
-
-Preview PDFs, DOCX text and tables, and CSV or TSV files with filtering and sorting. A side panel
-holds a browser, artifact versions, report artifacts with a topology chart and a **Tasks** view
-that collects checklists and research progress across conversations.
-
-### Model library and deployments
-
-**Settings → Models** searches 700+ models across public catalogs and your connections by provider,
-model ID, feature, context size and price, with benchmark scores and **Free** labels. Deploy
-Hugging Face dedicated endpoints from **Deployments**, and run
-[OBLITERATUS](https://github.com/elder-plinius/OBLITERATUS) on open-weight models in one click.
-
-<img alt="Model library with 722 models, filters by provider, features, context and price, and per-model keys" src="docs/assets/nullwright/models-dark.png" width="100%">
+[Keyboard shortcuts](#keyboard-shortcuts) · [Detailed guide](#detailed-guide) · [Privacy and security](#privacy-and-security) · [Development](#development) · [Provenance](#project-background-and-provenance)
 
 ## Supported model providers
 
-| Provider | How you connect | Notes |
-| --- | --- | --- |
-| **Claude Code** | Installed Claude Code CLI login | Opus, Sonnet and Haiku 5.5, Fable 5.2 and Mythos 5.2 when your CLI lists them |
-| **OpenAI (Codex)** | Installed Codex CLI with ChatGPT login | GPT 6.1, 6.2 and 6.3 families |
-| **OpenRouter** | Browser sign-in or API key | Hundreds of text models, live pricing |
-| **Hugging Face** | `hf` CLI browser login or API key | Hub models plus dedicated Inference Endpoints |
-| **Vercel AI Gateway** | Vercel App sign-in or API key | Automatic model discovery |
-| **NVIDIA** | API key | NVIDIA-hosted models |
-| **LiteLLM** | Proxy browser login, key or keyless local proxy | Self-hosted gateway |
-| **Cloudflare AI Gateway** | Cloudflare Access or API token | Workers AI and gateway `/compat` |
-| **NotHoly** | API key | Chat models plus MCP research and recon tools |
-| **Hinoki** | API key | Hinoki Offensive One |
-| **Abliteration** | API key | Abliterated open-weight models |
-| **Lysios** | Endpoint and key | OBLITERATUS catalog on your own server |
-| **Custom endpoint** | Any OpenAI-compatible URL | vLLM, LM Studio, Ollama-compatible servers and more |
+Open **Settings → Providers** to manage accounts. **Settings → Models** lets you search by model name, ID, or provider and choose what appears in the chat picker. Catalog entries, access, prices, and context limits vary by account.
 
-<table>
-<tr>
-<td width="50%"><img alt="Model providers settings in dark theme" src="docs/assets/nullwright/providers-dark.png"></td>
-<td width="50%"><img alt="Model providers settings in light theme" src="docs/assets/nullwright/providers-light.png"></td>
-</tr>
-</table>
+| Account type | Providers and connections |
+| --- | --- |
+| CLI subscriptions | Claude Code and OpenAI Codex with ChatGPT login |
+| Model catalogs | OpenRouter and Hugging Face |
+| AI gateways | Vercel AI Gateway, Cloudflare AI Gateway, and LiteLLM |
+| Additional providers | NVIDIA, Abliteration, Hinoki, Lysios, and NotHoly |
+| Custom endpoint | An OpenAI-compatible server, including local setups such as LM Studio or vLLM |
+
+**Local-first storage.** Project history, reports, and vault notes are saved on your computer. Requests to remote models can include conversation history, project memory, and selected excerpts. Other online features contact their respective services. See [Privacy and security](#privacy-and-security).
+
+## Screenshots
+
+| Project chat with a table and tasks | Markdown artifact preview |
+| :---: | :---: |
+| ![Project conversation beside the CSV reader and task list in two stacked panes](docs/assets/martyn/tour-panels.png) | ![Versioned field brief open next to its conversation](docs/assets/martyn/tour-brief.png) |
+
+<details>
+<summary><b>Provider settings and model library</b></summary>
+
+![Model accounts in the dark theme](docs/assets/martyn/providers-dark.png)
+
+![Model library with search, pricing, and context filters](docs/assets/nullwright/models-dark.png)
+
+</details>
 
 ## Multi-language interface
 
-Nullwright follows your system language on first launch and can be changed anytime in
-**Settings → Language**. Switching is instant: no restart. Arabic and Urdu use a fully mirrored
-right-to-left layout. Model replies follow the language you write in.
+Martyn follows your system language on first launch and can be changed anytime in
+**Settings → Language**. Arabic and Urdu use right-to-left layouts.
 
 | Language | Code | Language | Code | Language | Code |
 | --- | --- | --- | --- | --- | --- |
@@ -172,13 +94,13 @@ right-to-left layout. Model replies follow the language you write in.
 
 <table>
 <tr>
-<td width="33%"><img alt="Nullwright home in Simplified Chinese" src="docs/assets/nullwright/lang-home-zh-CN.png"><br><sub>简体中文</sub></td>
-<td width="33%"><img alt="Nullwright home in Japanese" src="docs/assets/nullwright/lang-home-ja.png"><br><sub>日本語</sub></td>
-<td width="33%"><img alt="Nullwright home in Spanish" src="docs/assets/nullwright/lang-home-es.png"><br><sub>Español</sub></td>
+<td width="33%"><img alt="Martyn home in Simplified Chinese" src="docs/assets/nullwright/lang-home-zh-CN.png"><br><sub>简体中文</sub></td>
+<td width="33%"><img alt="Martyn home in Japanese" src="docs/assets/nullwright/lang-home-ja.png"><br><sub>日本語</sub></td>
+<td width="33%"><img alt="Martyn home in Spanish" src="docs/assets/nullwright/lang-home-es.png"><br><sub>Español</sub></td>
 </tr>
 <tr>
-<td width="33%"><img alt="Nullwright home in Hindi" src="docs/assets/nullwright/lang-home-hi.png"><br><sub>हिन्दी</sub></td>
-<td width="33%"><img alt="Nullwright home in Arabic with a mirrored right-to-left layout" src="docs/assets/nullwright/lang-home-ar.png"><br><sub>العربية (RTL)</sub></td>
+<td width="33%"><img alt="Martyn home in Hindi" src="docs/assets/nullwright/lang-home-hi.png"><br><sub>हिन्दी</sub></td>
+<td width="33%"><img alt="Martyn home in Arabic with a mirrored right-to-left layout" src="docs/assets/nullwright/lang-home-ar.png"><br><sub>العربية (RTL)</sub></td>
 <td width="33%"><img alt="Settings Language page in Japanese" src="docs/assets/nullwright/lang-settings-ja.png"><br><sub>Settings → Language</sub></td>
 </tr>
 </table>
@@ -193,43 +115,19 @@ The workspace chrome, chat, composer, history and settings shell are translated;
 status text from the main process, feature panels such as the vault and model library, and
 model output are still English.
 
-## Screenshots
-
-| Home | Composer actions | Slash commands |
-| :---: | :---: | :---: |
-| <img alt="Home" src="docs/assets/nullwright/home-dark.png"> | <img alt="Composer menu" src="docs/assets/nullwright/composer-menu-dark.png"> | <img alt="Slash commands" src="docs/assets/nullwright/slash-commands-dark.png"> |
-| **Bug bounty report** | **Knowledge vault** | **ARTEX pentests** |
-| <img alt="Report editor" src="docs/assets/nullwright/report-editor-dark.png"> | <img alt="Knowledge vault" src="docs/assets/nullwright/vault-dark.png"> | <img alt="ARTEX" src="docs/assets/nullwright/artex-dark.png"> |
-| **Model providers** | **Model library** | **Cloud sandboxes** |
-| <img alt="Providers" src="docs/assets/nullwright/providers-dark.png"> | <img alt="Model library" src="docs/assets/nullwright/models-dark.png"> | <img alt="Sandbox provider keys for E2B, Daytona, Modal, DeepInfra, Vercel, Cloudflare and Baseten" src="docs/assets/nullwright/sandboxes-dark.png"> |
-
-Screenshots use a fresh profile with sample data only.
-
 ## Quick start
-
-```sh
-git clone https://github.com/Eldergenix/Nullwright.git
-cd Nullwright
-npm ci
-npm start
-```
-
-`npm start` builds the workspace and opens it in Electron. Open **Settings → Providers** and sign
-in with the Claude Code or Codex CLI, or add a key for any other provider. For local development,
-`npm start` also reads keys such as `HINOKI_API_KEY` from an ignored `.env.local`
-(see [`.env.example`](.env.example)); packaged builds ignore it.
 
 ### Requirements
 
 - macOS on Apple Silicon or Windows x64
-- Node.js 26.5.x
+- Node.js 26.5 or later in the 26.x line
 - Xcode Command Line Tools on macOS; Visual Studio C++ build tools and Python for native parser
   compilation on Windows
 - Docker Desktop (optional: ARTEX and the local sandbox)
 - Claude Code or Codex CLI (optional: subscription models)
 
 The package manifest uses two local SDK dependencies. Install their dependencies and build the
-platform SDK before running `npm ci`. The paths are relative to the Nullwright checkout; a GitHub
+platform SDK before running `npm ci`. The paths are relative to the Martyn checkout; a GitHub
 clone alone does not include them.
 
 | Package | Expected directory |
@@ -237,7 +135,17 @@ clone alone does not include them.
 | `@praxa/agent-sdk` | `../../development/praxa-ai-IOS/packages/agent-sdk` |
 | `@praxa/sdk` | `../../development/praxa-agent-platform/packages/sdk` |
 
-To build a distributable app instead, see [Packaging the reconstruction](#packaging-the-reconstruction).
+```sh
+git clone https://github.com/Eldergenix/Martyn.git
+cd Martyn
+npm ci
+npm start
+```
+
+`npm start` builds the workspace and opens it in Electron. Open **Settings → Providers** and sign
+in with the Claude Code or Codex CLI, or add a compatible provider key.
+
+For packaging details, see [Packaging the reconstruction](#packaging-the-reconstruction).
 
 ## Keyboard shortcuts
 
@@ -274,12 +182,10 @@ for the design rationale and scope.
 Open the chat title menu to rename a chat or expand activity. **Manual** asks for review before
 sending skills and artifact requests. **Accept edits** applies them directly to local drafts.
 **Plan** requests a plan and hides the save buttons. Research and council always require review.
-The models have no shell access.
 
 Type `/find_skill` and a search term to open the skills.sh lookup. Review the terms and click
 **Search**. Only those terms are sent. You can copy a result or attach its catalog entry to a
-draft. Installed skills are available from the slash menu. The app does not run skill scripts or
-control a browser.
+draft. Installed skills are available from the slash menu. Imported skill scripts are ignored.
 
 **Customize** opens the local extension settings. Import a Markdown skill, enable a writing or
 reading plugin, or import a folder of Markdown plugin commands. Executable hooks and scripts are
@@ -299,7 +205,7 @@ See the [Claude Code interaction notes](docs/claude-code-ui.md) and
 
 ### Reports
 
-Drafts, program names and status stay in the local Nullwright profile. **Export** writes a Markdown
+Drafts, program names and status stay in the local Martyn profile. **Export** writes a Markdown
 file you can save alongside your other harness documents. Changing the status only updates the
 local tracker. **Show report artifacts** in the top bar displays the current project's reports, or
 all reports outside a project. The chart counts recorded reviews. The topology connects programs,
@@ -342,7 +248,7 @@ Open-weight Hugging Face rows in the picker have a run button for OBLITERATUS. I
 `obliteratus obliterate` locally, then `obliteratus verify-checkpoint` on the saved checkpoint. The
 badge appears only when both succeed. Install the CLI and Python 3.11 separately, with a GPU that
 fits the model. Set `OBLITERATUS_BIN` if `obliteratus` is not on your PATH. Checkpoints are saved
-under the Nullwright profile's `obliteratus` folder.
+under the Martyn profile's `obliteratus` folder.
 
 In the chat model selector, the main list sets the **Orchestrator**, which answers chats and plans
 Swarm runs. **Sub-agent** sets the model Swarm's reviewers use. On Automatic it picks a connected
@@ -383,7 +289,7 @@ for up to 5 minutes each, and their output is cut at 1 MB.
 | Baseten Sandboxes | API key | No |
 | Modal | Not available yet: Modal's sandboxes need its SDK | |
 
-**Desktop control.** Nullwright bundles [agent-desktop](https://github.com/vercel-labs/agent-desktop)
+**Desktop control.** Martyn bundles [agent-desktop](https://github.com/vercel-labs/agent-desktop)
 1.4.1. `npm start` copies this platform's binary into the app after checking its published SHA-256.
 Agents can read and operate apps through the accessibility tree with 28 `desktop_*` tools.
 Clipboard, screenshots, raw mouse input, batches and launching apps with arguments or environment
@@ -393,10 +299,10 @@ agent-desktop needs the Accessibility permission (`agent-desktop permissions --g
 
 ## Privacy and security
 
-- **Local storage.** Chats, projects, reports, vault notes and settings stay in your local Nullwright profile (IndexedDB and local storage).
+- **Local storage.** Chats, projects, reports, vault notes and settings stay in your local Martyn profile (IndexedDB and local storage).
 - **Encrypted keys.** Provider, sandbox and ARTEX credentials are encrypted with the operating system keychain. No provider keys are included with the app.
-- **You send, it sends.** Attachments, vault excerpts and research sources leave the machine only in a message you send, to the provider you chose.
-- **Approval gates.** Sandboxes, desktop control, port scans, file uploads and registry skills ask before every use. Tool output is passed to models as untrusted data.
+- **Remote requests.** A model request can include recent turns, project memory, attachments, and excerpts. Catalog refreshes, literature searches, and remote connectors also make network requests. Check the destination before sharing private material.
+- **Permissions.** Review saved approvals in **Settings → Permissions**. A remembered choice can apply to future requests.
 - **No script execution.** Imported skills and plugins are text; executable hooks and scripts are ignored.
 
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
@@ -404,23 +310,19 @@ Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 ## FAQ
 
 <details>
-<summary><b>What is Nullwright?</b></summary>
+<summary><b>What is Martyn?</b></summary>
 
-A local-first desktop AI workspace for security researchers, ethical hackers, bug bounty hunters
-and red teams. It combines multi-model chat, LLM Council, Swarm agents, a knowledge vault, bug
-bounty report writing, ARTEX pentests, cloud sandboxes and desktop control.
+Martyn is an Electron and TypeScript desktop app for chat, research, and writing. A project can hold conversations, shared notes, and reports. You can keep a document open beside a thread while you work.
 </details>
 
 <details>
 <summary><b>Which AI models can I use?</b></summary>
 
-Any model from the [13 supported providers](#supported-model-providers), including Claude, GPT,
-open-weight models on Hugging Face and OpenRouter, and any OpenAI-compatible server such as vLLM or
-LM Studio. You bring your own keys or CLI subscriptions.
+Choose from the models returned by your [connected accounts](#supported-model-providers). A model appearing in a public catalog doesn’t guarantee access through your account.
 </details>
 
 <details>
-<summary><b>Does Nullwright support Chinese, Japanese, Spanish or other languages?</b></summary>
+<summary><b>Does Martyn support Chinese, Japanese, Spanish or other languages?</b></summary>
 
 Yes. The interface is available in 18 languages, including Simplified and Traditional Chinese,
 Japanese, Korean, Spanish, Hindi, Arabic and Russian. See [Multi-language interface](#multi-language-interface).
@@ -429,23 +331,20 @@ Japanese, Korean, Spanish, Hindi, Arabic and Russian. See [Multi-language interf
 <details>
 <summary><b>Does it submit bug bounty reports for me?</b></summary>
 
-No. Nullwright writes and exports Immunefi and Cantina style Markdown reports and tracks their
+No. Martyn writes and exports Immunefi and Cantina style Markdown reports and tracks their
 status locally. You submit them yourself.
 </details>
 
 <details>
 <summary><b>Is my data sent to a server?</b></summary>
 
-Only the messages you send, to the model provider you selected. Everything else stays on your
-machine. See [Privacy and security](#privacy-and-security).
+Yes, when you use online features. Chat requests can include recent conversation history and project context. Catalog updates and research tools also contact remote services. See [Privacy and security](#privacy-and-security).
 </details>
 
 <details>
 <summary><b>Can agents run code on my computer?</b></summary>
 
-API models have no shell access to your machine: code runs only in cloud sandboxes you approve,
-and desktop control works through the accessibility tree after you approve it for that reply.
-Claude Code runs with its built-in tools turned off, and Codex runs in a read-only sandbox.
+Capabilities depend on the provider and the permissions you grant. Review the requested action, destination, and any remembered approvals before allowing access.
 </details>
 
 ## Project background and provenance
@@ -458,7 +357,7 @@ Cursor, xAI or SpaceX, and no upstream source-code license is asserted. Read
 The project began as an attempt to understand how the desktop app was put together. It contains
 readable TypeScript implementations of its Electron, host, coordinator, local-execution, protocol
 and renderer boundaries, plus a toolchain for assembling those sources with the matching macOS
-arm64 or Windows x64 runtime. The Nullwright workspace described above is built on top of it.
+arm64 or Windows x64 runtime. The Martyn workspace described above is built on top of it.
 
 <details>
 <summary><b>Reconstruction details: renderer, checksums, router and packaging</b></summary>
@@ -565,8 +464,7 @@ pinned installer without executing it; set `GROK_BOT_WINDOWS_INSTALLER` to use a
 must match the SHA-256 above.
 
 `npm run package` selects the host platform automatically (`npm run package:macos` and
-`npm run package:windows` are explicit). Launch with `open "dist/Nullwright.app"` on macOS or
-`Start-Process '.\dist\Nullwright\Grok Bot.exe'` on Windows. Keep the entire Windows output folder
+`npm run package:windows` are explicit). Launch the resulting app from the generated platform directory. Keep the entire Windows output folder
 together; the executable is unsigned because its modified resources cannot retain the upstream
 signature. Reconstructed packages disable the upstream updater and default upstream Sentry and
 telemetry emission off.
@@ -601,7 +499,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for more detail.
 ## Development
 
 ```sh
-npm start                 # build and open the Nullwright workspace
+npm start                 # build and open the Martyn workspace
 npm test                  # regression tests
 npm run typecheck         # renderer TypeScript
 npm run source:typecheck  # runtime TypeScript
@@ -614,7 +512,7 @@ npm run publication:check # prove a fresh-history export is lossless
 
 | Path | Contents |
 | --- | --- |
-| `frontend/src/bounty/` | The Nullwright workspace UI (React + TypeScript) |
+| `frontend/src/bounty/` | The Martyn workspace UI (React + TypeScript) |
 | `frontend/src/bounty/i18n/` | Locales, message catalogs and the `useI18n` hook |
 | `source/electron-main/nullwright/` | Providers, sandboxes, desktop control, ARTEX, vault and viewer |
 | `source/electron-preload/` | The narrow trusted bridge exposed to the UI |

@@ -1,9 +1,10 @@
+import sidebarIcon from "./brand/martyn-light.png";
 import { AgentActivityBar } from "./AgentActivityBar";
 import { Activity } from "lucide-react";
 import { SessionActivity } from "./chat/SessionActivity";
 import { TurnOrb } from "./chat/TurnProgress";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, ShieldCheck, SlidersHorizontal, MessageSquare, Folder, PlusCircle, PanelRight, Pin, History, FolderPlus } from "lucide-react";
+import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, Folder, PlusCircle, PanelRight, Pin, History, FolderPlus } from "lucide-react";
 import type { Connection, Model, NullwrightBridge } from "../../../source/shared/nullwright";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
 import { useChats } from "./chat/useChats";
@@ -303,7 +304,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           <button className="icon" title={t("nav.searchChats")} onClick={() => history()}><Search/></button>
           <button className="icon" title={t("nav.newReport")} onClick={() => create()}><SquarePen/></button>
         </div>
-        <button className="identity" onClick={() => chat()}><span className="brand"><ShieldCheck/></span>Nullwright<span className="spacer"/><MessageSquare/></button>
+        <button className="identity" onClick={() => chat()}><img className="brand" src={sidebarIcon} width={24} height={24} alt="" draggable={false}/>Martyn<span className="spacer"/><MessageSquare/></button>
         <nav>
           <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><PlusCircle/>{t("nav.newChat")}</button>
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>

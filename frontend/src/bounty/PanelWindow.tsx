@@ -80,7 +80,7 @@ export function PanelWindow({ id, label, icon, dock, rect, className, tabId, chi
     };
   }, [detached, tabId, surface, className, dock.bridge]);
   useLayoutEffect(() => {
-    if (header) header.ownerDocument.title = label + " — Nullwright";
+    if (header) header.ownerDocument.title = label + " — Martyn";
   }, [header, label]);
 
   // Electron can deliver the release to the child document instead of the

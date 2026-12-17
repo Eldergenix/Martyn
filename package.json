@@ -3,8 +3,8 @@
   "version": "0.18.0-reconstructed.1",
   "private": true,
   "type": "module",
-  "productName": "Nullwright",
-  "description": "Nullwright desktop application for macOS and Windows",
+  "productName": "Martyn",
+  "description": "Martyn desktop application for macOS and Windows",
   "engines": {
     "node": ">=26.5.0 <27"
   },

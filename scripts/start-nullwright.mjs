@@ -19,7 +19,7 @@ await mkdir(dist, { recursive: true });
 await buildDictation(dist);
 await copyAgentDesktop(dist);
 await writeFile(join(app, "package.json"), JSON.stringify({
-  name: "nullwright", productName: "Nullwright", main: "dist/electron-main/main.cjs",
+  name: "nullwright", productName: "Martyn", main: "dist/electron-main/main.cjs",
 }));
 for (const [entry, contents] of [
   ["electron-main/main", 'import { startNullwright } from "./source/electron-main/nullwright/desktop.ts"; startNullwright(require("node:path").resolve(__dirname, ".."));'],

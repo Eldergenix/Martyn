@@ -1,5 +1,5 @@
 .nwChromeMark { position: relative; aspect-ratio: 1; }
-.nwChromeMark svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.nw .nwChromeMark svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 .nwChromeMark[data-live=true] svg { visibility: hidden; }
 .nwChromeMark canvas {
   position: absolute; inset: -3.333333%;

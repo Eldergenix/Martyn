@@ -108,7 +108,7 @@ export function Deployments({ bridge, account, initial, update, choose, provider
       {notice && <p role="status">{notice}</p>}
     </div>
     {!!endpoints.length && <div className="group">
-      <header><h2>Endpoints</h2><p>Only endpoints created by Nullwright can be changed here.</p></header>
+      <header><h2>Endpoints</h2><p>Only endpoints created by Martyn can be changed here.</p></header>
       {endpoints.map(endpoint => {
         const { repo, name, state, created, managed } = endpoint;
         const model = selected.find(m => m.id === endpoint.modelId);

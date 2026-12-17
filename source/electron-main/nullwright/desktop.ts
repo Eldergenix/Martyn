@@ -30,7 +30,8 @@ import { artexAgentTools } from "./artexTools.js";
 import { artexLocalUrl, type ArtexModelDraft, type ArtexSignIn, type ArtexTaskDraft } from "../../shared/artex.js";
 
 export function startNullwright(dist: string) {
-  app.setName("Nullwright");
+  app.setName("Martyn");
+  // Keep the original profile so existing projects, keys and conversations stay available.
   app.setPath("userData", join(app.getPath("appData"), "Nullwright"));
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
   const html = join(dist, "renderer", "index.html");
@@ -43,7 +44,7 @@ export function startNullwright(dist: string) {
   function open() {
     if (win) { win.restore(); win.focus(); return; }
     win = new BrowserWindow({
-      title: "Nullwright", width: 1230, height: 810, minWidth: 820, minHeight: 600,
+      title: "Martyn", width: 1230, height: 810, minWidth: 820, minHeight: 600,
       // Create an alpha-capable surface before the first macOS vibrancy repaint.
       transparent: process.platform === "darwin",
       backgroundColor: process.platform === "darwin" ? "#00000000" : nativeTheme.shouldUseDarkColors ? "#181818" : "#f5f5f5",
@@ -252,7 +253,7 @@ export function startNullwright(dist: string) {
     app.on("second-instance", open);
     open();
   }).catch(error => {
-    dialog.showErrorBox("Could not open Nullwright", error instanceof Error ? error.message : "Startup failed.");
+    dialog.showErrorBox("Could not open Martyn", error instanceof Error ? error.message : "Startup failed.");
     app.quit();
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

@@ -130,7 +130,7 @@ function ProviderRow({ info, bridge, update }: Pick<Props, "bridge" | "update"> 
       <ProviderLogo provider={provider}/>
       <div className="grow"><strong>{names[provider]}</strong><p>{provider === "codex" && "Codex CLI · "}{info.account && info.gateway?.endpoint && info.gateway.endpoint + " · "}
         {connected || local || !supportsLogin(provider) ? detail : provider === "huggingface" ? "Browser login with the hf CLI or an API key" :
-          provider === "openrouter" ? "Sign in to authorize a key for Nullwright" :
+          provider === "openrouter" ? "Sign in to authorize a key for Martyn" :
           provider === "litellm" ? "Browser login on a compatible proxy or an API key" :
           provider === "cloudflare" ? "Cloudflare Access or an API token" : "Vercel App sign-in or an API key"}</p></div>
       {login.pending ? <button className="secondary" type="button" onClick={login.cancel}>{t("providers.cancelSignIn")}</button> :
