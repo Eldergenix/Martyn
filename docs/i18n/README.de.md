@@ -33,7 +33,7 @@ Lass den Chat neben einer PDF-Datei oder einer Tabelle geöffnet. Prüfe eine Qu
 
 **Vor der Installation**
 
-Beide Mac-Versionen von Martyn 0.18.2 sind mit einer Developer ID signiert und von Apple notarisiert. Das Windows-Installationsprogramm ist unsigniert und kann eine Warnung auslösen. [SHA-256-Prüfsummen überprüfen](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Beide Mac-Versionen von Martyn 0.18.3 sind mit einer Developer ID signiert und von Apple notarisiert. Das Windows-Installationsprogramm ist unsigniert und kann eine Warnung auslösen. [SHA-256-Prüfsummen überprüfen](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Dein erstes Projekt
 
@@ -67,6 +67,6 @@ Martyn speichert Notizen, Chats und Berichte lokal in deinem Profil. Du kannst a
 
 In den Einstellungen können Sie eine statistische Auswertung von Zahlen in einer Sandbox genehmigen.
 
-Diese Anleitung beschreibt die als Download verfügbare Forschungsversion. Diese Version enthält keine automatisierten Sicherheitstests und keine spezialisierten Anbieter. Sie unterstützt weder das Ändern von Modellen noch die Desktop-Steuerung oder die Ausführung beliebiger Befehle.
+Jeder Download enthält ARTEX-Pentests, die Recherche- und Aufklärungswerkzeuge von NotHoly, die Anbieter Hinoki, Abliteration und Lysios, OBLITERATUS per Klick, Cloud-Sandboxes und die Desktop-Steuerung. Jede Sandbox, jede Desktop-Sitzung, jeder Portscan, jeder Datei-Upload und jede ARTEX-Einrichtung fragt zuerst nach Ihrer Zustimmung. Testen Sie nur Systeme, die Ihnen gehören oder für die Sie eine Erlaubnis haben.
 
 [Englische Originalanleitung](../../README.md) · [Sicherheitsproblem melden](../../SECURITY.md) · [Projekthinweise](../../NOTICE.md)

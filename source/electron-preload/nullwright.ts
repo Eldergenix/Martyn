@@ -81,6 +81,7 @@ export function exposeNullwright() {
       }
     },
     cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),
+    toolProgress: (requestId, model) => ipcRenderer.invoke("nullwright:toolProgress", requestId, model),
     proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
     exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
   } satisfies Partial<NullwrightBridge>;

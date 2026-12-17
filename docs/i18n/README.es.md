@@ -33,7 +33,7 @@ En Mac, abre la imagen de disco y arrastra Martyn a la carpeta Aplicaciones. En 
 
 **Antes de instalar Martyn**
 
-Las dos versiones de Martyn 0.18.2 para Mac están firmadas con Developer ID y notarizadas por Apple. El instalador de Windows no está firmado y puede mostrar una advertencia. [Comprueba las sumas de verificación SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Las dos versiones de Martyn 0.18.3 para Mac están firmadas con Developer ID y notarizadas por Apple. El instalador de Windows no está firmado y puede mostrar una advertencia. [Comprueba las sumas de verificación SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Tu primer proyecto
 
@@ -67,6 +67,6 @@ Tus notas, chats e informes se guardan en tu perfil local. Puedes trabajar en tu
 
 En Ajustes puedes autorizar el cálculo de estadísticas en un entorno aislado.
 
-Esta guía corresponde a la edición de investigación disponible para descargar. Esta edición no incluye las pruebas de seguridad automatizadas, los proveedores especializados, la modificación de modelos, el control del escritorio y la ejecución de comandos arbitrarios.
+Cada descarga incluye pentests con ARTEX, las herramientas de investigación y reconocimiento de NotHoly, los proveedores Hinoki, Abliteration y Lysios, OBLITERATUS con un clic, sandboxes en la nube y control del escritorio. Cada sandbox, sesión de escritorio, escaneo de puertos, subida de archivos y configuración de ARTEX pide tu aprobación antes. Prueba solo sistemas que te pertenezcan o que tengas autorización para probar.
 
 [Guía original en inglés](../../README.md) · [Informar de un problema de seguridad](../../SECURITY.md) · [Avisos del proyecto](../../NOTICE.md)

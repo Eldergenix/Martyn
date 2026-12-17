@@ -3,7 +3,7 @@ import {
   ArrowDown, BookOpen, Check, ChevronLeft, ChevronRight,
   ClipboardList, FilePlus2, FileText,
   Network, Paperclip, Pencil, Plug, Puzzle, Search, ShieldCheck,
-  Slash, Users, X, Workflow,
+  RotateCcw, Slash, Users, X, Workflow,
 } from "lucide-react";
 import { chatProviders, names, summaryLimit, turnLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
 import { prepareSkillSearch, useSkills, type Skill } from "../extensions/skills";
@@ -21,7 +21,7 @@ import type { Panel } from "../Workspace";
 import { message, type Report } from "../reports";
 import type { Chats } from "./useChats";
 import type { Editing } from "./Management";
-import type { Permission, Turn } from "./history";
+import { resumableTools, type Permission, type Turn } from "./history";
 import type { RequestOptions } from "./requests";
 import { Answer } from "./Answer";
 import { Review } from "./Review";
@@ -83,6 +83,17 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const busy = pending?.status === "pending";
   const canResume = model && !thread?.archived && permission !== "Plan" &&
     resumableJournal(pending, readerKey(model, modelEffort(model)));
+  // Tool rounds a failed or stopped chat reply saved on this model. The main process keeps them for a day.
+  const [savedRounds, setSavedRounds] = useState(0);
+  const toolCandidate = !!model && !thread?.archived && permission !== "Plan" && resumableTools(pending);
+  useEffect(() => {
+    setSavedRounds(0);
+    if (!toolCandidate || !pending || !model) return;
+    let active = true;
+    // Without an answer there is nothing to resume, so the button stays hidden.
+    void bridge.toolProgress(pending.id, model.id).then(count => { if (active) setSavedRounds(count); }, () => undefined);
+    return () => { active = false; };
+  }, [pending?.id, pending?.status, model?.id, toolCandidate]);
   const skills = useSkills();
   const skill = skills.find(s => s.name === skillName);
   const available = [...commands,...skills];
@@ -208,7 +219,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     if (busy) { setSkillName(""); setFeature(undefined); setReview(undefined); }
   }, [busy]);
   async function deliver(request: RequestOptions) {
-    if (!model || !(request.resumeId ? canResume : allowed)) return;
+    if (!model || !(request.resumeId ? canResume || savedRounds > 0 : allowed)) return;
     try {
       await chats.send(model, request);
     } catch(err) { setNotice(message(err)); setReview(undefined); }
@@ -263,6 +274,10 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
             setMenu(undefined); setNotice("");
             setReview({ kind: "Research", sources: pending.sources!, council: [], permission, resumeId: pending.id });
           }}><BookOpen/>Resume journal review</button>}
+          {pending && !canResume && savedRounds > 0 && <button className="secondary" onClick={() => {
+            setMenu(undefined); setNotice("");
+            void deliver({ kind: "Chat", sources: pending.sources ?? [], council: [], permission, resumeId: pending.id });
+          }}><RotateCcw/>Resume with {savedRounds} saved tool {savedRounds === 1 ? "round" : "rounds"}</button>}
           {thread.pr && <LatestPull key={thread.id + thread.pr.url} pr={thread.pr} bridge={bridge}/>}
         </div>
       </div>
