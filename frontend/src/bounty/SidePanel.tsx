@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Activity, AppWindowMac, Check, Columns2, Rows2, FileText, Globe, Layers, ListChecks, Maximize2, Minimize2, PanelRightClose, PanelsTopLeft, Plus, X } from "lucide-react";
+import { Activity, AppWindowMac, Check, Columns2, Rows2, FileText, Globe, Layers, ListChecks, MessageCirclePlus, FileDiff, Ellipsis, PanelRight, PanelsTopLeft, Plus, X } from "lucide-react";
 import { moveMenuFocus, usePickerMenu } from "./models/usePickerMenu";
 import { arrange, insertTab, minimum, modify, relocate, stripHeight, type Destination, type Group, type Gutter, type Panel, type Rect } from "./panelLayout";
 import type { usePanelTabs } from "./usePanelTabs";
@@ -8,7 +8,12 @@ import { PanelWindow } from "./PanelWindow";
 import "./side-panel.css";
 
 type Kind = Panel["kind"];
-const panes = {
+export const panes = {
+  new: { label: "New tab", name: "", Icon: Plus },
+  sideChat: { label: "Side chat", name: "side chat", Icon: MessageCirclePlus },
+  changes: { label: "Changes", name: "changes", Icon: FileDiff },
+  page: { label: "Page", name: "page", Icon: FileText },
+  file: { label: "File", name: "file", Icon: FileText },
   browser: { label: "Browser", name: "browser", Icon: Globe },
   pdf: { label: "Documents", name: "document", Icon: FileText },
   artifact: { label: "Artifacts", name: "artifact", Icon: PanelsTopLeft },
@@ -19,7 +24,7 @@ const panes = {
 const widthKey = "nullwright:panel-width";
 const minWidth = 320;
 const minContent = 420;
-const divider = 8;
+const divider = 1;
 
 function readWidth() {
   try {
@@ -97,7 +102,7 @@ export function SidePanel({ tabs, active, dock }: Props) {
   const compact = maximum < minimumWidth;
   const full = compact || dock.expanded;
   const clamp = (value: number) => limit(value, minimumWidth, maximum);
-  const desired = preferred ?? Math.min(600, available.width * .44);
+  const desired = preferred ?? 415;
   const width = full ? available.width : clamp(desired < minimumWidth && minimumWidth > minWidth ? 560 : desired);
   const root = splitPreview ? modify(dock.root, splitPreview.id, p =>
     "axis" in p ? { ...p, ratio: splitPreview.ratio } : p) : dock.root;
@@ -165,7 +170,7 @@ export function SidePanel({ tabs, active, dock }: Props) {
         last = limit(gutter.start + delta, gutter.low, gutter.high) / gutter.span;
         setSplitPreview({ id: gutter.split.id, ratio: last });
       } else {
-        last = clamp(width - delta);
+        last = clamp(width + (getComputedStyle(handle).direction === "rtl" ? delta : -delta));
         setPreferred(last);
       }
     }
@@ -238,7 +243,10 @@ export function SidePanel({ tabs, active, dock }: Props) {
       data-panel-gesture={dragging || undefined} data-expanded={!!active && full}
       style={full ? undefined : { width }} onKeyDown={e => {
         if (!active || e.defaultPrevented || e.nativeEvent.isComposing) return;
-        if (e.key === "Escape") { e.preventDefault(); dock.patch({ hidden: true }); }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          dock.patch(dock.expanded ? { expanded: false } : { hidden: true });
+        }
         if (e.key === "\\" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); dock.close(active); }
       }}>
       {leaves.map(({ group, rect }) => {
@@ -265,9 +273,11 @@ export function SidePanel({ tabs, active, dock }: Props) {
           {corner && <>
             {!compact && <button className="icon" title={dock.expanded ? "Restore panel" : "Expand panel"}
               onClick={() => dock.patch({ expanded: !dock.expanded })}>
-              {dock.expanded ? <Minimize2/> : <Maximize2/>}
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={dock.expanded ? "M4 2v3H1m11 9v-3h3" : "M9 4h3v3m-5 5H4V9"}/>
+              </svg>
             </button>}
-            <button className="icon" title="Hide side panel" onClick={() => dock.patch({ hidden: true })}><PanelRightClose/></button>
+            <button className="icon panelHide" title="Hide side panel" onClick={() => dock.patch({ hidden: true })}><PanelRight/></button>
           </>}
         </PaneHeader>;
       })}
@@ -447,10 +457,11 @@ function PaneHeader({ id, group, rect: area, dock, tabs, all, children, startDra
             </div>;
           })}
         </div>
-        <PanelPicker group={group} tabs={all} dock={dock} fits={fits} popOut={() => popOut(active)}/>
-        {tabs.length === 1 && tabs[0].context && <small title={tabs[0].context}>{tabs[0].context}</small>}
+        {(dock.docked.length > 1 || tabs[0]?.kind !== "new") && <>
+          <button className="icon" title="New tab" onClick={() => dock.add({ kind: "new" }, group.id)}><Plus/></button>
+          <PanelPicker group={group} tabs={all} dock={dock} fits={fits} popOut={() => popOut(active)}/>
+        </>}
         <div className="spacer"/>
-        <button className="icon panelPop" title="Move to new window" onClick={() => popOut(active)}><AppWindowMac/></button>
         {children}
       </header>
     </div>;
@@ -475,7 +486,7 @@ function PanelPicker({ group, tabs, dock, fits, popOut }: Pick<HeaderProps, "gro
       onClick={() => anchor ? close() : show()} onKeyDown={e => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); show(); }
       }}>
-      <Plus/>
+      <Ellipsis/>
     </button>
     {active && anchor && host && createPortal(<div className="mpMenu panelMenu" ref={panel} id={id} role="menu"
       style={anchor} aria-label="Add or switch panel" onKeyDown={e => {
@@ -486,7 +497,7 @@ function PanelPicker({ group, tabs, dock, fits, popOut }: Pick<HeaderProps, "gro
         e.preventDefault();
         e.stopPropagation();
       }}>
-      {(Object.keys(panes) as Kind[]).map(kind => {
+      {(Object.keys(panes) as Kind[]).filter(kind => kind !== "file" && kind !== "new").map(kind => {
         const { Icon, name } = panes[kind];
         return <button key={kind} role="menuitem" tabIndex={-1} onClick={() => { close(); dock.add({ kind }, group.id); }}>
           <Icon/>New {name} tab

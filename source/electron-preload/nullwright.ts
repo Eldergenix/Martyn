@@ -41,6 +41,7 @@ export function exposeNullwright() {
     importVault: repo => ipcRenderer.invoke("nullwright:importVault", repo),
     pullRequest: url => ipcRenderer.invoke("nullwright:pullRequest", url),
     pullChanges: url => ipcRenderer.invoke("nullwright:pullChanges", url),
+    openTerminal: () => ipcRenderer.invoke("nullwright:openTerminal"),
     openPullRequest: url => ipcRenderer.invoke("nullwright:openPullRequest", url),
     listResources: endpoint => ipcRenderer.invoke("nullwright:listResources", endpoint),
     readResource: (endpoint, uri) => ipcRenderer.invoke("nullwright:readResource", endpoint, uri),

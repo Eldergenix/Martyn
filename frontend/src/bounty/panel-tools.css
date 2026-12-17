@@ -1,0 +1,69 @@
+/* The launch surface stays centered in its own split. Short panes scroll from the search field. */
+.nw .panelStart {
+  flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto;
+  padding: 74px 20px 20px; font-size: 13px; line-height: 20px;
+}
+.nw .panelHome { margin: auto; width: 100%; max-width: 480px; min-height: min(420px, 100%); }
+.nw .panelSearch {
+  display: flex; align-items: center; height: 49px; gap: 8px; padding-inline: 15px 16px;
+  border-radius: 100px; background: light-dark(#f2f2f2, #363636); color: light-dark(#666, #bababa);
+  box-shadow: 0 4px 10px #00000012, inset 0 0 0 1px #8881;
+}
+.nw .panelSearch input { height: 100%; flex: 1; color: var(--fg); font-weight: 400; text-overflow: ellipsis; }
+.nw .panelSearch input::placeholder { color: light-dark(#6c6c6c, #999); }
+.nw .panelSearch svg { stroke-width: 1.5; }
+.nw .panelSection {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 32px; min-height: 28px; color: var(--muted); font-weight: 500;
+}
+.nw .panelSection .icon { width: 28px; height: 28px; color: var(--subtle); }
+.nw .panelSection .icon svg { width: 17px; height: 17px; }
+.nw .panelTiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.nw .panelTiles button {
+  flex-direction: column; align-items: flex-start; justify-content: end; gap: 12px;
+  height: 88px; border-radius: 16px; padding: 16px 16px 20px; font-weight: 400;
+  background: light-dark(#f5f5f5, #242424); color: var(--fg);
+}
+.nw .panelTiles button:hover:enabled { background: light-dark(#ececec, #303030); }
+.nw .panelTiles svg { width: 16px; height: 16px; stroke-width: 1; }
+.nw .panelTiles + .panelSection { margin-top: 27px; }
+.nw .panelResults { margin-top: 10px; min-height: 52px; }
+.nw .panelResults > p { padding: 6px 0; }
+.nw .panelResults button {
+  justify-content: start; width: 100%; height: 52px; gap: 26px; padding-inline: 26px 12px;
+  border-radius: 12px; font-weight: 400; text-align: start;
+}
+.nw .panelResults :is(svg,img) { width: 16px; height: 16px; color: var(--muted); }
+.nw .panelResults img { filter: brightness(0) invert(.48); }
+html[data-theme=dark] .nw .panelResults img { filter: brightness(0) invert(.68); }
+.nw .panelResults button[data-selected=true] { background: var(--hover); }
+.nw .panelResults span, .nw .panelResults small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.nw .panelResults small { color: var(--subtle); margin-top: 0; }
+.nw .panelChanges { padding: 4px; overflow-wrap: anywhere; }
+.nw .panelChanges :is(p,section) { padding: 14px; }
+.nw .panelChanges .gitReviewBody { max-height: none; }
+.nw .panelChanges .gitHeading { flex-wrap: wrap; }
+.nw .panelChanges .gitList { overflow: visible; }
+.nw :is(.panelPage,.panelChat) {
+  display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 175px; padding: 18px;
+}
+.nw .panelPage input { font-size: 20px; font-weight: 550; }
+.nw .panelPage small { overflow-wrap: anywhere; }
+.nw .panelPage textarea { flex: 1; width: 100%; resize: none; font: inherit; line-height: 1.65; }
+.nw .panelPage textarea[readonly] { font-family: ui-monospace, monospace; white-space: pre; }
+.nw :is(.panelChat,.panelPage) .actions { flex-wrap: wrap; }
+.nw .panelMessages { flex: 1; overflow: auto; user-select: text; overflow-wrap: anywhere; }
+.nw .panelMessages > div > p { margin: 16px 0 12px auto; padding: 8px 12px; width: fit-content; max-width: 90%;
+  border-radius: 16px; background: var(--fill); white-space: pre-wrap; color: var(--fg); font-size: inherit; }
+.nw .panelChat form { padding: 10px; background: var(--fill); border-radius: 18px; }
+.nw .panelChat textarea { width: 100%; padding: 3px 5px; resize: none; }
+.nw .panelChat select { max-width: calc(100% - 54px); text-overflow: ellipsis; cursor: pointer; }
+.nw .panelChat form .icon { border-radius: 50%; color: var(--surface); background: var(--fg); }
+.nw .panelChat form .icon:hover:enabled { background: var(--muted); color: var(--surface); }
+@container (width < 330px) {
+  .nw .panelStart { padding: 18px 12px; }
+  .nw .panelTiles button { padding: 12px; height: 76px; }
+  .nw .panelSearch { padding-inline: 10px; font-size: 12px; gap: 5px; }
+  .nw :is(.panelChat,.panelPage) { padding: 10px; }
+  .nw .panelResults button { padding-inline: 12px; gap: 12px; }
+}

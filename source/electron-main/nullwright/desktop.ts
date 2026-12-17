@@ -1,5 +1,5 @@
 import { desktopUpdates, installerFor } from "./updates.js";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, session, shell } from "electron";
 import { join, basename } from "node:path";
@@ -277,6 +277,28 @@ export function startNullwright(dist: string) {
     handle("importVault", (repo?: string) => importVault(repo));
     handle("pullRequest", pullRequest);
     handle("pullChanges", pullChanges);
+    // User-facing launcher only. The renderer cannot supply arguments, a path or a command.
+    handle("openTerminal", async () => {
+      if (process.platform === "darwin") {
+        const error = await shell.openPath("/System/Applications/Utilities/Terminal.app");
+        if (error) throw new Error(error);
+        return;
+      }
+      const candidates = process.platform === "win32" ? [
+        join(app.getPath("home"), "AppData", "Local", "Microsoft", "WindowsApps", "wt.exe"),
+        join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe"),
+      ]
+        : ["/usr/bin/x-terminal-emulator", "/usr/bin/gnome-terminal", "/usr/bin/konsole", "/usr/bin/xterm"];
+      for (const file of candidates) {
+        const opened = await new Promise<boolean>(resolve => {
+          const child = spawn(file, [], { detached: true, stdio: "ignore", cwd: app.getPath("home") });
+          child.once("error", () => resolve(false));
+          child.once("spawn", () => { child.unref(); resolve(true); });
+        });
+        if (opened) return;
+      }
+      throw new Error("No supported terminal was found.");
+    });
     handle("openPullRequest", (url: string) => shell.openExternal(pullRequestURL(url).url));
     handle("listResources", listResources);
     handle("readResource", readResource);

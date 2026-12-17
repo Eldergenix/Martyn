@@ -2,13 +2,13 @@ import { useLayoutEffect, useState } from "react";
 import { forgetTab } from "./TabState";
 import type { NullwrightBridge } from "../../../source/shared/nullwright";
 import type { ViewerBounds } from "../../../source/shared/viewer";
-import { emptyGroup, groups, insertTab, type Floating, modify, relocate, removeTab, setGroup, type Destination, type Panel, type Pane, type Tab } from "./panelLayout";
+import { panelKinds, emptyGroup, groups, insertTab, type Floating, modify, relocate, removeTab, setGroup, type Destination, type Panel, type Pane, type Tab } from "./panelLayout";
 
 export type { Panel } from "./panelLayout";
 type Layout = { root: Pane; floating: Floating[]; focused: string; hidden: boolean; expanded: boolean; width?: number | null };
 const prefix = "nullwright:panels:v1:";
 const blank = (): Layout => ({ root: emptyGroup(), floating: [], focused: "main", hidden: false, expanded: false });
-const kinds = new Set(["reports", "browser", "pdf", "artifact", "tasks", "activity"]);
+const kinds = new Set(panelKinds);
 
 function readLayout(owner: string): Layout {
   const raw = owner && localStorage.getItem(prefix + owner);
@@ -111,6 +111,11 @@ export function usePanelTabs(owner: string, bridge: NullwrightBridge) {
       ({ ...g, tabs: [...g.tabs, { ...panel, id, number }], active: id })) }));
     return id;
   }
+  function replaceLauncher(id: string, panel: Panel & Pick<Tab, "title">) {
+    if (!tabs.some(t => t.id === id && t.kind === "new")) return;
+    const number = tabs.reduce((n, tab) => tab.kind === panel.kind ? Math.max(n, tab.number) : n, 0) + 1;
+    edit(id, { ...panel, number });
+  }
   function view(panel: Panel & Pick<Tab, "title">) {
     const matches = (t: Tab) => t.kind === panel.kind && (panel.turnId || panel.kind === "reports"
       ? t.turnId === panel.turnId : true);
@@ -178,5 +183,5 @@ export function usePanelTabs(owner: string, bridge: NullwrightBridge) {
   function merge(id: string) {
     update(old => ({ ...old, focused: "main", root: { id: "main", active: id, tabs: docked } }));
   }
-  return { ...layout, bridge, detach, dockBack, docked, tabs, selected, active, visible, issue, patch, edit, add, view, select, close, move, resizeSplit, merge };
+  return { ...layout, bridge, detach, dockBack, docked, tabs, selected, active, visible, issue, patch, edit, add, replaceLauncher, view, select, close, move, resizeSplit, merge };
 }

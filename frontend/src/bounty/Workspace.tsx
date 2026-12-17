@@ -26,6 +26,7 @@ import { includeForChat, usePickerModels } from "./models/ModelLibrary";
 import { currentModel } from "./models/selection";
 import type { ConnectModel } from "./ModelPicker";
 import { SidePanel } from "./SidePanel";
+import { PanelLauncher, PanelPage, PanelChanges, PanelChat, ShareButton } from "./PanelTools";
 import { TabState } from "./TabState";
 import { usePanelTabs, type Panel } from "./usePanelTabs";
 import { Tasks } from "./chat/Tasks";
@@ -52,7 +53,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   const [newChatId, setNewChatId] = useState(0);
   const [editing, setEditing] = useState<Editing>();
   const dock = usePanelTabs(chats.currentId, bridge);
-  const { tabs: panels, selected: selectedPanel, hidden: panelHidden } = dock;
+  const { tabs: panels, selected: selectedPanel } = dock;
   const [reveal, setReveal] = useState<{ tab: string; turn: string }>();
   function view(target: Panel) {
     // A jump is transient. Keep the same Activity tab and its saved section state.
@@ -143,7 +144,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       chats.update(chats.thread.id, { findingEdits: { ...chats.thread.findingEdits, [row.id]: next } });
     }
   }
-  const artifactTab = panels.find(p => p.kind === "artifact");
+  const artifactTab = panels.find(p => p.kind === "artifact" || p.kind === "new");
   const projectThreads = artifactTab || panels.some(p => p.kind === "tasks")
     ? searchHistory(chats.threads, "", false, scope ?? "") : [];
   // Keep the open archived chat readable without adding it to the Tasks panel.
@@ -172,6 +173,12 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   const sponsored = useMemo(() => loading ? [] :
     shared.filter(m => !connections.some(c => c.provider === m.provider && c.connected)), [shared, connections, loading]);
   const models = usePickerModels(connections, sponsored);
+  const selectedModel = chatSelection || models.find(m => m.provider === "claude" || m.provider === "codex")?.id || sponsored.find(m => models.includes(m))?.id || "";
+  const folderScope = chats.projectId ? "project-" + chats.projectId : "thread-" + chats.currentId;
+  function showPanel() {
+    if (selectedPanel) dock.select(selectedPanel);
+    else dock.add({ kind: "new" });
+  }
 
   function updateConnection(next: Connection) {
     setConnections(old => {
@@ -282,6 +289,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       if (e.key === "Escape" && settings) { setSettings(undefined); return; }
       if (editing || !(e.metaKey || e.ctrlKey)) return;
       switch (e.key.toLowerCase()) {
+        case "t": if (settings || !panel) return; dock.add({ kind: "new" }); break;
         case "n": chat(); break;
         case "o": picker.current?.click(); break;
         case "k": if (page === "reports") find(); else history(); break;
@@ -354,7 +362,8 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           </div>
         </nav>
       </aside>
-      <div className="canvas">
+      <div className="workspaceBody">
+        <div className="canvas">
         <div className="bar tools drag">
           {collapsed && <button className="icon" title={t("nav.showSidebar")} onClick={() => setCollapsed(false)}><PanelLeft/></button>}
           <button className="icon pinned" aria-pressed={page === "reports" && !active} title={t("bar.reports")} onClick={() => show("All reports")}><Files/></button>
@@ -369,20 +378,24 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           })}</div>
           <button title={t("bar.newReportTab")} className="icon" onClick={() => create()}><Plus/></button>
           <span className="spacer"/>
-          <button className="icon" title="Activity" aria-pressed={panel === "activity"} onClick={() => toggle("activity")}><Activity/></button>
+          {!panel && <><button className="icon" title="Activity" aria-pressed={panel === "activity"} onClick={() => toggle("activity")}><Activity/></button>
           <button className="icon" title={t("bar.browser")} aria-pressed={panel === "browser"} onClick={() => toggle("browser")}><Globe/></button>
           <button className="icon" title={t("bar.documents")} aria-pressed={panel === "pdf"} onClick={() => toggle("pdf")}><File/></button>
           <button className="icon" title={t("bar.artifacts")} aria-pressed={panel === "artifact"} onClick={() => toggle("artifact")}><PanelsTopLeft/></button>
           <button className="icon" title={panel === "reports" ? t("bar.hideReportArtifacts") : t("bar.showReportArtifacts")} aria-pressed={panel === "reports"} onClick={() => toggle("reports")}><Layers/></button>
-          {selectedPanel && panelHidden && <button className="icon" title={t("bar.showSidePanel")}
-            onClick={() => dock.select(selectedPanel)}><PanelRight/></button>}
-          <button className="icon" title={t("bar.providerSettings")} onClick={() => setSettings("providers")}><SlidersHorizontal/></button>
+          <button className="icon" title={t("bar.providerSettings")} onClick={() => setSettings("providers")}><SlidersHorizontal/></button></>}
+          <ShareButton bridge={bridge} report={active} thread={page === "chat" ? chats.thread : undefined} draft={page === "chat" ? chats.draft : ""}/>
+          <button className="icon panelAction" title={t("nav.tasks")} aria-pressed={panel === "tasks"} onClick={() => toggle("tasks")}>
+            <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1" fill="none" strokeLinecap="round" aria-hidden>
+              <circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M9 4.5h5M9 11.5h5"/>
+            </svg>
+          </button>
+          {!panel && <button className="icon panelAction" title={t("bar.showSidePanel")} onClick={showPanel}><PanelRight/></button>}
         </div>
-        <div className="workspaceBody">
         {!settings && <main key={page + (page === "reports" ? (current || filter) + detailId : page === "history" ? historyProject : "")}>
           {page === "chat" ? <Conversation bridge={bridge} connectModel={connectModel} key={chats.thread?.id || "new" + newChatId} chats={chats} models={models} loading={loading}
             reports={saved} openFinding={(turnId, title) => dock.view({ kind: "reports", turnId, title })}
-            selection={chatSelection || models.find(m => m.provider === "claude" || m.provider === "codex")?.id || sponsored.find(m => models.includes(m))?.id || ""}
+            selection={selectedModel}
             select={id => { setChatSelection(id); localStorage.setItem("chatModel", id); }}
             settings={setSettings} view={view} vault={() => navigate("vault")} edit={setEditing} newChat={() => chat(undefined, chats.projectId)}
             report={summary => { create({ ...draft(), projectId: chats.projectId, threadId: chats.currentId, title: chats.thread?.title || "", summary }); view({kind:"reports"}); }}/> :
@@ -418,6 +431,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
             })}
           </div></div>}
         </main>}
+        </div>
         {!!panels.length && <SidePanel key={chats.currentId} dock={dock} active={settings ? undefined : dock.active?.id}
           tabs={panels.map(tab => {
             const source = tab.kind === "artifact" ? artifacts.find(item => item.id === tab.turnId) : undefined;
@@ -428,7 +442,15 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
               context: tab.kind === "activity" ? chats.thread?.title : tab.kind === "tasks" ? contextProject?.name || t("panel.personal") :
                 tab.kind === "reports" ? (tab.turnId?.startsWith("chat:") ? chats.thread?.title : contextProject?.name || t("nav.allReports")) : undefined,
               content: <TabState id={tab.id} visible={visible} key={tab.turnId ?? tab.id} identity={tab.turnId}>
-                {tab.kind === "activity" ? <SessionActivity thread={chats.thread}
+                {tab.kind === "new" ? <PanelLauncher dock={dock} tab={tab} visible={visible} scope={folderScope}
+                  threadId={chats.currentId} thread={chats.thread} artifacts={artifacts}/> :
+                  tab.kind === "page" || tab.kind === "file" ? <PanelPage readOnly={tab.kind === "file"} bridge={bridge}
+                    rename={title => dock.edit(tab.id, { title })} attach={attach}/> :
+                  tab.kind === "changes" ? <PanelChanges bridge={bridge} thread={chats.thread} visible={visible}
+                    scope={folderScope} threadId={chats.currentId}/> :
+                  tab.kind === "sideChat" ? <PanelChat bridge={bridge} models={models} selected={chats.thread?.modelId ?? selectedModel}
+                    settings={() => setSettings("providers")} attach={attach}/> :
+                  tab.kind === "activity" ? <SessionActivity thread={chats.thread}
                   reveal={reveal?.tab === tab.id ? reveal.turn : undefined} onReveal={() => setReveal(undefined)}
                   open={id => {
                     if (page !== "chat") navigate("chat");
@@ -448,7 +470,6 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
               </TabState>,
             };
           })}/>}
-        </div>
       </div>
     </div>
     </ModelRankings>

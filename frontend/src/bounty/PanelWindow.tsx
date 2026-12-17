@@ -39,8 +39,10 @@ export function PanelWindow({ id, label, icon, dock, rect, className, tabId, chi
   const cancel = useRef<(() => void) | undefined>(undefined);
   const detached = !!floating;
   useLayoutEffect(() => {
-    const slot = holder.current!;
     surface.className = "panelContent " + className;
+  }, [surface, className]);
+  useLayoutEffect(() => {
+    const slot = holder.current!;
     if (!floating) {
       slot.append(surface);
       setHeader(undefined);
@@ -78,7 +80,7 @@ export function PanelWindow({ id, label, icon, dock, rect, className, tabId, chi
       slot.append(surface);
       void dock.bridge.panelWindow(tabId, "release");
     };
-  }, [detached, tabId, surface, className, dock.bridge]);
+  }, [detached, tabId, surface, dock.bridge]);
   useLayoutEffect(() => {
     if (header) header.ownerDocument.title = label + " — Martyn";
   }, [header, label]);
