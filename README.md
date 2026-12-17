@@ -8,11 +8,32 @@
 
 **A local-first AI desktop app for multi-model chat, linked notes, and Markdown reports.**
 
-[Desktop demo](#desktop-demo) · [Features](#features) · [Model providers](#supported-model-providers) · [Quick start](#quick-start) · [FAQ](#faq)
+[Download](#download) · [Desktop demo](#desktop-demo) · [Features](#features) · [Model providers](#supported-model-providers) · [Quick start](#quick-start) · [FAQ](#faq)
 
 </div>
 
-Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one Electron workspace for macOS and Windows. Keep a conversation beside its source documents, compare model responses, and turn the result into an editable brief. Use an existing CLI login or bring your own API key (BYOK).
+Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one Electron workspace for macOS, Windows and Linux. Keep a conversation beside its source documents, compare model responses, and turn the result into an editable brief. Use an existing CLI login or bring your own API key (BYOK).
+
+## Download
+
+[Latest GitHub release](https://github.com/Eldergenix/Martyn/releases/latest) · [SHA-256 checksums](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)
+
+| Platform | Download |
+| --- | --- |
+| Mac with Apple silicon (M series) | [Disk image · arm64](https://github.com/Eldergenix/Martyn/releases/latest/download/Martyn-macOS-arm64.dmg) |
+| Mac with Intel processor | [Disk image · x64](https://github.com/Eldergenix/Martyn/releases/latest/download/Martyn-macOS-x64.dmg) |
+| Windows · x64 | [Installer](https://github.com/Eldergenix/Martyn/releases/latest/download/Martyn-Windows-x64.exe) |
+| Linux · x64 | [AppImage](https://github.com/Eldergenix/Martyn/releases/latest/download/Martyn-Linux-x64.AppImage) · [Debian / Ubuntu](https://github.com/Eldergenix/Martyn/releases/latest/download/Martyn-Linux-x64.deb) |
+
+Open the disk image and drag Martyn into Applications on macOS. Run the installer on Windows.
+On Linux, install the Debian package or mark the AppImage executable and open it.
+The macOS builds are ad hoc signed and lack Apple notarization. The Windows installer is unsigned.
+Your operating system may warn you or prevent launch.
+
+The downloadable research workspace includes chat, projects, the knowledge graph, document panels and reports.
+Connect Claude Code, Codex, OpenRouter, Hugging Face, a supported AI gateway or a custom endpoint.
+The broader source guide below also covers developer integrations excluded from downloads, including
+testing tools, model modification, specialist providers, desktop control and sandbox execution.
 
 **Building from source?** Check the [requirements](#requirements) first. The build depends on two local Praxa SDKs that aren’t included in this repository.
 

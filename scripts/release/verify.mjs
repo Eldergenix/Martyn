@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { _electron as electron } from "playwright-core";
+
+// Exercise the signed/packaged app and its actual preload, without credentials or live model calls.
+export async function verify(executablePath, version) {
+  const client = await electron.launch({ executablePath, chromiumSandbox: true, timeout: 60000 });
+  try {
+    const page = await client.firstWindow();
+    page.setDefaultTimeout(20000);
+    const meta = await client.evaluate(({ app }) => [app.isPackaged, app.getVersion(), process.platform, process.arch]);
+    assert.deepEqual(meta, [true, version, process.platform, process.arch]);
+    await page.locator('[data-slot="chat-input"]').waitFor();
+    assert.equal((await page.locator("aside .identity").first().innerText()).trim(), "Martyn");
+    const bridge = await page.evaluate(() => Object.keys(window.nullwright));
+    for (const key of ["chat", "connections", "importVault", "exportMarkdown"]) assert(bridge.includes(key), key);
+    assert(!bridge.some(key => /artex|obliterat|sandboxKeys|agentActivity|agentControl/i.test(key)));
+    await page.locator("aside nav").last().locator("button").last().click();
+    await page.locator(".settings .settingsPage h1").first().waitFor();
+    await page.locator(".settings .back").click();
+    await page.locator('[data-slot="chat-input"]').waitFor();
+    console.log("Verified Martyn", meta, "composer, workspace bridge and Settings round trip");
+  } finally {
+    await client.close();
+  }
+}

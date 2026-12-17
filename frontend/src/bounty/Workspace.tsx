@@ -280,7 +280,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     } catch (err) { setError(message(err)); }
   }
   return <div className={"nw " + bridge.platform}>
-    <AgentActivityBar bridge={bridge}/>
+    {!process.env.MARTYN_RESEARCH && <AgentActivityBar bridge={bridge}/>}
     <ModelRankings bridge={bridge}>
     <input hidden type="file" ref={picker} accept=".md,.markdown" onChange={e => {
       const file = e.target.files?.[0]; e.target.value = ""; if (file) void load(file);
@@ -310,7 +310,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>
           <button aria-pressed={panel === "tasks"} onClick={() => toggle("tasks")}><ListChecks/>{t("nav.tasks")}</button>
           <button aria-current={page === "vault" ? "page" : undefined} onClick={() => navigate("vault")}><Network/>{t("nav.vault")}</button>
-          <button aria-current={page === "artex" ? "page" : undefined} onClick={() => navigate("artex")}><Crosshair/>{t("nav.artex")}</button>
+          {!process.env.MARTYN_RESEARCH && <button aria-current={page === "artex" ? "page" : undefined} onClick={() => navigate("artex")}><Crosshair/>{t("nav.artex")}</button>}
           <button aria-current={page === "history" && !historyProject ? "page" : undefined} onClick={() => history()}><History/>{t("nav.history")}</button>
         </nav>
         <div className="sideScroll">
@@ -376,7 +376,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
             settings={setSettings} view={view} vault={() => navigate("vault")} edit={setEditing} newChat={() => chat(undefined, chats.projectId)}
             report={summary => { create({ ...draft(), projectId: chats.projectId, title: chats.thread?.title || "", summary }); view({kind:"reports"}); }}/> :
           page === "vault" ? <Vault bridge={bridge} attach={attach}/> :
-          page === "artex" ? <Artex bridge={bridge} attach={attach}/> :
+          !process.env.MARTYN_RESEARCH && page === "artex" ? <Artex bridge={bridge} attach={attach}/> :
           page === "history" ? <ChatHistory chats={chats} project={contextProject} open={chat} create={() => chat(undefined, historyProject)} edit={setEditing}/> :
           active ? <Editor connectModel={connectModel} projects={chats.projects} report={active} bridge={bridge} selection={selection} select={id => { setSelection(id); localStorage.setItem("model", id); }}
             models={models} settings={setSettings} update={changes => setReports(old =>
