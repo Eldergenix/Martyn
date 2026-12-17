@@ -33,7 +33,7 @@ En Mac, abre la imagen de disco y arrastra Martyn a la carpeta Aplicaciones. En 
 
 **Antes de instalar Martyn**
 
-Las dos versiones de Martyn 0.18.1 para Mac están firmadas con Developer ID y notarizadas por Apple. El instalador de Windows no está firmado y puede mostrar una advertencia. [Comprueba las sumas de verificación SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Las dos versiones de Martyn 0.18.2 para Mac están firmadas con Developer ID y notarizadas por Apple. El instalador de Windows no está firmado y puede mostrar una advertencia. [Comprueba las sumas de verificación SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Tu primer proyecto
 
@@ -65,6 +65,8 @@ Las dos versiones de Martyn 0.18.1 para Mac están firmadas con Developer ID y n
 
 Tus notas, chats e informes se guardan en tu perfil local. Puedes trabajar en tus notas e informes sin tener una cuenta con un proveedor de modelos. Martyn no incluye claves de API. Un modelo remoto puede recibir mensajes recientes, la memoria del proyecto, archivos adjuntos y fragmentos seleccionados. Los catálogos, las búsquedas bibliográficas y los conectores remotos también usan la red.
 
-Esta guía corresponde a la edición de investigación disponible para descargar. Esta edición no incluye las pruebas de seguridad automatizadas, los proveedores especializados, la modificación de modelos, el control del escritorio y la ejecución en entornos aislados.
+En Ajustes puedes autorizar el cálculo de estadísticas en un entorno aislado.
+
+Esta guía corresponde a la edición de investigación disponible para descargar. Esta edición no incluye las pruebas de seguridad automatizadas, los proveedores especializados, la modificación de modelos, el control del escritorio y la ejecución de comandos arbitrarios.
 
 [Guía original en inglés](../../README.md) · [Informar de un problema de seguridad](../../SECURITY.md) · [Avisos del proyecto](../../NOTICE.md)

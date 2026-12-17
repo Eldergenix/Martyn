@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Archive, ArchiveRestore, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardList, FilePlus2, FileText, Folder, FolderPlus, ListFilter,
-  Network, Paperclip, Pencil, Pin, Plug, Puzzle, Search, ShieldCheck,
+  ArrowDown, BookOpen, Check, ChevronLeft, ChevronRight,
+  ClipboardList, FilePlus2, FileText,
+  Network, Paperclip, Pencil, Plug, Puzzle, Search, ShieldCheck,
   Slash, Users, X, Workflow,
 } from "lucide-react";
 import { chatProviders, names, summaryLimit, turnLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
 import { prepareSkillSearch, useSkills, type Skill } from "../extensions/skills";
 import { loadNotes, noteExcerpt, provenance, type Note } from "../vault/store";
+import { ThreadMenu } from "./ThreadMenu";
+import { LatestPull } from "./GitReview";
+import { PullMark, ThreadCues } from "./ThreadMarks";
 import { ComposerMenu } from "./ComposerMenu";
 import { Composer } from "./Composer";
 import { visibleModels } from "../models/selection";
 import { ModelPicker, type ConnectModel } from "../ModelPicker";
 import type { SettingsSection } from "../Settings";
 import type { Panel } from "../Workspace";
-import { message } from "../reports";
+import { message, type Report } from "../reports";
 import type { Chats } from "./useChats";
 import type { Editing } from "./Management";
 import type { Permission, Turn } from "./history";
@@ -23,13 +26,17 @@ import { Answer } from "./Answer";
 import { Review } from "./Review";
 import { ChromeMark } from "../brand/ChromeMark";
 import { useI18n, type MessageKey } from "../i18n";
+import { ComposerFooter } from "./ComposerFooter";
+import { FindingSelection } from "./FindingSelection";
+import { markText } from "./findings";
 
 type Props = {
+  reports: Report[]; openFinding(id: string, title: string): void;
   bridge: NullwrightBridge; connectModel: ConnectModel; chats: Chats; models: Model[]; selection: string; select: (id: string) => void;
   settings: (section:SettingsSection) => void; edit: (e: Editing) => void; report: (summary: string) => void;
   loading: boolean; newChat: () => void; view:(panel:Panel)=>void; vault:()=>void;
 };
-type Menu = "plus"|"commands"|"project"|"permission"|"thread"|"help"|"notes";
+type Menu = "plus"|"commands"|"permission"|"help"|"notes";
 type Feature = "Research"|"Council"|"Artifact"|"Swarm";
 const modeKey: Record<Permission, "mode.manual"|"mode.acceptEdits"|"mode.plan"> = { Manual: "mode.manual", "Accept edits": "mode.acceptEdits", Plan: "mode.plan" };
 const modes: [Permission,typeof Pencil][] = [["Manual",ShieldCheck], ["Accept edits",Pencil], ["Plan",ClipboardList]];
@@ -46,7 +53,7 @@ const commands = [
 const features = { Research: Search, Artifact: FilePlus2, Council: Users, Swarm: Workflow };
 const actions = Object.keys(features) as Feature[];
 
-export function Conversation({ chats, bridge, connectModel, models, selection, select, settings, edit, report, loading, newChat, view, vault }:Props) {
+export function Conversation({ chats, bridge, connectModel, models, selection, select, settings, edit, report, reports, openFinding, loading, newChat, view, vault }:Props) {
   const { thread, project, draft, permission } = chats;
   const { t } = useI18n();
   const selectedId = thread?.modelId ?? selection;
@@ -57,6 +64,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const input = useRef<HTMLTextAreaElement>(null);
   const attachment = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [menu, setMenu] = useState<Menu>();
@@ -65,7 +73,11 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const [review,setReview] = useState<RequestOptions>();
   const [notes,setNotes] = useState<Note[]>([]);
   const [index,setIndex] = useState(0);
-  const [full,setFull] = useState(() => localStorage.getItem("detail") === "full");
+  const full = thread?.fullActivity ?? localStorage.getItem("detail") === "full";
+  useEffect(() => {
+    if (!thread?.pr || Date.now() - thread.pr.checkedAt < 5 * 60_000) return;
+    void chats.refreshPR(thread).catch(() => setNotice("Couldn’t refresh GitHub. Showing the last saved PR status."));
+  }, [thread?.id, thread?.pr?.url]);
   const pending = thread?.turns.at(-1);
   const busy = pending?.status === "pending";
   const skills = useSkills();
@@ -149,12 +161,16 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     // Late chart renders and split-panel resizing change the transcript's height.
     // Keep following the end unless the reader has scrolled back.
     let follow = true;
-    const track = () => { follow = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 28; };
+    const track = () => {
+      follow = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 28;
+      setAway(!follow);
+    };
     const resize = new ResizeObserver(() => { if (follow) pane.scrollTop = pane.scrollHeight; });
     resize.observe(pane.firstElementChild);
     resize.observe(pane);
     pane.addEventListener("scroll", track);
     pane.scrollTop = pane.scrollHeight;
+    track();
     return () => { resize.disconnect(); pane.removeEventListener("scroll", track); };
   }, [thread?.id, thread?.turns.length]);
   useEffect(() => {
@@ -172,7 +188,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
         else return;
       } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") show("permission");
       else if ((e.metaKey || e.ctrlKey) && e.key === "/") show("help");
-      else if (e.ctrlKey && e.key === "o") setFull(v=>!v);
+      else if (thread && e.ctrlKey && e.key === "o") chats.update(thread.id, { fullActivity: !full });
       else return;
       e.preventDefault();
     };
@@ -224,24 +240,28 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if (!thread?.archived && !review && !dock.current?.querySelector("[data-voice-busy]")) void attach(Array.from(e.dataTransfer.files));}}>
     {thread && <>
       <header className="threadHead">
-        <button className="threadName nwTrigger" aria-expanded={menu === "thread"} onClick={() => show("thread")}><span>{thread.title}</span><ChevronDown/></button>
-        {menu === "thread" && <div className="nwPop threadPop">
-          <button onClick={() => { setMenu(undefined); edit({type:"rename",thread}); }}><Pencil/>{t("chat.rename")}</button>
-          <button onClick={() => { setMenu(undefined); setFull(!full); }}><ListFilter/>{full ? t("chat.normalView") : t("chat.fullActivity")}<kbd>⌃O</kbd></button>
-          <button onClick={() => { setMenu(undefined); view({kind:"artifact"}); }}><FileText/>{t("chat.chatArtifacts")}</button>
-          <button onClick={() => { setMenu(undefined); view({kind:"activity"}); }}><ListFilter/>Session activity</button>
-        </div>}
-        <span className="spacer"/>
-        <button className="icon" title={thread.pinned ? t("chat.unpin") : t("chat.pin")} aria-pressed={thread.pinned} onClick={()=>chats.update(thread.id,{pinned:!thread.pinned})}><Pin/></button>
-        <button className="icon" title={thread.archived ? t("chat.restore") : t("chat.archive")} onClick={()=>chats.update(thread.id,{archived:!thread.archived})}>
-          {thread.archived ? <ArchiveRestore/> : <Archive/>}
-        </button>
+        <button className="threadName" aria-label={thread.title + ", " + t("chat.rename")} onClick={() => edit({ type: "rename", thread })}><span>{thread.title}</span></button>
+        <ThreadMenu thread={thread} chats={chats} edit={edit} open={chats.open} view={view} bridge={bridge}/>
+        <ThreadCues thread={thread} parent={chats.threads.find(row => row.id === thread.parentId)}/>
+        {thread.pr && <button className="threadLink" aria-label="Open PR" onClick={() => {
+          void bridge.openPullRequest(thread.pr!.url).catch(err => setNotice(message(err)));
+        }}><PullMark pr={thread.pr}/>#{thread.pr.number}</button>}
       </header>
       <div className="scroll" ref={scroll}>
-        <div className="transcript">{thread.turns.map(t => <Answer key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}/>)}</div>
+        {!thread.archived && <FindingSelection add={(turnId, text) => {
+          const { id, title, note } = markText(thread, turnId, text, reports);
+          if (note) chats.update(thread.id, { findingNotes: [...thread.findingNotes ?? [], note] });
+          openFinding(id, title);
+        }}/>}
+        <div className="transcript">
+          {thread.turns.map(t => <Answer key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}/>)}
+          {thread.pr && <LatestPull key={thread.id + thread.pr.url} pr={thread.pr} bridge={bridge}/>}
+        </div>
       </div>
     </>}
     <div className="chatDock" ref={dock}>
+      {thread && away && !review && !menu && <button className="toLatest" aria-label="Scroll to bottom"
+        onClick={() => { const pane = scroll.current; if (pane) pane.scrollTop = pane.scrollHeight; }}><ArrowDown/></button>}
       {!thread && !review && <div className="chatWelcome"><ChromeMark className="chatMark"/><h1>{t("chat.welcome")}</h1></div>}
       {thread?.archived ? <div className="actions archiveHint">{t("chat.archived")}<span className="spacer"/>
         <button className="secondary" onClick={() => chats.update(thread.id,{archived:false})}>{t("chat.restore")}</button>
@@ -264,7 +284,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
               {feature && <button type="button" onClick={()=>setFeature(undefined)}>{t(featureKey[feature])}<X/></button>}
               {skill && <button type="button" onClick={()=>setSkillName("")}>/{skill.name}<X/></button>}
             </div>}>
-            <textarea ref={input} autoFocus rows={1} aria-label={t("chat.message")} placeholder={proofreading ? t("chat.placeholderProofread") : thread ? t("chat.placeholderReply") : t("chat.placeholderNew")}
+            <textarea ref={input} autoFocus rows={1} readOnly={!chats.ready} aria-label={t("chat.message")} placeholder={proofreading ? t("chat.placeholderProofread") : thread ? t("chat.placeholderReply") : t("chat.placeholderNew")}
               value={draft} onChange={e=>change(e.target.value)} onKeyDown={e=>{
                 if (e.nativeEvent.isComposing || e.shiftKey) return;
                 const size = menu === "notes" ? choices.length : menu === "commands" ? matches.length : 0;
@@ -334,25 +354,21 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
             </>}
           </div>}
         </div>
-        <div className="projectLine" inert={!!review}>
-          <div className="projectPicker">
-            <button className="subtle nwTrigger" aria-expanded={menu==="project"} onClick={()=>show("project")}><Folder/><span>{project?.name ?? t("chat.noProject")}</span><ChevronDown/></button>
-            {menu==="project" && <div className="folderMenu nwPop">
-              <button onClick={()=>{chats.chooseProject("");setMenu(undefined);}}><Folder/>{t("chat.noProject")}</button>
-              {chats.projects.map(p=><button key={p.id} onClick={()=>{chats.chooseProject(p.id);setMenu(undefined);}}><Folder/><span>{p.name}</span>{p.id===chats.projectId && <Check/>}</button>)}
-              <button onClick={()=>{setMenu(undefined);edit({type:"project"});}}><FolderPlus/>{t("nav.newProject")}</button>
-            </div>}
-          </div>
-          {project && <button className="icon" title={t("chat.editMemory")} onClick={projectSettings}><Pencil/></button>}
-          {permission !== "Manual" && <button className="subtle nwTrigger modeButton" title={t("chat.permissionMode")} onClick={()=>show("permission")}>
-            {permission === "Plan" ? <ClipboardList/> : <Pencil/>}{t(modeKey[permission])}
-          </button>}
-          <span className="spacer"/>
-          {draft.length > limit ? <small role="alert">{t("chat.limit", { count: limit.toLocaleString() })}</small> :
-            proofreading ? <small role="status">{t("chat.proofreadingOnly")}</small> :
-            !model ? loading ? <small>{t("chat.loadingModels")}</small> : <button className="subtle" onClick={openModels}>{options.length ? t("chat.selectModel") : t("chat.connectProvider")}</button> :
-            model.source === "sponsored" ? <small>{t("chat.sharedVia", { provider: names[model.provider] })}</small> :
-            project?.notes ? <small>{t("chat.memoryShared", { provider: names[model.provider] })}</small> : null}
+        <div inert={!!review}>
+          <ComposerFooter key={chats.currentId + ":" + chats.projectId} chats={chats} bridge={bridge} model={model}
+            reports={reports} openFinding={openFinding}
+            request={review ?? { permission, kind: permission === "Plan" ? "Plan" : feature || "Chat", sources: [], council: [], ...(skill && { skill }) }}
+            attach={attach} addFiles={() => attachment.current?.click()} newProject={() => edit({type:"project", ...(thread && {move:thread})})} editProject={projectSettings}>
+            {permission !== "Manual" && <button className="subtle nwTrigger modeButton" title={t("chat.permissionMode")} onClick={()=>show("permission")}>
+              {permission === "Plan" ? <ClipboardList/> : <Pencil/>}{t(modeKey[permission])}
+            </button>}
+            <span className="spacer"/>
+            {draft.length > limit ? <small role="alert">{t("chat.limit", { count: limit.toLocaleString() })}</small> :
+              proofreading ? <small role="status">{t("chat.proofreadingOnly")}</small> :
+              !model ? loading ? <small>{t("chat.loadingModels")}</small> : <button className="subtle" onClick={openModels}>{options.length ? t("chat.selectModel") : t("chat.connectProvider")}</button> :
+              model.source === "sponsored" ? <small>{t("chat.sharedVia", { provider: names[model.provider] })}</small> :
+              project?.notes ? <small>{t("chat.memoryShared", { provider: names[model.provider] })}</small> : null}
+          </ComposerFooter>
         </div>
         {notice && <p role="alert">{notice}</p>}
         {!thread && !review && !proofreading && localStorage.getItem("suggestions")!=="off" && <div className="chatPrompts">

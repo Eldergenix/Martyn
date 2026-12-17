@@ -1,5 +1,5 @@
 /* Conversation and the activity tab use the same metrics, even in a detached pane. */
-.nw .conversation:not(.fresh), .nw .sessionActivity {
+.nw .conversation:not(.fresh), .nw .sessionActivity, .nw .taskBody {
   --activity-muted: light-dark(#686862,#9b9b9b);
   --activity-line: light-dark(#00000012,#ffffff10);
   --activity-text: light-dark(#22221f,#efefef);
@@ -7,7 +7,10 @@
   font-family: var(--activity-face);
 }
 html[data-theme=dark] .nw main:has(> .conversation:not(.fresh)) { background: #191919; }
-.nw .transcript { width: min(100% - 34px, 740px); padding: 20px 0 24px; color: var(--activity-text); }
+.nw .transcript {
+  width: min(100% - 34px, 740px); color: var(--activity-text);
+  padding-block: calc(20px + var(--header-overlap, 0px)) calc(24px + var(--dock-overlap, 0px));
+}
 .nw .chatAnswer { min-width: 0; scroll-margin: 28px; }
 .nw .chatAnswer + .chatAnswer { margin-top: 6px; }
 .nw .chatAnswer .promptBubble {
@@ -50,7 +53,7 @@ html[data-theme=dark] .nw main:has(> .conversation:not(.fresh)) { background: #1
 .nw .turnOrb { flex: none; pointer-events: none; }
 .nw .turnProgress .turnOrb { margin-inline-end: 7px; }
 .nw .chatAnswer .turnProgress:hover { color: var(--fg); background: transparent; }
-.nw .turnProgress > svg, .nw .childThreads svg, .nw .sessionActivity button > svg:last-child {
+.nw .turnProgress > svg, .nw .childThreads summary > svg, .nw .sessionActivity button > svg:last-child {
   width: 13px; height: 13px; transition: transform .15s;
 }
 .nw .turnProgress:is([data-state=failed],[data-state=review]) { color: light-dark(#ba4239,#ff8585); }
@@ -71,16 +74,16 @@ html[data-theme=dark] .nw main:has(> .conversation:not(.fresh)) { background: #1
 .nw .stepList li > :first-child { margin-top: 3px; flex: none; display: grid; place-content: center; width: 14px; height: 14px; }
 .nw .stepList li > span { border-radius: 50%; background: var(--activity-muted); }
 .nw .stepList li > span svg { width: 10px; height: 10px; stroke-width: 3.3; color: var(--bg); }
-.nw .chatAnswer .nwGenerated label input {
+.nw :is(.chatAnswer .nwGenerated, .taskBody .taskChecklist, .taskBody .taskRow) label input {
   appearance: none; display: grid; place-content: center; margin: 3px 0; border-radius: 50%;
   border: 1.5px solid var(--activity-muted); width: 14px; height: 14px; padding: 0;
 }
-.nw .chatAnswer .nwGenerated input:checked { background: var(--activity-muted); }
-.nw .chatAnswer .nwGenerated input:checked::after {
+.nw :is(.chatAnswer .nwGenerated, .taskBody .taskChecklist, .taskBody .taskRow) input:checked { background: var(--activity-muted); }
+.nw :is(.chatAnswer .nwGenerated, .taskBody .taskChecklist, .taskBody .taskRow) input:checked::after {
   content: ""; width: 4px; height: 7px; transform: translateY(-1px) rotate(40deg);
   border: solid var(--bg); border-width: 0 1.5px 1.5px 0;
 }
-.nw .chatAnswer .nwGenerated input:checked + span { text-decoration: none; color: var(--activity-muted); }
+.nw :is(.chatAnswer .nwGenerated, .taskBody .taskChecklist, .taskBody .taskRow) input:checked + span { text-decoration: none; color: var(--activity-muted); }
 .nw .childThreads { margin-block: 8px 16px; font: 400 13px/19px var(--activity-face); color: var(--activity-muted); }
 .nw .childThreads :is(summary,.childRunning) { list-style: none; gap: 6px; display: flex; align-items: center; padding: 2px 0; }
 .nw .childThreads summary { cursor: pointer; }
@@ -97,7 +100,7 @@ html[data-theme=dark] .nw main:has(> .conversation:not(.fresh)) { background: #1
 .nw .childThreads details > :is(p,.responseText) { padding: 5px 0 8px 18px; overflow-wrap: anywhere; user-select: text; }
 .nw .childThreads details > p { white-space: pre-wrap; }
 .nw .childThreads details > .responseText { font: 400 13px/19px var(--activity-face); }
-.nw .childThreads details[open] svg, .nw .sessionActivity h3 [aria-expanded=true] > svg,
+.nw .childThreads details[open] > summary > svg, .nw .sessionActivity h3 [aria-expanded=true] > svg,
 .nw .sessionActivity .sessionLine[aria-expanded=true] > svg:last-child { transform: rotate(90deg); }
 .nw .childThreads summary:hover { color: var(--fg); }
 .nw button.outputPreview {
@@ -144,3 +147,32 @@ html[data-theme=dark] .nw main:has(> .conversation:not(.fresh)) { background: #1
 @media (prefers-reduced-motion: reduce) {
   .nw .childDots i, .nw .stepList svg { animation: none; }
 }
+
+.nw .previewExcerpt { display: block; white-space: normal; margin-top: 3px; }
+.nw .previewExcerpt :is(p,ul,ol,h1,h2,h3,pre,table) { margin: 2px 0; padding: 0; font: inherit; color: inherit; }
+.nw .previewExcerpt :is(th,td) { font: inherit; padding: 1px 2px; border-bottom: 1px solid var(--stroke); }
+.nw .previewExcerpt :is(h2,h3,th) { font-weight: bold; }
+.nw .previewExcerpt table { width: 100%; border-collapse: collapse; }
+.nw .replyActions .icon { width: 25px; padding: 0; }
+.nw .replyActions .icon svg { width: 15px; height: 15px; }
+.nw .replyActions [aria-expanded=true] svg { transform: rotate(90deg); }
+.nw .replyActions .replyFeedback { font-size: 12px; }
+.nw .chatDock .toLatest {
+  position: absolute; left: 50%; inset-block-start: -30px; transform: translateX(-50%); border-radius: 50%;
+  width: 32px; height: 32px; display: grid; place-items: center; color: var(--fg); padding: 0;
+  background: var(--surface); border: 1px solid var(--stroke); box-shadow: 0 2px 10px #0002;
+}
+.nw .chatDock .toLatest:hover { background: var(--fill); }
+.nw .responseText .codeBlock {
+  overflow: hidden; margin: 10px 0; border: 1px solid var(--line); border-radius: 12px;
+  background: light-dark(#f8f8f7,#202020);
+}
+.nw .codeBlock .codeBar {
+  display: flex; padding: 4px 7px 0 14px; justify-content: space-between; align-items: center;
+  min-height: 31px; color: var(--muted); font: 12px/18px var(--activity-face, sans-serif);
+}
+.nw .codeBar > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw .codeBar .icon { width: 26px; height: 26px; }
+.nw .codeBar .icon svg { width: 15px; height: 15px; }
+.nw .chatAnswer .responseText .codeBlock pre { margin: 0; padding: 5px 14px 12px; background: none; border-radius: 0; }
+.nw .chatAnswer .responseText .codeBlock code { font: 13px/20px ui-monospace,monospace; }

@@ -12,10 +12,17 @@ export async function verify(executablePath, version) {
     await page.locator('[data-slot="chat-input"]').waitFor();
     assert.equal((await page.locator("aside .identity").first().innerText()).trim(), "Martyn");
     const bridge = await page.evaluate(() => Object.keys(window.nullwright));
-    for (const key of ["chat", "connections", "importVault", "exportMarkdown"]) assert(bridge.includes(key), key);
-    assert(!bridge.some(key => /artex|obliterat|sandboxKeys|agentActivity|agentControl/i.test(key)));
+    for (const key of ["chat", "connections", "importVault", "exportMarkdown", "sandboxKeys", "sandboxSample",
+      "approvalGrants", "revokeApproval", "chatFolder", "branchFiles", "pullRequest", "pullChanges"]) assert(bridge.includes(key), key);
+    assert(!bridge.some(key => /artex|obliterat|sandbox(?!Keys$|Sample$)|agentActivity|agentControl/i.test(key)));
     await page.locator("aside nav").last().locator("button").last().click();
     await page.locator(".settings .settingsPage h1").first().waitFor();
+    await page.getByRole("button", { name: "Sandboxes", exact: true }).click();
+    await page.getByRole("button", { name: "Add key for E2B" }).click();
+    await page.locator('.settings input[name="secret"][type="password"]').waitFor();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("button", { name: "Permissions", exact: true }).click();
+    await page.locator(".settings .grantRow, .settings .group .row").first().waitFor();
     await page.locator(".settings .back").click();
     await page.locator('[data-slot="chat-input"]').waitFor();
     console.log("Verified Martyn", meta, "composer, workspace bridge and Settings round trip");

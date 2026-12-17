@@ -33,7 +33,7 @@ Lass den Chat neben einer PDF-Datei oder einer Tabelle geöffnet. Prüfe eine Qu
 
 **Vor der Installation**
 
-Beide Mac-Versionen von Martyn 0.18.1 sind mit einer Developer ID signiert und von Apple notarisiert. Das Windows-Installationsprogramm ist unsigniert und kann eine Warnung auslösen. [SHA-256-Prüfsummen überprüfen](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Beide Mac-Versionen von Martyn 0.18.2 sind mit einer Developer ID signiert und von Apple notarisiert. Das Windows-Installationsprogramm ist unsigniert und kann eine Warnung auslösen. [SHA-256-Prüfsummen überprüfen](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Dein erstes Projekt
 
@@ -65,6 +65,8 @@ Beide Mac-Versionen von Martyn 0.18.1 sind mit einer Developer ID signiert und v
 
 Martyn speichert Notizen, Chats und Berichte lokal in deinem Profil. Du kannst auch ohne Konto bei einem Modellanbieter an Notizen und Berichten arbeiten. API-Schlüssel sind nicht enthalten. Ein externes Modell kann die letzten Nachrichten, den Inhalt des Projektgedächtnisses, Anhänge und ausgewählte Textstellen erhalten. Auch Kataloge, Literaturrecherchen und externe Konnektoren nutzen das Netzwerk.
 
-Diese Anleitung beschreibt die als Download verfügbare Forschungsversion. Diese Version enthält keine automatisierten Sicherheitstests und keine spezialisierten Anbieter. Sie unterstützt weder das Ändern von Modellen noch die Desktop-Steuerung oder das Ausführen von Code in einer Sandbox.
+In den Einstellungen können Sie eine statistische Auswertung von Zahlen in einer Sandbox genehmigen.
+
+Diese Anleitung beschreibt die als Download verfügbare Forschungsversion. Diese Version enthält keine automatisierten Sicherheitstests und keine spezialisierten Anbieter. Sie unterstützt weder das Ändern von Modellen noch die Desktop-Steuerung oder die Ausführung beliebiger Befehle.
 
 [Englische Originalanleitung](../../README.md) · [Sicherheitsproblem melden](../../SECURITY.md) · [Projekthinweise](../../NOTICE.md)

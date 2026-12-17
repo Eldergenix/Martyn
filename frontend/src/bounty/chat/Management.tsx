@@ -1,10 +1,11 @@
+import { ThreadMark, ThreadCues } from "./ThreadMarks";
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Check, Folder, MessageSquare, Pencil, Pin, Plus, Search, X } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Folder, Pencil, Pin, Plus, Search, X } from "lucide-react";
 import { searchHistory, type Project, type Thread } from "./history";
 import type { Chats } from "./useChats";
 import { useI18n } from "../i18n";
 
-export type Editing = { type: "project"; project?: Project } | { type: "rename"; thread: Thread };
+export type Editing = { type: "project"; project?: Project; move?: Thread } | { type: "rename"; thread: Thread };
 export function EditDialog({ editing, close, chats, created }: { editing: Editing; close: () => void; chats: Chats; created: (id: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const original = editing.type === "project" ? editing.project : undefined;
@@ -22,7 +23,8 @@ export function EditDialog({ editing, close, chats, created }: { editing: Editin
       setSaving(true);
       try { await chats.saveProject({ id, name: name.trim(), notes: notes.trim() }); }
       catch { setSaving(false); setError(t("dialog.saveFailed")); return; }
-      if (!original) created(id);
+      if (editing.move) chats.update(editing.move.id, { projectId: id });
+      else if (!original) created(id);
     }
     close();
   }
@@ -62,10 +64,11 @@ export function ChatHistory({ chats, open, create, edit, project }: HistoryProps
     {!rows.length && <p className="noRows">{query ? t("history.noMatches") : archived ? t("history.noArchived") : t("history.empty")}</p>}
     {rows.map(row => <div className="historyRow" key={row.id}>
       <button className="historyOpen" onClick={() => open(row)}>
-        {row.pinned ? <Pin/> : <MessageSquare/>}
+        <ThreadMark thread={row}/>
         <span><strong>{row.title}</strong>
           <small>{chats.projects.find(p => p.id === row.projectId)?.name ?? t("chat.noProject")} · {new Date(row.updated).toLocaleDateString(locale)} · {plural("history.messages", row.turns.length)}</small>
         </span>
+        <ThreadCues thread={row} parent={chats.threads.find(item => item.id === row.parentId)}/>
       </button>
       <label className="control" title={t("history.moveToProject")}><Folder/><select aria-label={t("history.moveToProject")} value={row.projectId}
         onChange={e => chats.update(row.id, { projectId: e.target.value })}>

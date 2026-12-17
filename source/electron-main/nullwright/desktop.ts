@@ -2,14 +2,16 @@ import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, shell } 
 import { join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFile } from "node:fs/promises";
-import { clouds } from "../../shared/nullwright.js";
+import { clouds, type ChatLine } from "../../shared/nullwright.js";
 import { createPanelWindows } from "./panelWindows.js";
 import { createViewer, exportArtifact } from "./viewer.js";
 import { importVault } from "./vault.js";
+import { pullRequest, pullRequestURL, pullChanges } from "./pullRequest.js";
 import { listResources, readResource } from "./extensions.js";
 import { literature } from "./literature.js";
 import { renderChart } from "./ChartCard.js";
 import { createDictation } from "./dictation.js";
+import { chatFolders } from "./chatFolder.js";
 import { findSkill } from "./skillSearch.js";
 import { sponsoredModels } from "./sponsored.js";
 import { benchmarkRanks, benchmarkDetails } from "./benchmarks.js";
@@ -19,6 +21,7 @@ import { combine, serialized } from "./agentTools.js";
 import { desktopExecutable, desktopTools } from "./desktopControl.js";
 import { ApprovalGrants, gatedConfirm } from "./approvals.js";
 import { createControlOverlay } from "./controlOverlay.js";
+import { analysisTools } from "./sandboxes/analysis.js";
 import { sandboxTools } from "./sandboxes/index.js";
 import { sandboxKeySettings } from "./sandboxCredentials.js";
 import { hfRecipes } from "./hfEndpoints.js";
@@ -35,6 +38,7 @@ export function startNullwright(dist: string) {
   app.setPath("userData", join(app.getPath("appData"), "Nullwright"));
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
   const html = join(dist, "renderer", "index.html");
+  const appIcon = () => join(dist, "icons", nativeTheme.shouldUseDarkColors ? "dark.png" : "light.png");
   const dictation = createDictation(dist);
   const rendererURL = pathToFileURL(html).href;
   let win: BrowserWindow | undefined;
@@ -45,6 +49,7 @@ export function startNullwright(dist: string) {
     if (win) { win.restore(); win.focus(); return; }
     win = new BrowserWindow({
       title: "Martyn", width: 1230, height: 810, minWidth: 820, minHeight: 600,
+      icon: appIcon(),
       // Create an alpha-capable surface before the first macOS vibrancy repaint.
       transparent: process.platform === "darwin",
       backgroundColor: process.platform === "darwin" ? "#00000000" : nativeTheme.shouldUseDarkColors ? "#181818" : "#f5f5f5",
@@ -77,6 +82,12 @@ export function startNullwright(dist: string) {
     void win.loadFile(html);
   }
   void app.whenReady().then(() => {
+    const updateIcon = () => {
+      if (process.platform === "darwin") app.dock?.setIcon(appIcon());
+      else win?.setIcon(appIcon());
+    };
+    updateIcon();
+    nativeTheme.on("updated", updateIcon);
     function handle<T extends unknown[]>(channel: string, action: (...args: T) => unknown) {
       ipcMain.handle("nullwright:" + channel, (event, ...args) => {
         if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
@@ -85,31 +96,36 @@ export function startNullwright(dist: string) {
       });
     }
     // The downloadable workspace has no testing, model modification or computer-control services.
+    const grants = new ApprovalGrants(app.getPath("userData"));
+    const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return "deny";
+      const always = offerAlways && approval.scope
+        ? "\n\nAlways allow skips this question for “" + approval.scope.title + "” in every chat, for every model. " +
+          "You can revoke it in Settings → Permissions."
+        : "";
+      const buttons = offerAlways ? ["Don't allow", "Always allow", approval.label] : ["Don't allow", approval.label];
+      const result = await dialog.showMessageBox(owner, {
+        type: "warning", message: approval.message, detail: approval.detail + always,
+        buttons, defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (owner !== win || owner.isDestroyed()) return "deny";
+      const chosen = buttons[result.response];
+      return chosen === "Always allow" ? "always" : result.response > 0 ? "once" : "deny";
+    }));
+    handle("approvalGrants", () => grants.list());
+    handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
+    handle("sandboxKeys", sandboxKeySettings(app.getPath("userData"), safeStorage));
+    const analysis = { folder: app.getPath("userData"), vault: safeStorage, confirm: confirmAgent };
+    handle("sandboxSample", async (provider: string) => {
+      const tools = analysisTools({ ...analysis, agent: "Martyn" });
+      return tools?.call("sandbox_statistics", { provider, values: [2, 4, 6] }) ?? "Save a supported provider key first.";
+    });
     let store: Providers;
     if (process.env.MARTYN_RESEARCH) {
-      store = new Providers(app.getPath("userData"), safeStorage);
+      store = new Providers(app.getPath("userData"), safeStorage, {},
+        async agent => analysisTools({ ...analysis, agent }));
     } else {
-      // Developer keys from .env.local reach unpackaged builds only. Shipped
-      // builds stay bring-your-own-key.
-      // Agents ask before they start a sandbox or see or control the desktop. "Always allow"
-      // answers are remembered per scope and can be revoked in Settings → Permissions.
-      const grants = new ApprovalGrants(app.getPath("userData"));
-      const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
-        const owner = win;
-        if (!owner || owner.isDestroyed()) return "deny";
-        const always = offerAlways && approval.scope
-          ? "\n\nAlways allow skips this question for “" + approval.scope.title + "” in every chat, for every model. " +
-            "You can revoke it in Settings → Permissions."
-          : "";
-        const buttons = offerAlways ? ["Don't allow", "Always allow", approval.label] : ["Don't allow", approval.label];
-        const result = await dialog.showMessageBox(owner, {
-          type: "warning", message: approval.message, detail: approval.detail + always,
-          buttons, defaultId: 0, cancelId: 0, noLink: true,
-        });
-        if (owner !== win || owner.isDestroyed()) return "deny";
-        const chosen = buttons[result.response];
-        return chosen === "Always allow" ? "always" : result.response > 0 ? "once" : "deny";
-      }));
       // Shows on screen, and in the main window, when a reply sees or controls the desktop.
       const overlay = createControlOverlay(activity => {
         if (win && !win.isDestroyed()) win.webContents.send("nullwright:agentActivity", activity);
@@ -140,7 +156,6 @@ export function startNullwright(dist: string) {
         emit: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:obliteration", run); },
         token: () => store.huggingfaceToken(),
       });
-      handle("sandboxKeys", sandboxKeySettings(app.getPath("userData"), safeStorage));
       const askArtex = async (message: string, detail: string, label: string) => {
         const owner = win;
         if (!owner || owner.isDestroyed()) return false;
@@ -187,8 +202,6 @@ export function startNullwright(dist: string) {
       });
       handle("artexModel", () => artex.model());
       handle("artexSetModel", (draft: ArtexModelDraft) => artex.setModel(draft));
-      handle("approvalGrants", () => grants.list());
-      handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
       handle("stopAgentControl", () => overlay.stop());
       handle("agentActivity", () => overlay.current());
       app.on("before-quit", () => { obliterations.stopAll(); overlay.dispose(); });
@@ -200,6 +213,19 @@ export function startNullwright(dist: string) {
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
     handle("cancelDictation", dictation.cancel);
+    const folders = chatFolders(app.getPath("userData"), async () => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return;
+      const result = await dialog.showOpenDialog(owner, {
+        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
+        message: "Browse local branches and attach selected text files. Your checkout stays unchanged.",
+      });
+      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
+    });
+    handle("chatFolder", folders.folder);
+    handle("branchFiles", folders.files);
+    handle("branchCommits", folders.commits);
+    handle("branchFile", folders.file);
     handle("findSkill", findSkill);
     handle("sponsoredModels", sponsoredModels);
     handle("benchmarkRanks", benchmarkRanks);
@@ -223,6 +249,9 @@ export function startNullwright(dist: string) {
     handle("renderChart", renderChart);
     handle("literature", literature);
     handle("importVault", (repo?: string) => importVault(repo));
+    handle("pullRequest", pullRequest);
+    handle("pullChanges", pullChanges);
+    handle("openPullRequest", (url: string) => shell.openExternal(pullRequestURL(url).url));
     handle("listResources", listResources);
     handle("readResource", readResource);
     handle("viewer", viewer.dispatch);
@@ -244,7 +273,16 @@ export function startNullwright(dist: string) {
     handle("refresh", store.refresh.bind(store));
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", store.chat.bind(store));
+    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean) => {
+      const owner = win;
+      const emit = (name: string, value: unknown) => {
+        if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
+          owner.webContents.send("nullwright:" + name, id, value);
+      };
+      return store.chat(id, model, messages, notes, effort,
+        preview === true ? delta => emit("replyText", delta) : undefined,
+        meter === true ? entry => emit("replyCost", entry) : undefined);
+    });
     handle("stop", store.stop.bind(store));
     handle("proofread", store.proofread.bind(store));
     handle("export", async (filename: string, content: string) => {

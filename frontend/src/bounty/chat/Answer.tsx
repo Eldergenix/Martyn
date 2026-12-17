@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Check, Copy, ExternalLink, FilePlus2, FileText, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
 import { names, modelLabel } from "../../../../source/shared/nullwright";
 import { ProviderLogo } from "../ProviderLogo";
 import { saveVaultOutput } from "../vault/store";
@@ -8,7 +8,9 @@ import { RichText } from "./RichText";
 import type { Panel } from "../Workspace";
 import { documentEvidence, type Turn } from "./history";
 import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
-import { DiffSummary } from "./DiffSummary";
+import { useReplyPreview } from "./replyPreview";
+import { renderer } from "./markdown";
+import { ThreadTip } from "./ThreadTip";
 
 type Props = {
   turn: Turn; full: boolean; planOnly:boolean; report:(summary:string)=>void;
@@ -23,11 +25,37 @@ export function turnArtifact(turn: Turn) {
   return {title, content: document, format:"markdown"};
 }
 
+function Thumbnail({ title, content, date, research, open }: {
+  title: string; content: string; date?: Date; research: boolean; open: () => void;
+}) {
+  // Preview a few lines of the actual document. The Markdown renderer disables
+  // links, images and raw HTML. No chart requests or live controls in thumbnails.
+  const excerpt = content.replace(/^#\s+[^\n]+/, "").trim().slice(0, 640).split("```nullwright")[0];
+  return <button className="outputPreview" onClick={open} aria-label={title + " · Open in viewer · Markdown"} title={title}>
+    <span className="previewPage" aria-hidden><b>{title}</b>
+      {date && <time>{date.toLocaleDateString(undefined,{dateStyle:"medium"})}</time>}
+      <span className="previewExcerpt" dangerouslySetInnerHTML={{__html:renderer.render(excerpt)}}/>
+    </span>
+    <span className="previewMark">{research ? <BookOpen/> : <FileText/>}</span>
+    <strong>{title}</strong>
+  </button>;
+}
+
+function LiveReply({ turn, show }: { turn: Turn; show: () => void }) {
+  const text = useReplyPreview(turn.id);
+  return <>
+    {text && <div aria-busy="true" className="liveReply"><RichText text={text} streaming/></div>}
+    <TurnProgress turn={text ? { ...turn, progress: turn.kind === "Artifact" ? "Writing document" : "Writing response" } : turn} show={show}/>
+  </>;
+}
+
 export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
   const [copy, setCopy] = useState("Copy");
+  const [readInline, setReadInline] = useState(false);
   const [saving, setSaving] = useState("");
   const {title, content: document} = turnArtifact(turn);
   const content = turn.response ?? "";
+  const compact = !full && turn.kind === "Artifact" && turn.status === "verified" && !content.includes("```nullwright");
   const citations = turn.kind === "Research" && content && turn.sources?.length ? citationCheck(content, turn.sources.length) : undefined;
   async function copyResponse() {
     try { await navigator.clipboard.writeText(document); setCopy("Copied"); }
@@ -50,9 +78,8 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
       {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
       {turn.kind && turn.kind !== "Chat" && <span className="turnKind">{turn.kind}</span>}
     </div>}
-    {turn.status !== "pending" && (turn.kind !== "Chat" || turn.detail || full) &&
+    {turn.status !== "pending" && ((turn.kind && turn.kind !== "Chat") || turn.detail || full) &&
       <TurnProgress turn={turn} show={activity}/>}
-    {content && <DiffSummary text={content}/>}
     {!!turn.sources?.length && <details className="trace" open={full}>
       <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} shared</summary>
       {turn.sources.map((source,i) => <div key={i}>
@@ -65,7 +92,7 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     {turn.swarm?.plan && <details className="trace" open={full}><summary>Orchestrator plan</summary><p>{turn.swarm.plan}</p></details>}
     {!content && <ChildThreads turn={turn} full={full}/>}
     {content && <>
-      <RichText text={content} turnId={turn.id}/>
+      {(!compact || readInline) && <RichText text={content} turnId={turn.id}/>}
       <ChildThreads turn={turn} full={full}/>
       {citations && <div className="actions">
         <button className="subtle" onClick={() => view({kind:"tasks"})}><BookOpen/>View tasks</button>
@@ -73,29 +100,28 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
         {!!citations.invalid.length && <small role="alert">Unknown citations {citations.invalid.map(n=>"["+n+"]").join(", ")}</small>}
       </div>}
       {(turn.kind === "Artifact" || turn.kind === "Research" || turn.kind === "Plan") &&
-        <button className="outputPreview" onClick={open} aria-label={title + " · Open in viewer · Markdown"} title={title}>
-          <span className="previewPage" aria-hidden><b>{title}</b>
-            {date && <time>{date.toLocaleDateString(undefined,{dateStyle:"medium"})}</time>}
-            {content.replace(/^#\s+[^\n]+/, "").trim().slice(0,180)}
-          </span>
-          <span className="previewMark">{turn.kind === "Research" ? <BookOpen/> : <FileText/>}</span>
-          <strong>{title}</strong>
-        </button>}
+        <Thumbnail title={title} content={content} date={date} research={turn.kind === "Research"} open={open}/>}
       {full && turn.status === "verified" && <p className="documentCheck" role="status">{documentEvidence(turn)}</p>}
       <div className="actions replyActions">
         <button className="replyTime" title={model} aria-label={"Show activity for " + model} onClick={activity}>
           {date ? <ReplyTime date={date}/> : modelLabel(turn.provider, turn.model)}
         </button>
-        <button className="icon" title={copy} onClick={() => void copyResponse()}>{copy === "Copied" ? <Check/> : <Copy/>}</button>
-        <button className="icon" title="Open artifact" onClick={open}><PanelRight/></button>
-        <button className="icon" title="Reuse prompt in composer" onClick={() => reuse(turn.prompt)}><RefreshCw/></button>
+        {compact && <ThreadTip label={readInline ? "Hide content" : "Show content in chat"}>
+          <button className="icon" aria-expanded={readInline} aria-label={readInline ? "Hide content" : "Show content in chat"}
+            onClick={() => setReadInline(!readInline)}><ChevronRight/></button>
+        </ThreadTip>}
+        <ThreadTip label={copy}><button className="icon" aria-label={copy} onClick={copyResponse}>{copy === "Copied" ? <Check/> : <Copy/>}</button></ThreadTip>
+        <ThreadTip label="Open artifact"><button className="icon" aria-label="Open artifact" onClick={open}><PanelRight/></button></ThreadTip>
+        <ThreadTip label="Reuse prompt in composer"><button className="icon" aria-label="Reuse prompt in composer" onClick={() => reuse(turn.prompt)}><RefreshCw/></button></ThreadTip>
         {!planOnly && <>
-          <button className="subtle" onClick={() => report(document)}><FilePlus2/>Save to report</button>
-          <button className="subtle" disabled={!!saving} onClick={() => void save()}><NotebookPen/>{saving || "Save to vault"}</button>
+          <ThreadTip label="Save to report"><button className="icon" aria-label="Save to report" onClick={() => report(document)}><FilePlus2/></button></ThreadTip>
+          <ThreadTip label={saving || "Save to vault"}><button className="icon" aria-label={saving || "Save to vault"} disabled={!!saving} onClick={save}>
+            {saving === "Saved to vault" ? <Check/> : saving === "Save failed" ? <TriangleAlert/> : <NotebookPen/>}</button></ThreadTip>
         </>}
+        <span className="replyFeedback" role="status">{copy !== "Copy" ? copy : saving}</span>
       </div>
     </>}
-    {turn.status === "pending" && <TurnProgress turn={turn} show={activity}/>}
+    {turn.status === "pending" && <LiveReply turn={turn} show={activity}/>}
     {turn.detail && <div className="turnError"><TriangleAlert/><p className="failed" role="status">{turn.detail}</p>
       <button className="subtle" onClick={() => reuse(turn.prompt)}>Edit prompt</button></div>}
   </article>;

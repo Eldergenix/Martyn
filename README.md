@@ -31,12 +31,17 @@ Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one E
 
 Open the disk image and drag Martyn into Applications on macOS. Run the installer on Windows.
 On Linux, install the Debian package or mark the AppImage executable and open it.
-Both Mac builds of Martyn 0.18.1 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
+Both Mac builds of Martyn 0.18.2 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
 
 The downloadable research workspace includes chat, projects, the knowledge graph, document panels and reports.
 Connect Claude Code, Codex, OpenRouter, Hugging Face, a supported AI gateway or a custom endpoint.
+
+Pin or fork threads, preview replies, review file changes and pull requests, and see token use and estimated costs where available.
+
+In **Settings → Sandboxes**, connect E2B, Daytona, DeepInfra, Vercel, Cloudflare or Baseten with your own credentials. Choose **Run sample** to try a calculation. Compatible API models can also summarize numbers in chat. You review the numbers, provider and network access before each run. Provider charges may apply. Modal supports saving credentials only.
+
 The broader source guide below also covers developer integrations excluded from downloads, including
-testing tools, model modification, specialist providers, desktop control and sandbox execution.
+testing tools, model modification, specialist providers, desktop control and arbitrary command execution.
 
 **Building from source?** Check the [requirements](#requirements) first. The build depends on two local Praxa SDKs that aren’t included in this repository.
 
@@ -291,7 +296,7 @@ and site records. Each user brings their own key, and tool calls are billed to t
 - The Claude and Codex CLIs get NotHoly as an MCP server, with the key passed only in `NOTHOLY_API_KEY`. Shared free models do not get tools.
 - NotHoly answers tool calls only for accounts that used a NotHoly model in the last 30 minutes. Otherwise each call returns a notice instead of a result.
 
-### Cloud sandboxes and desktop control
+### Cloud sandboxes and desktop control (development build)
 
 Chat, Research, Council and Swarm replies from API models can start cloud sandboxes and use the
 computer. Each Swarm sub-agent's reply gets its own set. The local Claude and Codex CLIs keep their

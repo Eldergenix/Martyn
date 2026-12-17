@@ -10,6 +10,7 @@ import { renew, type Grant } from "./oauth.js";
 import { subscription, subscriptionReply, subscriptionEdit } from "./subscriptions.js";
 import { gatedTools, notholyTools, type Gate, type Toolset } from "./notholy.js";
 import { combine, type AgentTools } from "./agentTools.js";
+import type { RecordCost } from "../../shared/sessionCost.js";
 
 type RecordEntry = { signedIn?: boolean; encrypted: string; namespace: string; gateway?: Required<GatewayOptions> | undefined };
 type Credentials = Partial<Record<Account, RecordEntry>>;
@@ -289,7 +290,8 @@ export class Providers {
   stop(requestId: string) { this.pending.get(requestId)?.abort(); }
   stopAll() { for (const task of this.pending.values()) task.abort(); }
 
-  async chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string) {
+  async chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string,
+             onText?: (delta: string) => void, onCost?: RecordCost) {
     if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/.test(requestId) || this.pending.has(requestId))
       throw new Error("Invalid or duplicate request.");
     if (!Array.isArray(messages) || !messages.length || messages.length > 60 ||
@@ -321,14 +323,18 @@ export class Providers {
       const tools = notholy?.tools;
       const instruction = !process.env.MARTYN_RESEARCH && tools ? [...role, toolsInstruction(tools.tools.map(tool => tool.name))].join("\n") : plain;
       if (local) {
+        let estimate: number | undefined;
         reply = await subscriptionReply(local.provider, local.model, instruction,
-          JSON.stringify({ projectNotes: notes, messages: lines }), task.signal, effort, notholy);
+          JSON.stringify({ projectNotes: notes, messages: lines }), task.signal, effort, notholy, onText,
+          value => { estimate = value; });
+        onCost?.({ kind: "subscription", ...(estimate !== undefined && { equivalent: estimate }) });
       } else {
         const context = notes ? instruction + "\nProject notes: " + JSON.stringify(notes) : instruction;
         if (model.startsWith("sponsored:")) {
           const first = lines.find(line => line.role === "user")!;
           first.content = context + "\n\n" + first.content;
           reply = await sponsoredChat(model, lines, task.signal);
+          onCost?.({ kind: "free" });
         } else {
           const account = model.split(":", 1)[0] as Account;
           const provider = providerOf(account);
@@ -337,16 +343,17 @@ export class Providers {
           const key = route && await this.credential(account);
           if (!route || key === undefined) throw new Error("Select an available chat model.");
           // Sandboxes and desktop control run in Nullwright's own tool loop, so only cloud routes get them.
-          if (!process.env.MARTYN_RESEARCH) extra = combine([tools && {
+          const approved = this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort()).catch(() => undefined);
+          extra = process.env.MARTYN_RESEARCH ? approved : combine([tools && {
             tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
             // Gated calls include the time the user spends on the dialog.
             timeoutMs: name => gatedTools.has(name) ? 5 * 60000 : 60000, call: tools.call, close: async () => undefined,
-          }, this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort()).catch(() => undefined)]);
+          }, approved]);
           const system = extra ? [...role, extra.instruction, toolsClosing].join("\n") : plain;
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {
             tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs,
-            plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain });
+            plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost);
         }
       }
       task.signal.throwIfAborted();

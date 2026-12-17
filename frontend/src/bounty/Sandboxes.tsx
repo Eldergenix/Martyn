@@ -10,12 +10,14 @@ export function Sandboxes({ bridge }: { bridge: SandboxSettingsBridge }) {
   const [dates, setDates] = useState<SandboxKeyDates>();
   const [editing, setEditing] = useState<SandboxProvider>();
   const [removing, setRemoving] = useState(false);
+  const [sample, setSample] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   function edit(provider?: SandboxProvider) {
     setError("");
     setRemoving(false);
+    setSample("");
     setEditing(provider);
   }
 
@@ -30,9 +32,24 @@ export function Sandboxes({ bridge }: { bridge: SandboxSettingsBridge }) {
   }
   useEffect(() => { void update(); }, [bridge]);
 
+  async function runSample(provider: SandboxProvider) {
+    setBusy(true);
+    setSample("");
+    setError("");
+    try {
+      const output = await bridge.sandboxSample(provider);
+      if (!output.startsWith("{")) return setSample(output);
+      if (!output.endsWith("}")) return setSample("The calculation ended, but deletion was not confirmed. Check the provider dashboard.");
+      const stats = JSON.parse(output);
+      setSample(stats.count === 3 && stats.mean === 4 ? "Sample complete · Mean of 2, 4 and 6 is 4." : "Unexpected sample result.");
+    } catch (err) { setError(message(err)); }
+    finally { setBusy(false); }
+  }
+
   return <>
     <h1>Sandboxes</h1>
-    <p>With a key saved here, agents can start throwaway cloud sandboxes on your account to run code. You approve each sandbox and whether it can reach the internet. It’s deleted when the reply ends. Keys are encrypted on this device, and saving one doesn’t contact the provider.</p>
+    {process.env.MARTYN_RESEARCH ? <p>Connect a provider to calculate statistics in temporary sandboxes. Ask a tool-capable API model to summarize up to 100 numbers in a sandbox. Review the numbers and cost notice before each run. Saving a key encrypts it on this device without contacting the provider.</p> :
+    <p>With a key saved here, agents can start throwaway cloud sandboxes on your account to run code. You approve each sandbox and whether it can reach the internet. It’s deleted when the reply ends. Keys are encrypted on this device, and saving one doesn’t contact the provider.</p>}
     {!dates && (error ? <div className="row">
       <p role="alert">{error}</p><button className="secondary" onClick={() => void update()}>Retry</button>
     </div> : <p role="status">Checking local keys…</p>)}
@@ -77,6 +94,10 @@ export function Sandboxes({ bridge }: { bridge: SandboxSettingsBridge }) {
                   onClick={() => void update({ action: "remove", provider })}>Remove from device</button>
               </div>
             </> : <>
+              {saved && !modal && <div className="actions">
+                <button type="button" className="secondary" disabled={busy} onClick={() => void runSample(provider)}>Run sample</button>
+                <span role="status">{sample || "Test with 2, 4 and 6. Provider charges may apply."}</span>
+              </div>}
               {modal && <label>Token ID
                 <input autoFocus type="password" name="tokenId" autoComplete="off" required maxLength={4096} disabled={busy}/>
               </label>}

@@ -36,5 +36,6 @@ export type SandboxKeyChange =
 // Only local save times cross back into the settings window.
 export type SandboxKeyDates = Partial<Record<SandboxProvider, number>>;
 export interface SandboxSettingsBridge {
+  sandboxSample(provider: SandboxProvider): Promise<string>;
   sandboxKeys(change?: SandboxKeyChange): Promise<SandboxKeyDates>;
 }
