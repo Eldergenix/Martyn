@@ -8,6 +8,9 @@ import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply } from "./replyStream.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
+import { Goal, PollBreaker, ProviderError, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
+  noProgressCap, retryAfter, semaphore, subagentInstruction, subagentLimits, subagentMayUse, subagentPolicy, subagentReport,
+  subagentTask, subagentTool, transientStatuses, withRetries, type CallResult, type Limits } from "./harness.js";
 
 const api = {
   ...publicGateways,
@@ -36,12 +39,17 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
       redirect: "error", signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch {
-    throw new Error("Could not reach the provider. Check your connection.");
+    // A request that ran out its own time isn't retried: the provider may still be working on it, and billing it.
+    if (timeout.aborted) throw new ProviderError("The provider did not answer in time.", false);
+    throw new ProviderError("Could not reach the provider. Check your connection.", true);
   }
   if ([401, 403].includes(response.status)) throw new CredentialError("Access denied. Check your key and permissions.");
-  if (response.status === 429) throw new Error("Provider rate limit reached. Try later.");
-  if (response.status === 503) throw new Error("Endpoint unavailable. It may still be starting.");
-  if (!response.ok) throw new Error("Provider returned HTTP " + response.status + ".");
+  if (!response.ok) {
+    const status = response.status, wait = retryAfter(response.headers.get("retry-after"));
+    throw new ProviderError(status === 429 ? "Provider rate limit reached. Try later."
+      : status === 503 ? "Endpoint unavailable. It may still be starting." : "Provider returned HTTP " + status + ".",
+    transientStatuses.has(status), wait);
+  }
   if (onText && response.headers.get("content-type")?.includes("text/event-stream")) {
     let usage: unknown;
     const content = await readReply(response, onText, value => { usage = value; });
@@ -233,27 +241,58 @@ export async function complete(route: Route, key: string, messages: {role: strin
   const usage = onCost && route.provider === "openrouter" ? { usage: { include: true } } : {};
   if (!toolbox) {
     const preview = route.url === api.openrouter || route.url === api.huggingface ? onText : undefined;
-    const result = await request(route.url + "/chat/completions", key, { model, stream: !!preview, messages, ...usage }, signal, wake, preview);
+    const result = await withRetries(() => request(route.url + "/chat/completions", key, { model, stream: !!preview, messages, ...usage },
+      signal, wake, preview), signal ?? new AbortController().signal);
     onCost?.((mode === "journal" ? meteredCost : responseCost)(route, object(result.usage)));
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
-  const deadline = AbortSignal.timeout(runTime);
+  return agentLoop({ route, key, model, wake, usage, signal, toolbox, onCost, limits: { steps: maxSteps, runTime, toolBudget },
+    subagents: true }, messages, checkpoint);
+}
+
+type LoopContext = {
+  route: Route; key: string; model: string; wake: boolean; usage: object; signal: AbortSignal | undefined;
+  toolbox: Toolbox; onCost: RecordCost | undefined; limits: Limits;
+  /** Replies may start sub-agents; sub-agents may not. */
+  subagents: boolean;
+};
+
+/** One run of the tool loop: a reply, or a sub-agent working inside one. */
+async function agentLoop(ctx: LoopContext, messages: {role: string; content: string}[], checkpoint?: ToolCheckpoint): Promise<string> {
+  const { route, key, model, wake, usage, signal, toolbox, onCost, limits } = ctx;
+  const started = Date.now(), deadline = AbortSignal.timeout(limits.runTime);
+  // Close to the deadline the run stops at a step boundary instead of being cut off mid-call.
+  const soft = Math.min(60000, limits.runTime / 10);
+  const left = () => limits.runTime - (Date.now() - started);
   const turn = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const tools = toolbox.tools.map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
-  const conversation: object[] = [...messages];
-  let spent = 0, kept = 0;
+  // The loop's own tools. A tool set that already uses one of these names keeps it.
+  const harness = [...goalTools, ...(ctx.subagents ? [subagentTool] : [])]
+    .filter(tool => !toolbox.tools.some(own => own.name === tool.name));
+  const harnessed = new Set(harness.map(tool => tool.name));
+  const tools = [...toolbox.tools, ...harness].map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
+  const system = messages[0]?.role === "system" ? messages[0].content : "";
+  const conversation: object[] = messages.map((line, i) => i === 0 && system && harness.length
+    ? { ...line, content: line.content + "\n" + harnessInstruction(harnessed.has(subagentTool.name)) } : line);
+  let spent = 0, kept = 0, spawned = 0;
   const repeats = new Map<string, number>();
+  const goal = new Goal(), breaker = new PollBreaker(), slot = semaphore(subagentPolicy.concurrent);
   // A failed or stopped reply continues from its saved tool rounds. Saved results are replayed, never run again,
-  // so a resumed reply asks for no approval twice and starts no second pentest.
+  // so a resumed reply asks for no approval twice, starts no second pentest and reruns no sub-agent.
   const done: SavedRound[] = await checkpoint?.load().catch(() => []) ?? [];
   for (const round of done) {
     conversation.push(round.assistant, ...round.tools);
     for (const call of round.assistant.tool_calls as { function?: { name?: unknown; arguments?: unknown } }[]) {
       let args: unknown;
       try { args = JSON.parse(String(call.function?.arguments ?? "{}") || "{}"); } catch { continue; }
-      const key = callKey(String(call.function?.name), args);
+      const name = String(call.function?.name);
+      const key = callKey(name, args);
       repeats.set(key, (repeats.get(key) ?? 0) + 1);
+      if (name === subagentTool.name) spawned++;
+      else if (harnessed.has(name)) {
+        const saved = round.tools.find(tool => tool.tool_call_id === (call as { id?: unknown }).id)?.content;
+        if (typeof saved === "string" && goalApplied(saved)) goal.call(name, args);
+      }
     }
     for (const tool of round.tools) kept += String(tool.content).length;
   }
@@ -263,24 +302,66 @@ export async function complete(route: Route, key: string, messages: {role: strin
   const halt = () => {
     if (!turn.aborted) return;
     if (signal?.aborted) throw new Error("Stopped.");
-    const why = "This run reached " + runTime / 60000 + " minutes.";
+    const why = "This run reached " + limits.runTime / 60000 + " minutes.";
     throw checkpoint && done.length ? paused(why) : new Error(why);
   };
+
+  // A sub-agent runs this same loop with its own context, the reply's tools minus the withheld ones and smaller limits.
+  // Its calls go through the reply's own tool set, so approvals still ask the user and security runs stay this reply's.
+  const runSubagent = async (args: unknown) => {
+    const input = object(args);
+    const task = typeof input.task === "string" ? input.task.trim() : "";
+    if (!task) return "Give the sub-agent its task.";
+    if (spawned >= subagentPolicy.perReply) return "This reply already ran " + subagentPolicy.perReply + " sub-agents. Finish with what you have.";
+    const wanted = Array.isArray(input.tools) ? new Set(input.tools.filter(name => typeof name === "string")) : undefined;
+    const own = toolbox.tools.filter(tool => subagentMayUse(tool.name) && (!wanted || wanted.has(tool.name)));
+    if (wanted && !own.length) return "None of those tools are available to a sub-agent: it only gets read-only tools. Leave tools out to give it all it may use.";
+    // A sub-agent must finish inside this run, with time for the reply to use its report. Its time is set when it
+    // gets a slot, since it may wait for one.
+    const tooLate = "Too little time is left in this run to start a sub-agent. Do this part yourself, or after the reply resumes.";
+    const timeLeft = () => Math.min(subagentLimits.runTime, left() - 2 * soft);
+    if (timeLeft() < 2 * 60000) return tooLate;
+    spawned++;
+    const names = new Set(own.map(tool => tool.name));
+    const child: Toolbox = { ...toolbox, tools: own, call: (name, callArgs, callSignal) => names.has(name)
+      ? toolbox.call(name, callArgs, callSignal) : Promise.resolve("This tool is not available to a sub-agent.") };
+    try {
+      const report = await slot(() => {
+        const time = timeLeft();
+        if (time < 2 * 60000) return Promise.resolve(undefined);
+        return agentLoop({ ...ctx, signal: turn, toolbox: child, limits: { ...subagentLimits, runTime: time }, subagents: false },
+          [{ role: "system", content: [system, subagentInstruction].filter(Boolean).join("\n") }, { role: "user", content: subagentTask(task) }]);
+      });
+      if (report === undefined) return tooLate;
+      return subagentReport(report);
+    } catch (error) {
+      halt();
+      return "The sub-agent stopped without a report: " + (error instanceof Error ? error.message : "unknown error") +
+        " Do this part yourself or give it a narrower task.";
+    }
+  };
+
+  // Set by the polling breaker: the next step offers no tools and asks for a status answer.
+  let wrapUp: string | undefined;
   // Steps and tool output count this run only, so a resumed reply gets a fresh allowance.
   for (let step = 0; ; step++) {
-    const limit = step >= maxSteps ? "This run used its " + maxSteps + " steps."
-      : spent > toolBudget ? "This run used its tool output budget." : undefined;
+    const limit = step >= limits.steps ? "This run used its " + limits.steps + " steps."
+      : spent > limits.toolBudget ? "This run used its tool output budget."
+      : left() < soft ? "This run is nearly out of time." : undefined;
     if (limit && checkpoint) throw paused(limit);
-    // Without a checkpoint a reply can't resume, so its last step offers no tools and the model answers with what it has.
-    const offer = !limit;
+    // Without a checkpoint a run can't resume, so its last step offers no tools and the model answers with what it has.
+    const offer = !limit && !wrapUp;
+    if (wrapUp) { conversation.push({ role: "user", content: wrapUp }); wrapUp = undefined; }
     let result: Record<string, unknown>;
     try {
-      result = await request(route.url + "/chat/completions", key,
-        { model, stream: false, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake);
+      // Rate limits, overloaded servers and dropped connections are retried with backoff before the run fails.
+      result = await withRetries(() => request(route.url + "/chat/completions", key,
+        { model, stream: false, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake), turn);
       onCost?.(meteredCost(route, object(result.usage)));
     } catch (error) {
-      // Some models and gateways reject function tools. Answer without them.
-      if (step === 0 && !done.length && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
+      // Some models and gateways reject function tools. A reply answers without them; a sub-agent's report would
+      // then be made up, so it fails instead.
+      if (ctx.subagents && step === 0 && !done.length && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
         const plain = messages.map((line, i) => i === 0 && line.role === "system" ? { ...line, content: toolbox.plainSystem } : line);
         return complete(route, key, plain, signal, undefined, undefined, onCost);
       }
@@ -292,11 +373,20 @@ export async function complete(route: Route, key: string, messages: {role: strin
     const calls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).map(object)
       .filter(call => typeof call.id === "string" && call.id.length <= 200 && typeof object(call.function).name === "string");
     if (!offer || !calls.length) {
+      // An open goal keeps the reply going: the model stopped without a tool call, so it is asked for the next step.
+      // After a few such turns in a row the reply ends anyway.
+      if (offer && goal.open && goal.idle < noProgressCap) {
+        goal.idle++;
+        if (typeof message.content === "string" && message.content.trim()) conversation.push({ role: "assistant", content: message.content });
+        conversation.push({ role: "user", content: goal.continuation() });
+        continue;
+      }
       const reply = replyText(choice);
       // A finished reply needs no checkpoint. One left behind expires after a day.
       await checkpoint?.clear().catch(() => undefined);
       return reply;
     }
+    goal.idle = 0;
     // Context editing: past the budget, rounds before the latest keep only the start of each output.
     if (kept > contextBudget) {
       let latest = conversation.length;
@@ -309,32 +399,58 @@ export async function complete(route: Route, key: string, messages: {role: strin
       tool_calls: calls.map(call => ({ id: call.id, type: "function", function: {
         name: object(call.function).name, arguments: String(object(call.function).arguments ?? "{}") } })),
     });
-    for (let i = 0; i < calls.length; i += parallelCalls) {
-      const outputs = await Promise.all(calls.slice(i, i + parallelCalls).map(async call => {
-        const fn = object(call.function);
-        if (spent > toolBudget) return "This run's tool output budget is used up, so this call did not run. Don't call more tools now.";
-        let args: unknown;
-        try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); }
-        catch { return "The arguments were not valid JSON."; }
-        // Self-healing: stop a model that keeps repeating an identical call.
-        const key = callKey(String(fn.name), args), seen = (repeats.get(key) ?? 0) + 1;
-        repeats.set(key, seen);
-        if (seen > maxRepeats) return "You already called " + String(fn.name) + " with these arguments " + maxRepeats +
-          " times in this reply. Use those results, change the arguments, or answer the user.";
-        const limit = toolbox.timeoutMs?.(String(fn.name)) ?? 60000;
-        const perCall = AbortSignal.any([turn, AbortSignal.timeout(limit)]);
-        return toolbox.call(String(fn.name), args, perCall).catch(() => {
-          halt();
-          return "The tool did not answer within " + Math.round(limit / 1000) + " seconds.";
-        });
-      }));
-      halt();
-      calls.slice(i, i + parallelCalls).forEach((call, n) => {
-        spent += outputs[n]!.length;
-        kept += outputs[n]!.length;
-        conversation.push({ role: "tool", tool_call_id: call.id, content: outputs[n] });
+    const results: CallResult[] = [];
+    const keys = new Map<unknown, { key: string; blocked: boolean }>();
+    const runCall = async (call: Record<string, unknown>) => {
+      const fn = object(call.function), name = String(fn.name);
+      if (spent > limits.toolBudget) return "This run's tool output budget is used up, so this call did not run. Don't call more tools now.";
+      let args: unknown;
+      try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); }
+      catch { return "The arguments were not valid JSON."; }
+      // Self-healing: stop a model that keeps repeating an identical call.
+      const key = callKey(name, args), seen = (repeats.get(key) ?? 0) + 1;
+      repeats.set(key, seen);
+      keys.set(call, { key, blocked: seen > maxRepeats });
+      if (seen > maxRepeats) return "You already called " + name + " with these arguments " + maxRepeats +
+        " times in this reply. Use those results, change the arguments, or answer the user.";
+      if (harnessed.has(name)) return name === subagentTool.name ? runSubagent(args) : goal.call(name, args);
+      const limit = toolbox.timeoutMs?.(name) ?? 60000;
+      const perCall = AbortSignal.any([turn, AbortSignal.timeout(limit)]);
+      return toolbox.call(name, args, perCall).catch(() => {
+        halt();
+        return "The tool did not answer within " + Math.round(limit / 1000) + " seconds.";
       });
+    };
+    let next = 0, finished: (string | undefined)[] = [];
+    try {
+      for (; next < calls.length; next += parallelCalls) {
+        const batch = calls.slice(next, next + parallelCalls);
+        finished = new Array(batch.length);
+        const outputs = await Promise.all(batch.map((call, n) => runCall(call).then(output => (finished[n] = output))));
+        halt();
+        batch.forEach((call, n) => {
+          spent += outputs[n]!.length;
+          kept += outputs[n]!.length;
+          conversation.push({ role: "tool", tool_call_id: call.id, content: outputs[n] });
+          const name = String(object(call.function).name), seen = keys.get(call);
+          results.push({ name, key: seen?.key ?? name + "\u0000" + String(object(call.function).arguments), output: outputs[n]!, blocked: seen?.blocked ?? false });
+        });
+        finished = [];
+      }
+    } catch (error) {
+      // A stopped or timed-out round keeps what finished, and marks the rest, so Resume neither loses a sub-agent's
+      // report nor runs a call again without checking.
+      if (checkpoint) {
+        calls.slice(next).forEach((call, n) => conversation.push({ role: "tool", tool_call_id: call.id, content: finished[n] ?? interrupted }));
+        done.push({ assistant: conversation[start] as SavedRound["assistant"], tools: conversation.slice(start + 1) as SavedRound["tools"] });
+        await checkpoint.save(done).catch(() => undefined);
+      }
+      throw error;
     }
+    // Polling breaker: rounds that keep returning the same results get a warning, then the reply stops checking.
+    const verdict = breaker.round(results);
+    if (verdict === "warn") (conversation.at(-1) as { content: string }).content += "\n" + pollWarning;
+    if (verdict === "end") wrapUp = pollNotice;
     done.push({ assistant: conversation[start] as SavedRound["assistant"], tools: conversation.slice(start + 1) as SavedRound["tools"] });
     // Checkpoints are a convenience. If one can't be written, the reply goes on without them.
     if (checkpoint) await checkpoint.save(done).catch(() => { checkpoint = undefined; });
