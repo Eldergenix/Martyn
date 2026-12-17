@@ -24,8 +24,8 @@ export type Model = {
   modelId?: string;
   description?: string;
   context?: number;
-  inputPrice?: number;
-  outputPrice?: number;
+  inputPrice?: number | undefined;
+  outputPrice?: number | undefined;
   features?: string[];
   efforts?: string[];
   aliases?: string[];
@@ -52,7 +52,7 @@ export const summaryLimit = 3000;
 export type JournalIndex = "Crossref" | "OpenAlex";
 export type SourceExcerpt = {
   title: string; text: string; url?: string;
-  index?: JournalIndex; journal?: string; year?: number; authors?: string;
+  index?: JournalIndex; journal?: string; year?: number | undefined; authors?: string;
 };
 export type ChatLine = { role: "user" | "assistant"; content: string };
 export const chatProviders: readonly Provider[] = ["claude", "codex", "openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"];

@@ -53,7 +53,7 @@ function hardware(compute: Data) { return compute.instanceType + "-" + compute.i
 async function rates(namespace?: string, key?: string) {
   const { computes } = await api(service + "/compute" + (namespace ? "/" + namespace : ""), key);
   if (!Array.isArray(computes)) throw new Error("Hugging Face pricing is unavailable.");
-  const prices = new Map<string, { rate: number; unavailable?: string }>();
+  const prices = new Map<string, { rate: number; unavailable?: string | undefined }>();
   for (const raw of computes) {
     const row = object(raw);
     const rate = row.pricePerHour;

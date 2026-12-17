@@ -7,9 +7,9 @@ export type Browser = (url: string) => Promise<void>;
 export type Grant = {
   key: string;
   expires?: number;
-  renewal?: { url: string; client: string; token: string; resource?: string };
+  renewal?: { url: string; client: string; token: string; resource?: string | undefined };
 };
-type Client = { authorize: string; token: string; client: string; scope?: string; resource?: string };
+type Client = { authorize: string; token: string; client: string; scope?: string; resource?: string | undefined };
 
 async function request(url: string, signal: AbortSignal, body?: URLSearchParams | Record<string, unknown>) {
   const form = body instanceof URLSearchParams;
@@ -72,7 +72,7 @@ export async function renew(session: Grant): Promise<Grant> {
 }
 
 export async function authorize(provider: WebProvider, open: Browser, signal: AbortSignal,
-                                options: { endpoint?: string; client?: string; dedicated?: boolean; manageEndpoints?: boolean }) {
+                                options: { endpoint?: string | undefined; client?: string | undefined; dedicated?: boolean; manageEndpoints?: boolean | undefined }) {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");

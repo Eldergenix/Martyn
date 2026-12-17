@@ -3,7 +3,6 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import electron from "electron";
 import { build } from "esbuild";
 import { build as buildRenderer } from "vite";
 import { copyAgentDesktop } from "./copy-agent-desktop.mjs";
@@ -38,5 +37,10 @@ await buildRenderer({
   configFile: join(root, "frontend/vite.config.ts"), mode: "nullwright", publicDir: false,
   build: { outDir: join(dist, "renderer"), sourcemap: false, emptyOutDir: true },
 });
-const child = spawn(electron, [app], { stdio: "inherit" });
-child.once("exit", code => { process.exitCode = code ?? 1; });
+// CI builds the app the same way without launching it.
+if (process.argv.includes("--build-only")) console.log("Built Nullwright in " + app);
+else {
+  // Loaded here so a build-only run does not need Electron's downloaded binary.
+  const { default: electron } = await import("electron");
+  spawn(electron, [app], { stdio: "inherit" }).once("exit", code => { process.exitCode = code ?? 1; });
+}

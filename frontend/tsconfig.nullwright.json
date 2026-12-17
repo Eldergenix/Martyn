@@ -1,0 +1,6 @@
+{
+  // The Nullwright workspace and everything it imports. CI checks this subset because
+  // the rest of the renderer depends on Praxa SDKs that live outside this repository.
+  "extends": "./tsconfig.json",
+  "include": ["src/bounty", "src/vite-env.d.ts"]
+}

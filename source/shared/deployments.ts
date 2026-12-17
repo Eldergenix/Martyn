@@ -1,11 +1,11 @@
 import type { Connection } from "./nullwright.js";
 
 export type HFRecipe = {
-  repo: string; engine: string; hardware: string; rate?: number; unavailable?: string;
+  repo: string; engine: string; hardware: string; rate?: number; unavailable?: string | undefined;
 };
 export type HFEndpoint = {
   name: string; repo: string; hardware: string; state: string; managed: boolean;
-  created?: string; lastUsed?: string; updated?: string; idle?: number;
+  created?: string | undefined; lastUsed?: string | undefined; updated?: string | undefined; idle?: number | undefined;
   protected: boolean; configured: boolean; modelId?: string;
 };
 export type HFAction = {
@@ -13,7 +13,7 @@ export type HFAction = {
 } & ({ kind: "deploy" } | { kind: "pause" | "resume" | "delete"; name: string; created: string });
 export type HFOverview = {
   namespace: string; endpoints: HFEndpoint[]; connection: Connection;
-  changed?: string;
+  changed?: string | undefined;
 };
 
 export function endpointStatus(state: string) {
