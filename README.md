@@ -10,6 +10,10 @@
 
 [Download](#download) · [Desktop demo](#desktop-demo) · [Features](#features) · [Model providers](#supported-model-providers) · [Quick start](#quick-start) · [FAQ](#faq)
 
+[English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Français](docs/i18n/README.fr.md) · [Italiano](docs/i18n/README.it.md) · [Deutsch](docs/i18n/README.de.md)<br>
+[Русский](docs/i18n/README.ru.md) · [Türkçe](docs/i18n/README.tr.md) · [العربية](docs/i18n/README.ar.md) · [اردو](docs/i18n/README.ur.md) · [हिन्दी](docs/i18n/README.hi.md) · [বাংলা](docs/i18n/README.bn.md)<br>
+[简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md)
+
 </div>
 
 Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one Electron workspace for macOS, Windows and Linux. Keep a conversation beside its source documents, compare model responses, and turn the result into an editable brief. Use an existing CLI login or bring your own API key (BYOK).
@@ -104,14 +108,14 @@ Open **Settings → Providers** to manage accounts. **Settings → Models** lets
 Martyn follows your system language on first launch and can be changed anytime in
 **Settings → Language**. Arabic and Urdu use right-to-left layouts.
 
-| Language | Code | Language | Code | Language | Code |
+| README | Code | README | Code | README | Code |
 | --- | --- | --- | --- | --- | --- |
-| English | `en` | Arabic · العربية | `ar` | German · Deutsch | `de` |
-| Chinese (Simplified) · 简体中文 | `zh-CN` | Bengali · বাংলা | `bn` | Japanese · 日本語 | `ja` |
-| Chinese (Traditional) · 繁體中文 | `zh-TW` | Portuguese (Brazil) · Português | `pt-BR` | Korean · 한국어 | `ko` |
-| Hindi · हिन्दी | `hi` | Russian · Русский | `ru` | Turkish · Türkçe | `tr` |
-| Spanish · Español | `es` | Urdu · اردو | `ur` | Vietnamese · Tiếng Việt | `vi` |
-| French · Français | `fr` | Indonesian · Bahasa Indonesia | `id` | Italian · Italiano | `it` |
+| [English](docs/i18n/README.en.md) | `en` | [Русский](docs/i18n/README.ru.md) | `ru` | [简体中文](docs/i18n/README.zh-CN.md) | `zh-CN` |
+| [Español](docs/i18n/README.es.md) | `es` | [Türkçe](docs/i18n/README.tr.md) | `tr` | [繁體中文](docs/i18n/README.zh-TW.md) | `zh-TW` |
+| [Português (Brasil)](docs/i18n/README.pt-BR.md) | `pt-BR` | [العربية](docs/i18n/README.ar.md) | `ar` | [日本語](docs/i18n/README.ja.md) | `ja` |
+| [Français](docs/i18n/README.fr.md) | `fr` | [اردو](docs/i18n/README.ur.md) | `ur` | [한국어](docs/i18n/README.ko.md) | `ko` |
+| [Italiano](docs/i18n/README.it.md) | `it` | [हिन्दी](docs/i18n/README.hi.md) | `hi` | [Bahasa Indonesia](docs/i18n/README.id.md) | `id` |
+| [Deutsch](docs/i18n/README.de.md) | `de` | [বাংলা](docs/i18n/README.bn.md) | `bn` | [Tiếng Việt](docs/i18n/README.vi.md) | `vi` |
 
 <table>
 <tr>
@@ -126,7 +130,7 @@ Martyn follows your system language on first launch and can be changed anytime i
 </tr>
 </table>
 
-**Adding or improving a language.** Strings live in
+**Adding or improving a language.** Update the matching [desktop README](docs/i18n/) and its language links. Strings live in
 [`frontend/src/bounty/i18n/messages/`](frontend/src/bounty/i18n/messages/). `en.ts` is the
 source catalog; every other locale must translate every key and keep `{placeholders}` intact.
 Register a new locale in [`locales.ts`](frontend/src/bounty/i18n/locales.ts) and
