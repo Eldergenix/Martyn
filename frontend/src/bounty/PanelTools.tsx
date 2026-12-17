@@ -8,6 +8,7 @@ import { useReadingPosition, useTabField, useTabStore } from "./TabState";
 import type { usePanelTabs } from "./usePanelTabs";
 import type { Panel, Tab } from "./panelLayout";
 import { DiffSummary, diffFiles } from "./chat/DiffSummary";
+import { ThreadTip } from "./chat/ThreadTip";
 import { GitReviewBody } from "./chat/GitReview";
 import { RichText } from "./chat/RichText";
 import { transcript, type Thread, type Turn } from "./chat/history";
@@ -29,7 +30,7 @@ function ShortcutIcon({ kind }: { kind: "sideChat" | "terminal" | "changes" | "p
   </svg>;
 }
 
-function ActionMenu({ label, icon, children }: {
+export function ActionMenu({ label, icon, children }: {
   label: string; icon: ReactNode; children: ReactNode;
 }) {
   const { anchor, trigger, panel, show, close, host } = usePickerMenu("end");
@@ -37,10 +38,10 @@ function ActionMenu({ label, icon, children }: {
     if (anchor) panel.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
   }, [anchor, panel]);
   return <>
-    <button ref={trigger} className="icon panelAction" title={label} aria-label={label} aria-expanded={!!anchor}
+    <ThreadTip label={label}><button ref={trigger} className="icon panelAction" aria-label={label} aria-expanded={!!anchor}
       aria-haspopup="menu" onClick={() => anchor ? close() : show()} onKeyDown={e => {
         if (e.key === "ArrowDown") { e.preventDefault(); show(); }
-      }}>{icon}</button>
+      }}>{icon}</button></ThreadTip>
     {anchor && host && createPortal(<div className="mpMenu panelMenu" ref={panel} style={anchor} role="menu" aria-label={label}
       onClick={close} onKeyDown={e => {
         if (e.key === "Escape" || e.key === "Tab") close();
