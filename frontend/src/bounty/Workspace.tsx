@@ -1,3 +1,4 @@
+import { UpdateButton } from "./UpdateButton";
 import sidebarIcon from "./brand/martyn-light.png";
 import { AgentActivityBar } from "./AgentActivityBar";
 import { Activity } from "lucide-react";
@@ -347,7 +348,10 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         <nav>
           <button onClick={() => setSettings("plugins")}><FolderCog/>{t("nav.customize")}</button>
           <button onClick={() => picker.current?.click()}><FolderOpen/>{t("nav.importReport")}</button>
-          <button onClick={() => setSettings("providers")}><Settings2/>{t("nav.settings")}<span className="spacer"/><small>{bridge.platform === "darwin" ? "⌘," : "Ctrl+,"}</small></button>
+          <div className="settingsRow">
+            <button className="settingsLink" onClick={() => setSettings("providers")}><Settings2/><span>{t("nav.settings")}</span><span className="spacer"/><small>{bridge.platform === "darwin" ? "⌘," : "Ctrl+,"}</small></button>
+            <UpdateButton bridge={bridge}/>
+          </div>
         </nav>
       </aside>
       <div className="canvas">

@@ -93,3 +93,18 @@ html[data-theme=dark] .nw :is(aside, .bar) { --surface: var(--fill); color: oklc
 @keyframes nw-spin { to { transform: rotate(360deg); } }
 @keyframes nw-in { from { opacity: .2; transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .nw * { animation: none !important; transition: none !important; } }
+
+.nw .settingsRow { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.nw .settingsRow .settingsLink { flex: 1; min-width: 0; gap: 8px; }
+.nw .settingsLink span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+.nw .settingsLink small { font-size: 11px; }
+.nw .settingsRow button.updateButton {
+  width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; -webkit-app-region: no-drag;
+}
+.nw .updateBadge {
+  width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--accent);
+}
+.nw nav .updateBadge svg { color: white; margin: 0; width: 16px; height: 16px; stroke-width: 2; }
+.nw .updateButton[aria-busy="true"] { cursor: progress; }
+.nw .mpMenu.updateReminder button { white-space: normal; text-align: start; }
+.nw .updateError { flex-basis: 100%; padding-inline: 8px; font-size: 12px; color: var(--danger); }

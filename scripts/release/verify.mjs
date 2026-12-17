@@ -12,10 +12,10 @@ export async function verify(executablePath, version) {
     await page.locator('[data-slot="chat-input"]').waitFor();
     assert.equal((await page.locator("aside .identity").first().innerText()).trim(), "Martyn");
     const bridge = await page.evaluate(() => Object.keys(window.nullwright));
-    for (const key of ["chat", "connections", "importVault", "exportMarkdown", "sandboxKeys", "sandboxSample",
+    for (const key of ["checkUpdate", "downloadUpdate", "onUpdateProgress", "chat", "connections", "importVault", "exportMarkdown", "sandboxKeys", "sandboxSample",
       "approvalGrants", "revokeApproval", "chatFolder", "branchFiles", "pullRequest", "pullChanges"]) assert(bridge.includes(key), key);
     assert(!bridge.some(key => /artex|obliterat|sandbox(?!Keys$|Sample$)|agentActivity|agentControl/i.test(key)));
-    await page.locator("aside nav").last().locator("button").last().click();
+    await page.locator("aside .settingsLink").click();
     await page.locator(".settings .settingsPage h1").first().waitFor();
     await page.getByRole("button", { name: "Sandboxes", exact: true }).click();
     await page.getByRole("button", { name: "Add key for E2B" }).click();

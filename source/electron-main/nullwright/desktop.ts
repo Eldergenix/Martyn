@@ -1,4 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, shell } from "electron";
+import { desktopUpdates, installerFor } from "./updates.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, nativeTheme, session, shell } from "electron";
 import { join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFile } from "node:fs/promises";
@@ -95,6 +98,29 @@ export function startNullwright(dist: string) {
         return action(...args as T);
       });
     }
+    const installer = installerFor(process.platform, process.arch, !!process.env.APPIMAGE);
+    const updates = app.isPackaged && installer ? desktopUpdates({
+      current: app.getVersion(), name: installer, downloads: app.getPath("downloads"),
+      session: session.fromPartition("martyn-installer", { cache: false }),
+      progress: percent => {
+        if (win && !win.isDestroyed() && win.webContents.getURL() === rendererURL)
+          win.webContents.send("nullwright:updateProgress", percent);
+      },
+      async present(file) {
+        // Never execute downloaded binaries. macOS can open the verified disk image.
+        if (process.platform !== "darwin") { shell.showItemInFolder(file); return; }
+        const run = promisify(execFile);
+        await run("/usr/bin/codesign", ["--verify", "--strict", "-R",
+          '=anchor apple generic and certificate leaf[subject.OU] = "Y92483U7GL" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists', file]);
+        await run("/usr/sbin/spctl", ["--assess", "--type", "open", "--context", "context:primary-signature", file]);
+        if (await shell.openPath(file)) throw new Error("Could not open installer");
+      },
+    }) : undefined;
+    handle("checkUpdate", () => updates?.check());
+    handle("downloadUpdate", async (version: string) => {
+      if (!updates) return false;
+      try { await updates.install(version); return true; } catch { return false; }
+    });
     // The downloadable workspace has no testing, model modification or computer-control services.
     const grants = new ApprovalGrants(app.getPath("userData"));
     const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {

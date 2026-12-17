@@ -128,6 +128,9 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   renderChart(block: string): Promise<string>;
   literature(query: string, index?: JournalIndex): Promise<SourceExcerpt[]>;
   platform: string;
+  checkUpdate(): Promise<string | undefined>;
+  downloadUpdate(version: string): Promise<boolean>;
+  onUpdateProgress(listener: (percent: number) => void): () => void;
   connections(): Promise<Connection[]>;
   signIn(provider: LoginProvider, options?: LoginOptions): Promise<Connection>;
   cancelSignIn(provider: LoginProvider): Promise<void>;
