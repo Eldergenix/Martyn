@@ -88,9 +88,11 @@ async function branchFor(bridge: NullwrightBridge, scope: string, threadId: stri
 }
 
 function webAddress(raw: string) {
-  if (!/^(https?:\/\/|(?:[\w-]+\.)+[a-z]{2,}(?:[/:?#]|$))/i.test(raw) || /\s/.test(raw)) return;
+  // Dotted filenames (including README.md) can also be valid domains.
+  // Never navigate a file search unless the user supplies a web scheme.
+  if (!/^https?:\/\//i.test(raw) || /\s/.test(raw)) return;
   try {
-    const url = new URL(/^https?:/i.test(raw) ? raw : "https://" + raw);
+    const url = new URL(raw);
     if (!url.username && !url.password) return url.href;
   } catch { /* A partial address may still match a file. */ }
 }
@@ -209,7 +211,7 @@ export function PanelLauncher({ dock, tab, thread, scope, threadId, visible, art
         {results.map((row, i) => <button key={i} title={row.label} data-selected={!!term && selected === i} onClick={row.open}>
           {row.icon}<span>{row.label}<small>{row.detail}</small></span>
         </button>)}
-        {!results.length && <p>{term ? "No matching files. Try a different name or enter a web address." : "Open a file or link a pull request to see suggestions here."}</p>}
+        {!results.length && <p>{term ? "No matching files. Try a different name or a URL starting with https://." : "Open a file or link a pull request to see suggestions here."}</p>}
       </div>
     </div>
   </div>;
