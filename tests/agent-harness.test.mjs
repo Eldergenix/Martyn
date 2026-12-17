@@ -122,11 +122,11 @@ test("A failed reply resumes from its saved tool rounds without running them aga
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
 
-  // First attempt: one tool round finishes, then the provider fails.
+  // First attempt: one tool round finishes, then the provider fails with an error that isn't retried.
   let step = 0;
   globalThis.fetch = async () => step++ === 0
     ? reply({ message: { role: "assistant", content: null, tool_calls: [call("c0", "artex_start_test", { target: "app.test" })] }, finish_reason: "tool_calls" })
-    : new Response("busy", { status: 503 });
+    : new Response("bad request", { status: 400 });
   await assert.rejects(complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Run the pentest")));
   assert.equal(starts, 1);
   assert.equal(await store.count(id, route.id), 1);

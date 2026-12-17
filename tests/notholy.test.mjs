@@ -77,7 +77,7 @@ test("A chat model calls a NotHoly tool and answers from its result", async t =>
 
   const [first, second] = seen.chats;
   // Passive lookups only: no port scan, no dark web without asking, no file upload or skill loading.
-  assert.deepEqual(first.tools.map(tool => tool.function.name), ["web_search", "cke_search", "vuln_lookup", "recon_domain"]);
+  assert.deepEqual(first.tools.map(tool => tool.function.name), ["web_search", "cke_search", "vuln_lookup", "recon_domain", "set_goal", "complete_goal", "run_subagent"]);
   assert.match(first.messages[0].content, /You can call these NotHoly research tools: web_search, cke_search/);
   assert.doesNotMatch(first.messages[0].content, /You have no tools/);
   assert.doesNotMatch(first.messages[0].content, /Exception to the no-testing rule/);
@@ -161,7 +161,7 @@ test("NotHoly's own models chat, with its tools attached", async t => {
   const reply = await store.chat(crypto.randomUUID(), "notholy:notholy-wraith", [{ role: "user", content: "Hi" }], "");
   assert.equal(reply, "Wraith here.");
   assert.equal(seen.chats[0].model, "notholy-wraith");
-  assert.deepEqual(seen.chats[0].tools.map(tool => tool.function.name), ["vuln_lookup"]);
+  assert.deepEqual(seen.chats[0].tools.map(tool => tool.function.name), ["vuln_lookup", "set_goal", "complete_goal", "run_subagent"]);
   assert.ok(seen.mcp > 0);
 });
 
@@ -195,7 +195,7 @@ test("With a way to ask, port scan, file analysis and skill run are offered; CLI
   const { gate } = recorder();
   const { seen } = await gatedChat(t, "nh_g1", "Hello", gate, () => answer("Hi."));
   const names = seen.chats[0].tools.map(tool => tool.function.name);
-  assert.deepEqual(names, ["web_search", "cke_search", "vuln_lookup", "recon_domain", "recon_ports", "file_analyze", "skill_run"]);
+  assert.deepEqual(names, ["web_search", "cke_search", "vuln_lookup", "recon_domain", "recon_ports", "file_analyze", "skill_run", "set_goal", "complete_goal", "run_subagent"]);
   // The model never handles file bytes: it can only ask for a file.
   const file = seen.chats[0].tools.find(tool => tool.function.name === "file_analyze").function;
   assert.deepEqual(Object.keys(file.parameters.properties), ["reason"]);
