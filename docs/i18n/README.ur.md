@@ -35,7 +35,7 @@ Mac پر ڈسک امیج کھولیں اور Martyn کو گھسیٹ کر Applica
 
 **انسٹال کرنے سے پہلے**
 
-Mac کی ایپس پر ad hoc طریقے سے ڈیجیٹل دستخط کیے گئے ہیں۔ Apple نے ان کی نوٹرائزیشن نہیں کی ہے۔ Windows کے انسٹالر پر ڈیجیٹل دستخط نہیں ہیں۔ آپ کا سسٹم انتباہ دکھا سکتا ہے یا ایپ کو چلنے سے روک سکتا ہے۔ [فائلوں کے SHA-256 چیک سم کا موازنہ کریں](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)۔
+Mac کے لیے Martyn 0.18.1 کے دونوں ورژنز پر Developer ID سے دستخط کیے گئے ہیں اور Apple نے ان کی توثیق کی ہے۔ Windows کے انسٹالر پر ڈیجیٹل دستخط نہیں ہیں، اس لیے انتباہ ظاہر ہو سکتا ہے۔ [فائلوں کے SHA-256 چیک سم کا موازنہ کریں](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)۔
 
 ## آپ کا پہلا پروجیکٹ
 

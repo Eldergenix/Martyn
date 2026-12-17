@@ -2,6 +2,11 @@ name: Martyn desktop release
 
 on:
   workflow_dispatch:
+    inputs:
+      prepared_macs:
+        description: Use signed, notarized Macs from a draft for this exact commit
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -11,9 +16,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Only this job and the final draft job can access unpublished releases.
+  # The native runners never receive a writable repository token.
+  prepared:
+    if: github.ref == 'refs/heads/main' && inputs.prepared_macs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the two locally notarized images from the release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r '.version | split("-")[0]')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "v$version" --json isDraft,targetCommitish | jq -e '.isDraft and .targetCommitish == env.GITHUB_SHA'
+          gh release download "v$version" -p Martyn-macOS-arm64.dmg -p Martyn-macOS-x64.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-images
+          path: Martyn-macOS-*.dmg
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
   package:
-    if: github.ref == 'refs/heads/main'
-    timeout-minutes: 25
+    needs: prepared
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (!inputs.prepared_macs || needs.prepared.result == 'success')
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -40,7 +73,31 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm ci --prefix scripts/release --ignore-scripts --no-audit --no-fund
-      - name: Package and launch the native desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: runner.os == 'macOS' && inputs.prepared_macs
+        with:
+          name: signed-images
+          path: .build/packages
+      - name: Sign with Developer ID on the hosted Mac
+        if: runner.os == 'macOS' && !inputs.prepared_macs
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          : "${CSC_LINK:?Missing Mac signing certificate}"
+          node scripts/release/package.mjs
+      - name: Submit to Apple and staple the ticket
+        if: runner.os == 'macOS' && !inputs.prepared_macs
+        env:
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash scripts/release/notarize-mac.sh
+      - name: Check Gatekeeper and launch the signed image on its native Mac
+        if: runner.os == 'macOS'
+        run: node scripts/release/verify-mac.mjs
+      - name: Package and launch on Windows or Linux
+        if: runner.os != 'macOS'
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a node scripts/release/package.mjs
@@ -58,6 +115,7 @@ jobs:
 
   draft:
     needs: package
+    if: "!cancelled() && needs.package.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -79,5 +137,15 @@ jobs:
           sha256sum "${files[@]}" | tee SHA256SUMS.txt
           version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r '.version | split("-")[0]')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "${{ inputs.prepared_macs }}" == true ]]; then
+            gh release view "v$version" --json isDraft,targetCommitish,assets > ../draft.json
+            jq -e '.isDraft and .targetCommitish == env.GITHUB_SHA' ../draft.json
+            for image in Martyn-macOS-*.dmg; do
+              digest="sha256:$(sha256sum "$image" | cut -d' ' -f1)"
+              jq -e --arg name "$image" --arg digest "$digest" 'any(.assets[]; .name == $name and .digest == $digest)' ../draft.json
+            done
+            gh release upload "v$version" Martyn-Windows-* Martyn-Linux-* SHA256SUMS.txt
+            exit 0
+          fi
           gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Martyn $version" \
             --notes "Desktop research workspace for macOS, Windows and Linux." "${files[@]}" SHA256SUMS.txt

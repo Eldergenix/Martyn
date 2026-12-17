@@ -33,7 +33,7 @@ Mac पर डिस्क इमेज खोलें और Martyn को ख
 
 **इंस्टॉल करने से पहले**
 
-Mac के ऐप्स पर ad hoc तरीके से डिजिटल हस्ताक्षर किए गए हैं। Apple ने इनका नोटरीकरण नहीं किया है। Windows के इंस्टॉलर पर डिजिटल हस्ताक्षर नहीं हैं। आपका सिस्टम चेतावनी दिखा सकता है या ऐप को खुलने से रोक सकता है। [फ़ाइलों के SHA-256 चेकसम मिलाएँ](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)।
+Mac के लिए Martyn 0.18.1 के दोनों संस्करणों पर Developer ID से हस्ताक्षर किए गए हैं और Apple ने उनका नोटरीकरण किया है। Windows के इंस्टॉलर पर डिजिटल हस्ताक्षर नहीं हैं, इसलिए चेतावनी दिखाई दे सकती है। [फ़ाइलों के SHA-256 चेकसम मिलाएँ](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)।
 
 ## आपका पहला प्रोजेक्ट
 

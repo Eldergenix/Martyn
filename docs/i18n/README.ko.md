@@ -33,7 +33,7 @@ Mac에서는 디스크 이미지를 열고 Martyn을 ‘응용 프로그램’ �
 
 **설치 전 확인 사항**
 
-Mac용 앱은 임시 서명(ad hoc)만 적용되었으며 Apple의 공증을 받지 않았습니다. Windows 설치 프로그램은 서명되지 않았습니다. 운영 체제에서 경고를 표시하거나 앱 실행을 차단할 수 있습니다. [SHA-256 체크섬 확인하기](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)
+Mac용 Martyn 0.18.1 두 버전 모두 Developer ID로 서명되었으며 Apple의 공증을 받았습니다. Windows 설치 프로그램은 서명되지 않아 경고가 표시될 수 있습니다. [SHA-256 체크섬 확인하기](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)
 
 ## 첫 프로젝트 만들기
 

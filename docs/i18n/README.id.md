@@ -33,7 +33,7 @@ Di Mac, buka berkas DMG dan seret Martyn ke folder Aplikasi. Di Windows, jalanka
 
 **Sebelum memasang**
 
-Aplikasi Mac menggunakan tanda tangan ad hoc dan belum melalui proses notarisasi Apple. Pemasang Windows tidak memiliki tanda tangan digital. Sistem Anda mungkin menampilkan peringatan atau memblokir aplikasi. [Periksa nilai SHA-256 berkas unduhan](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Kedua versi Martyn 0.18.1 untuk Mac ditandatangani dengan Developer ID dan telah melalui proses notarisasi Apple. Pemasang Windows tidak ditandatangani dan mungkin memicu peringatan. [Periksa nilai SHA-256 berkas unduhan](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Proyek pertama Anda
 

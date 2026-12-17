@@ -33,7 +33,7 @@ Lass den Chat neben einer PDF-Datei oder einer Tabelle geöffnet. Prüfe eine Qu
 
 **Vor der Installation**
 
-Die Mac-Apps haben eine Ad-hoc-Signatur und wurden von Apple nicht notarisiert. Das Windows-Installationsprogramm ist unsigniert. Dein System kann eine Warnung anzeigen oder den Start blockieren. [SHA-256-Prüfsummen überprüfen](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Beide Mac-Versionen von Martyn 0.18.1 sind mit einer Developer ID signiert und von Apple notarisiert. Das Windows-Installationsprogramm ist unsigniert und kann eine Warnung auslösen. [SHA-256-Prüfsummen überprüfen](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Dein erstes Projekt
 
