@@ -107,6 +107,7 @@ function Browser({ bridge, url, visible, detached, tabId, describe }: Pick<Props
   const address = useRef<HTMLInputElement>(null);
   const store = useTabStore();
   const restore = useRef(store.get<PageHistory | undefined>("history", undefined));
+  const initialUrl = useRef(restore.current ? "" : url);
   const [state, setState] = useState<ViewerState>({ tabId, url: "", back: false, forward: false, error: "", loading: false });
   const [input, setInput] = useTabField("address", url);
   const [error, setError] = useState("");
@@ -128,7 +129,14 @@ function Browser({ bridge, url, visible, detached, tabId, describe }: Pick<Props
 
   // Restoring an inactive tab should not issue any network requests.
   useLayoutEffect(() => {
-    if (!visible || !host.current || !restore.current) return;
+    if (!visible || !host.current) return;
+    if (initialUrl.current) {
+      const destination = initialUrl.current;
+      initialUrl.current = "";
+      void act({ kind: "visit", url: destination, bounds: bounds(host.current) });
+      return;
+    }
+    if (!restore.current) return;
     const history = restore.current;
     restore.current = undefined;
     void act({ kind: "restore", history, bounds: bounds(host.current) });

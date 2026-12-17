@@ -43,7 +43,7 @@ export function forkThread(source: Thread): Thread {
   };
 }
 
-export function transcript(thread: Thread, prompt: string): ChatLine[] {
+export function transcript(thread: Pick<Thread, "turns">, prompt: string): ChatLine[] {
   const messages: ChatLine[] = [{ role: "user", content: prompt }];
   let length = prompt.length;
   for (const turn of thread.turns.slice().reverse()) {

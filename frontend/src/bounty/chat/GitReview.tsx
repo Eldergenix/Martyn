@@ -40,14 +40,21 @@ function CommitRow({ commit }: { commit: Commit }) {
 }
 
 type Target = { source: BranchSource; pr?: never } | { pr: PullRequest; source?: never };
-export function GitReview({ bridge, close, source, pr }: Target & { bridge: NullwrightBridge; close(): void }) {
+export function GitReview({ close, ...props }: Target & { bridge: NullwrightBridge; close(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current!.showModal(); }, []);
+  return <dialog ref={dialog} className="gitReview" aria-label={props.pr ? "Pull request" : "Recent commits"}
+    onClose={close} onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
+    <GitReviewBody {...props} close={() => dialog.current?.close()}/>
+  </dialog>;
+}
+
+export function GitReviewBody({ bridge, close, source, pr }: Target & { bridge: NullwrightBridge; close?(): void }) {
   const [data, setData] = useState<PullChanges>();
   const [commits, setCommits] = useState(!pr);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const summary = pr?.summary;
-  useEffect(() => { dialog.current!.showModal(); }, []);
   useEffect(() => {
     let active = true;
     setData(undefined);
@@ -60,12 +67,10 @@ export function GitReview({ bridge, close, source, pr }: Target & { bridge: Null
   }, [bridge, pr?.url, source?.scope, source?.folderId, source?.branch, retry]);
   const count = data && (commits ? data.commits.length : data.files.length);
   const total = commits ? summary?.commits : summary?.files;
-  return <dialog ref={dialog} className="gitReview" aria-label={pr ? "Pull request" : "Recent commits"}
-    onClose={close} onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
-    <div className="gitReviewBody">
+  return <div className="gitReviewBody">
       <div className="gitHeading">
         <strong>{pr ? pr.title : "Recent commits"}</strong>
-        <button className="icon" aria-label="Close review" onClick={() => dialog.current?.close()}><X/></button>
+        {close && <button className="icon" aria-label="Close review" onClick={close}><X/></button>}
       </div>
       {pr ? <>
         <div className="gitSubhead">
@@ -92,8 +97,7 @@ export function GitReview({ bridge, close, source, pr }: Target & { bridge: Null
         {pr && count !== undefined && (count === 100 || (total !== undefined && count !== total)) &&
           <p>Showing {count}. Open #{pr.number} on GitHub for the full list.</p>}
       </div>
-    </div>
-  </dialog>;
+    </div>;
 }
 
 export function LatestPull({ pr, bridge }: { pr: PullRequest; bridge: NullwrightBridge }) {

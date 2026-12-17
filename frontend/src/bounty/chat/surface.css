@@ -4,7 +4,7 @@ html[data-theme=dark][data-glass=true] :is(body, #root, .nw.darwin aside) { back
 html[data-theme=dark][data-glass=true] .nw.darwin {
   background: linear-gradient(oklch(.209 0 0 / .36) 0 100%), #00000040;
 }
-html[data-theme=dark][data-glass=true] .nw.darwin :is(main,.artifactPanel) { background: oklch(.191 0 0 / .72); }
+html[data-theme=dark][data-glass=true] .nw.darwin main { background: oklch(.191 0 0 / .72); }
 
 .nw .chatBox, .nw .threadHead { position: relative; }
 .nw .nwTrigger[aria-expanded=true] { background: var(--fill); color: var(--fg); }

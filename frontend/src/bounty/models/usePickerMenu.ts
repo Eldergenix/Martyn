@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 
 
 // The new-chat picker opens below the whole composer. Other menus choose the roomier side.
 export function menuPosition(anchor: HTMLElement, align: "start" | "end" | "submenu"): CSSProperties {
+  const { innerHeight, innerWidth } = anchor.ownerDocument.defaultView ?? window;
   const nested = align === "submenu";
   const r = anchor.getBoundingClientRect();
   const composer = align === "end" ? anchor.closest('.conversation.fresh [data-slot="chat-input"]') : null;
@@ -42,20 +43,23 @@ export function usePickerMenu(align: "start" | "end", reset?: () => void) {
 
   useEffect(() => {
     if (!anchor) return;
+    const doc = trigger.current?.ownerDocument ?? document;
+    const view = doc.defaultView ?? window;
     const dismiss = (e: Event) => {
-      if (e.target instanceof Node && (panel.current?.contains(e.target) || trigger.current?.contains(e.target))) return;
+      const path = e.composedPath();
+      if (path.some(node => node === panel.current || node === trigger.current)) return;
       setAnchor(undefined);
       onDismiss();
     };
-    window.addEventListener("pointerdown", dismiss, true);
-    window.addEventListener("focusin", dismiss);
-    window.addEventListener("resize", dismiss);
-    document.addEventListener("scroll", dismiss, true);
+    view.addEventListener("pointerdown", dismiss, true);
+    view.addEventListener("focusin", dismiss);
+    view.addEventListener("resize", dismiss);
+    doc.addEventListener("scroll", dismiss, true);
     return () => {
-      window.removeEventListener("pointerdown", dismiss, true);
-      window.removeEventListener("focusin", dismiss);
-      window.removeEventListener("resize", dismiss);
-      document.removeEventListener("scroll", dismiss, true);
+      view.removeEventListener("pointerdown", dismiss, true);
+      view.removeEventListener("focusin", dismiss);
+      view.removeEventListener("resize", dismiss);
+      doc.removeEventListener("scroll", dismiss, true);
     };
   }, [anchor]);
 

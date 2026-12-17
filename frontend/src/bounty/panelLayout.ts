@@ -1,5 +1,6 @@
 import type { ViewerBounds } from "../../../source/shared/viewer";
-export type Panel = { kind: "reports" | "browser" | "pdf" | "artifact" | "tasks" | "activity"; url?: string; turnId?: string };
+export const panelKinds = ["new", "sideChat", "changes", "page", "file", "reports", "browser", "pdf", "artifact", "tasks", "activity"] as const;
+export type Panel = { kind: typeof panelKinds[number]; url?: string; turnId?: string };
 export type Tab = Panel & { id: string; number: number; title?: string; bounds?: ViewerBounds };
 export type Floating = { tab: Tab; home: string; index: number };
 export type Group = { id: string; tabs: Tab[]; active: string };
@@ -78,7 +79,7 @@ export type Rect = { left: number; top: number; width: number; height: number };
 export type Gutter = {
   split: Split; rect: Rect; span: number; start: number; low: number; high: number;
 };
-export const stripHeight = 44;
+export const stripHeight = 45;
 const gap = 8;
 export function minimum(pane: Pane): { width: number; height: number } {
   if ("tabs" in pane) return { width: 218, height: 178 };

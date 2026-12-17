@@ -123,6 +123,7 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   importVault(repo?: string): Promise<import('./vault.js').VaultImport>;
   pullRequest(url: string): Promise<PullRequest>;
   pullChanges(url: string): Promise<PullChanges>;
+  openTerminal(): Promise<void>;
   openPullRequest(url: string): Promise<void>;
   glass(dark: boolean): Promise<boolean>;
   renderChart(block: string): Promise<string>;
