@@ -182,8 +182,12 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
   /** How long one call may run; approvals and sandbox commands need longer than lookups. */
   timeoutMs?: (name: string) => number;
 };
-// Same bounds as NotHoly's own chat: 12 model steps, 5 calls at a time, 10 minutes.
-const maxSteps = 12, parallelCalls = 5, toolBudget = 150000;
+// One run of a reply gets up to 40 model steps, 5 calls at a time, 30 minutes and 1,000,000 characters
+// of tool output. A run that reaches a limit pauses instead of forcing an answer: its rounds stay saved,
+// and Resume continues the same reply with a fresh allowance. The model ends a reply by answering
+// without a tool call, the way a coding agent does.
+export const maxSteps = 40, toolBudget = 1_000_000, runTime = 30 * 60000;
+const parallelCalls = 5;
 // Tool output older than the latest round is trimmed once the transcript holds this much of
 // it. Trimming happens only when the limit is crossed, so the prompt prefix stays the same,
 // and cacheable, between trims. Long pentests resend far less each step.
@@ -234,7 +238,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
-  const deadline = AbortSignal.timeout(600000);
+  const deadline = AbortSignal.timeout(runTime);
   const turn = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const tools = toolbox.tools.map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
   const conversation: object[] = [...messages];
@@ -251,11 +255,24 @@ export async function complete(route: Route, key: string, messages: {role: strin
       const key = callKey(String(call.function?.name), args);
       repeats.set(key, (repeats.get(key) ?? 0) + 1);
     }
-    for (const tool of round.tools) { spent += String(tool.content).length; kept += String(tool.content).length; }
+    for (const tool of round.tools) kept += String(tool.content).length;
   }
-  for (let step = done.length; step < maxSteps; step++) {
-    // The last step offers no tools, so the model has to answer with what it has.
-    const offer = step < maxSteps - 1;
+  // A run that reaches a limit pauses. Its saved rounds are what Resume continues from.
+  const paused = (why: string) => new Error(why + " Paused after " + done.length + " tool " +
+    (done.length === 1 ? "round" : "rounds") + ". Resume to keep going from where it stopped.");
+  const halt = () => {
+    if (!turn.aborted) return;
+    if (signal?.aborted) throw new Error("Stopped.");
+    const why = "This run reached " + runTime / 60000 + " minutes.";
+    throw checkpoint && done.length ? paused(why) : new Error(why);
+  };
+  // Steps and tool output count this run only, so a resumed reply gets a fresh allowance.
+  for (let step = 0; ; step++) {
+    const limit = step >= maxSteps ? "This run used its " + maxSteps + " steps."
+      : spent > toolBudget ? "This run used its tool output budget." : undefined;
+    if (limit && checkpoint) throw paused(limit);
+    // Without a checkpoint a reply can't resume, so its last step offers no tools and the model answers with what it has.
+    const offer = !limit;
     let result: Record<string, unknown>;
     try {
       result = await request(route.url + "/chat/completions", key,
@@ -267,7 +284,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
         const plain = messages.map((line, i) => i === 0 && line.role === "system" ? { ...line, content: toolbox.plainSystem } : line);
         return complete(route, key, plain, signal, undefined, undefined, onCost);
       }
-      if (deadline.aborted && !signal?.aborted) throw new Error("This reply took longer than 10 minutes.");
+      if (deadline.aborted && !signal?.aborted) halt();
       throw error;
     }
     const choice = object(Array.isArray(result.choices) ? result.choices[0] : undefined);
@@ -295,7 +312,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
     for (let i = 0; i < calls.length; i += parallelCalls) {
       const outputs = await Promise.all(calls.slice(i, i + parallelCalls).map(async call => {
         const fn = object(call.function);
-        if (spent > toolBudget) return "The tool budget for this reply is used up. Answer with what you have.";
+        if (spent > toolBudget) return "This run's tool output budget is used up, so this call did not run. Don't call more tools now.";
         let args: unknown;
         try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); }
         catch { return "The arguments were not valid JSON."; }
@@ -307,11 +324,11 @@ export async function complete(route: Route, key: string, messages: {role: strin
         const limit = toolbox.timeoutMs?.(String(fn.name)) ?? 60000;
         const perCall = AbortSignal.any([turn, AbortSignal.timeout(limit)]);
         return toolbox.call(String(fn.name), args, perCall).catch(() => {
-          turn.throwIfAborted();
+          halt();
           return "The tool did not answer within " + Math.round(limit / 1000) + " seconds.";
         });
       }));
-      turn.throwIfAborted();
+      halt();
       calls.slice(i, i + parallelCalls).forEach((call, n) => {
         spent += outputs[n]!.length;
         kept += outputs[n]!.length;
@@ -322,7 +339,6 @@ export async function complete(route: Route, key: string, messages: {role: strin
     // Checkpoints are a convenience. If one can't be written, the reply goes on without them.
     if (checkpoint) await checkpoint.save(done).catch(() => { checkpoint = undefined; });
   }
-  throw new Error("No complete response returned.");
 }
 
 function replyText(choice: Record<string, unknown>) {

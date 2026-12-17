@@ -15,12 +15,14 @@ export type ToolCheckpoint = {
 const version = 1;
 /** Saved tool results go stale. A day later the reply starts over. */
 export const checkpointLifetime = 24 * 60 * 60 * 1000;
-/** Larger checkpoints are not written; the reply still runs. */
-const maxBytes = 2_000_000;
+/** Larger checkpoints are not written, and an older one is removed so it isn't resumed; the reply still runs. */
+const maxBytes = 8_000_000;
+/** Saved rounds across every resume of one reply. */
+export const maxRounds = 400;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
 function rounds(value: unknown): SavedRound[] | undefined {
-  if (!Array.isArray(value) || value.length > 12) return;
+  if (!Array.isArray(value) || value.length > maxRounds) return;
   const out: SavedRound[] = [];
   for (const round of value) {
     const assistant = round?.assistant, tools = round?.tools;
@@ -65,7 +67,10 @@ export class ToolCheckpoints {
       load: async () => await this.read(requestId, model, prompt) ?? [],
       save: async saved => {
         const text = JSON.stringify({ version, model, prompt: digest(prompt), savedAt: this.now(), rounds: saved });
-        if (text.length > maxBytes) return;
+        if (text.length > maxBytes || saved.length > maxRounds) {
+          await rm(file, { force: true });
+          throw new Error("This reply's tool rounds are too large to save.");
+        }
         await mkdir(this.folder, { recursive: true, mode: 0o700 });
         await writeFile(file + ".tmp", text, { mode: 0o600 });
         await rename(file + ".tmp", file);

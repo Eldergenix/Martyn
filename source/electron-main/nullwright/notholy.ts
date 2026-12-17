@@ -55,8 +55,8 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Which listed tools this turn may use. Gated tools need a way to ask the user. */
-export function offeredTools(listed: string[], latestMessage: string, gate = false) {
-  const askedForDarkWeb = darkWebRequest.test(latestMessage);
+export function offeredTools(listed: string[], recentMessages: string, gate = false) {
+  const askedForDarkWeb = darkWebRequest.test(recentMessages);
   return listed.filter(name => passive.has(name) || (askedForDarkWeb && darkWeb.has(name)) || (gate && gatedTools.has(name)));
 }
 
@@ -212,7 +212,7 @@ function resultText(result: Record<string, unknown>) {
  * Connects to NotHoly for one chat turn. Returns undefined when the server is
  * unreachable, so the turn goes ahead without tools instead of failing.
  */
-export async function notholyTools(key: string, latestMessage: string, signal?: AbortSignal, gate?: Gate): Promise<Toolset | undefined> {
+export async function notholyTools(key: string, recentMessages: string, signal?: AbortSignal, gate?: Gate): Promise<Toolset | undefined> {
   const session = new Session(key);
   let all: ToolSpec[];
   try {
@@ -223,7 +223,7 @@ export async function notholyTools(key: string, latestMessage: string, signal?: 
     signal?.throwIfAborted();
     return;
   }
-  const offered = new Set(offeredTools(all.map(tool => tool.name), latestMessage, !!gate));
+  const offered = new Set(offeredTools(all.map(tool => tool.name), recentMessages, !!gate));
   const tools = all.filter(tool => offered.has(tool.name)).map(tool => tool.name === "file_analyze" ? fileSpec : tool);
   if (!tools.length) return;
   // One gated question at a time, even when the model calls tools in parallel.
