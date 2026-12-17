@@ -2,7 +2,7 @@ import type { NullwrightBridge } from "../shared/nullwright.js";
 
 export function exposeNullwright() {
   const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
-  const bridge: NullwrightBridge = {
+  const workspace = {
     platform: process.platform,
     panelWindow: (id, action) => ipcRenderer.invoke("nullwright:panelWindow", id, action),
     onPanelChanged: listener => {
@@ -26,6 +26,33 @@ export function exposeNullwright() {
     importVault: repo => ipcRenderer.invoke("nullwright:importVault", repo),
     listResources: endpoint => ipcRenderer.invoke("nullwright:listResources", endpoint),
     readResource: (endpoint, uri) => ipcRenderer.invoke("nullwright:readResource", endpoint, uri),
+    viewer: action => ipcRenderer.invoke("nullwright:viewer", action),
+    exportArtifact: (title, content, format) => ipcRenderer.invoke("nullwright:exportArtifact", title, content, format),
+    onViewerState: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/viewer.js").ViewerState) => listener(value);
+      ipcRenderer.on("nullwright:viewerState", receive);
+      return () => { ipcRenderer.removeListener("nullwright:viewerState", receive); };
+    },
+    signIn: (provider, options) => ipcRenderer.invoke("nullwright:signIn", provider, options),
+    cancelSignIn: provider => ipcRenderer.invoke("nullwright:cancelSignIn", provider),
+    onDeviceCode: listener => {
+      const show = (_event: Electron.IpcRendererEvent, code: string) => listener(code);
+      ipcRenderer.on("nullwright:deviceCode", show);
+      return () => { ipcRenderer.removeListener("nullwright:deviceCode", show); };
+    },
+    connections: () => ipcRenderer.invoke("nullwright:connections"),
+    configure: (provider, key, namespace, options, requiredModel) => ipcRenderer.invoke("nullwright:configure", provider, key, namespace, options, requiredModel),
+    findSkill: query => ipcRenderer.invoke("nullwright:findSkill", query),
+    sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
+    disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
+    refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
+    chat: (requestId, model, messages, notes, effort) => ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort),
+    cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),
+    proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
+    exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
+  } satisfies Partial<NullwrightBridge>;
+  const bridge = process.env.MARTYN_RESEARCH ? workspace : {
+    ...workspace,
     artexStatus: () => ipcRenderer.invoke("nullwright:artexStatus"),
     artexConnect: (url, credentials) => ipcRenderer.invoke("nullwright:artexConnect", url, credentials),
     artexDisconnect: () => ipcRenderer.invoke("nullwright:artexDisconnect"),
@@ -43,29 +70,7 @@ export function exposeNullwright() {
     artexServer: action => ipcRenderer.invoke("nullwright:artexServer", action),
     artexModel: () => ipcRenderer.invoke("nullwright:artexModel"),
     artexSetModel: draft => ipcRenderer.invoke("nullwright:artexSetModel", draft),
-    viewer: action => ipcRenderer.invoke("nullwright:viewer", action),
-    exportArtifact: (title, content, format) => ipcRenderer.invoke("nullwright:exportArtifact", title, content, format),
-    onViewerState: listener => {
-      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/viewer.js").ViewerState) => listener(value);
-      ipcRenderer.on("nullwright:viewerState", receive);
-      return () => { ipcRenderer.removeListener("nullwright:viewerState", receive); };
-    },
-    signIn: (provider, options) => ipcRenderer.invoke("nullwright:signIn", provider, options),
-    cancelSignIn: provider => ipcRenderer.invoke("nullwright:cancelSignIn", provider),
-    onDeviceCode: listener => {
-      const show = (_event: Electron.IpcRendererEvent, code: string) => listener(code);
-      ipcRenderer.on("nullwright:deviceCode", show);
-      return () => { ipcRenderer.removeListener("nullwright:deviceCode", show); };
-    },
-    connections: () => ipcRenderer.invoke("nullwright:connections"),
     sandboxKeys: change => ipcRenderer.invoke("nullwright:sandboxKeys", change),
-    configure: (provider, key, namespace, options, requiredModel) => ipcRenderer.invoke("nullwright:configure", provider, key, namespace, options, requiredModel),
-    findSkill: query => ipcRenderer.invoke("nullwright:findSkill", query),
-    sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
-    disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
-    refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
-    chat: (requestId, model, messages, notes, effort) => ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort),
-    cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),
     approvalGrants: () => ipcRenderer.invoke("nullwright:approvalGrants"),
     revokeApproval: id => ipcRenderer.invoke("nullwright:revokeApproval", id),
     stopAgentControl: () => ipcRenderer.invoke("nullwright:stopAgentControl"),
@@ -76,8 +81,6 @@ export function exposeNullwright() {
       void ipcRenderer.invoke("nullwright:agentActivity").then(listener, () => undefined);
       return () => { ipcRenderer.removeListener("nullwright:agentActivity", receive); };
     },
-    proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),
-    exportMarkdown: (name, content) => ipcRenderer.invoke("nullwright:export", name, content),
     obliterations: () => ipcRenderer.invoke("nullwright:obliterations"),
     obliterate: repo => ipcRenderer.invoke("nullwright:obliterate", repo),
     cancelObliteration: repo => ipcRenderer.invoke("nullwright:cancelObliteration", repo),
@@ -86,6 +89,6 @@ export function exposeNullwright() {
       ipcRenderer.on("nullwright:obliteration", receive);
       return () => { ipcRenderer.removeListener("nullwright:obliteration", receive); };
     },
-  };
+  } satisfies NullwrightBridge;
   contextBridge.exposeInMainWorld("nullwright", bridge);
 }

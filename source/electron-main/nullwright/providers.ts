@@ -305,7 +305,7 @@ export class Providers {
     });
     if (length > contextLimit) throw new Error("This conversation is too long. Start a new chat.");
     const role = [
-      "You are Nullwright, a writing and research assistant. Answer the latest user message using the conversation.",
+      "You are Martyn, a writing and research assistant. Answer the latest user message using the conversation.",
       "Help organize existing reports, communicate risk and plan remediation. Never perform testing, target discovery, exploitation or provide offensive instructions. Do not generate code for those activities.",
     ];
     const plain = [...role, noTools].join("\n");
@@ -317,9 +317,9 @@ export class Providers {
       const local = this.localRoute(model, effort);
       // Every agent gets NotHoly's research tools when the user has saved a NotHoly key.
       // Gated tools need Nullwright's own tool loop to ask the user, so CLIs never get them.
-      const notholy = model.startsWith("sponsored:") ? undefined : await this.notholy(lines.at(-1)!.content, task.signal, !local);
+      const notholy = process.env.MARTYN_RESEARCH || model.startsWith("sponsored:") ? undefined : await this.notholy(lines.at(-1)!.content, task.signal, !local);
       const tools = notholy?.tools;
-      const instruction = tools ? [...role, toolsInstruction(tools.tools.map(tool => tool.name))].join("\n") : plain;
+      const instruction = !process.env.MARTYN_RESEARCH && tools ? [...role, toolsInstruction(tools.tools.map(tool => tool.name))].join("\n") : plain;
       if (local) {
         reply = await subscriptionReply(local.provider, local.model, instruction,
           JSON.stringify({ projectNotes: notes, messages: lines }), task.signal, effort, notholy);
@@ -337,7 +337,7 @@ export class Providers {
           const key = route && await this.credential(account);
           if (!route || key === undefined) throw new Error("Select an available chat model.");
           // Sandboxes and desktop control run in Nullwright's own tool loop, so only cloud routes get them.
-          extra = combine([tools && {
+          if (!process.env.MARTYN_RESEARCH) extra = combine([tools && {
             tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
             // Gated calls include the time the user spends on the dialog.
             timeoutMs: name => gatedTools.has(name) ? 5 * 60000 : 60000, call: tools.call, close: async () => undefined,
@@ -362,11 +362,13 @@ export class Providers {
 
   /** NotHoly's tools for this turn, or undefined without a NotHoly key or when its server is unreachable. */
   private async notholy(latest: string, signal: AbortSignal, gated = false): Promise<{ key: string; tools: Toolset } | undefined> {
-    let key: string | undefined;
-    try { key = await this.credential("notholy"); } catch { return; }
-    if (!key) return;
-    const tools = await notholyTools(key, latest, signal, gated ? this.gate : undefined);
-    return tools && { key, tools };
+    if (!process.env.MARTYN_RESEARCH) {
+      let key: string | undefined;
+      try { key = await this.credential("notholy"); } catch { return; }
+      if (!key) return;
+      const tools = await notholyTools(key, latest, signal, gated ? this.gate : undefined);
+      return tools && { key, tools };
+    }
   }
 
   async proofread(id: string, summary: string) {

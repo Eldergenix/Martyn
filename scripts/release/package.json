@@ -1,0 +1,9 @@
+{
+  "name": "martyn-release-tools",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.0"
+  }
+}

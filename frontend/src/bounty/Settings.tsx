@@ -41,7 +41,9 @@ export function Settings(props: Props) {
       <div className="tools drag" />
       <button className="back" onClick={props.back}><ArrowLeft/>{t("settings.title")}</button>
       <nav>
-        {sections.filter(([id]) => id !== "voice" || props.bridge.dictationAvailable).map(([id, title, Icon]) => <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => { setDeployRepo(""); props.step(id); }}><Icon/>{t(title)}</button>)}
+        {sections.filter(([id]) =>
+          (!process.env.MARTYN_RESEARCH || (id !== "sandboxes" && id !== "permissions")) &&
+          (id !== "voice" || props.bridge.dictationAvailable)).map(([id, title, Icon]) => <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => { setDeployRepo(""); props.step(id); }}><Icon/>{t(title)}</button>)}
       </nav>
     </aside>
     <section className="settingsPage"><div className="tools drag"/><div className="scroll"><div className="settingsColumn">
@@ -50,13 +52,13 @@ export function Settings(props: Props) {
         update={props.update} sponsored={props.sponsored} bridge={props.bridge} connections={props.connections}/> :
         section === "deployments" ? <Deployments initial={deployRepo} bridge={props.bridge} account={props.connections.find(c => c.provider === "huggingface")}
           update={props.update} providers={() => props.step("providers")} choose={model => { includeForChat(model); props.choose(model.id); }}/> :
-        section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
+        !process.env.MARTYN_RESEARCH && section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
         section === "voice" ? <VoiceSettings bridge={props.bridge}/> :
         section === "chat" ? <ChatSettings/> :
         section === "skills" || section === "plugins" || section === "connectors"
           ? <Extensions key={section} section={section} bridge={props.bridge} attach={props.attach}/> :
         section === "language" ? <LanguageSettings/> :
-        section === "permissions" ? <PermissionSettings bridge={props.bridge}/> :
+        !process.env.MARTYN_RESEARCH && section === "permissions" ? <PermissionSettings bridge={props.bridge}/> :
         section === "appearance" ? <>
         <h1>{t("settings.appearance")}</h1>
         <div className="group"><div className="row"><strong>{t("appearance.theme")}</strong><span className="spacer"/>

@@ -1,5 +1,8 @@
-export const clouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"] as const;
-export type Cloud = typeof clouds[number];
+const allClouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"] as const;
+export type Cloud = typeof allClouds[number];
+export const clouds: readonly Cloud[] = process.env.MARTYN_RESEARCH
+  ? ["openrouter", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"]
+  : allClouds;
 export type CustomAccount = `custom@${string}`;
 export type Account = Cloud | CustomAccount;
 export type GatewayOptions = { endpoint?: string; modelIds?: string[] };
