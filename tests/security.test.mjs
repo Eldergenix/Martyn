@@ -143,7 +143,10 @@ test("a folder scan runs built-in checks, reads through tools, reports, dedupes 
   // Marked fixed, then found again by a new scan: reopened.
   await security.updateFinding(sqli[0].id, { status: "fixed" });
   const again = await security.startScan({ targetId: target.id, model: "Agent", trigger: "agent", initiatedBy: "Agent" });
-  await tools.call("security_report_finding", { ...report, scan_id: again.id });
+  // That scan was started outside this reply, so this reply can't report into it.
+  assert.match(await tools.call("security_report_finding", { ...report, scan_id: again.id }), /belongs to another reply/);
+  await security.report(again.id, { title: report.title, severity: "high", confidence: "high", description: report.description,
+    locations: [{ path: "src/db.ts", startLine: 2, endLine: 2 }] }, "Agent");
   state = await security.state();
   const reopened = state.findings.find(f => f.id === sqli[0].id);
   assert.equal(reopened.status, "new");
@@ -263,4 +266,61 @@ test("scans left running by a closed app are marked failed on the next start", a
   const [scan] = (await second.state()).scans;
   assert.equal(scan.status, "failed");
   assert.match(scan.error, /closed/);
+});
+
+test("a reply can't read another reply's run, and preparing a fix asks first", async t => {
+  const path = await folder(t);
+  const repo = join(path, "repo");
+  await mkdir(join(repo, "src"), { recursive: true });
+  await writeFile(join(repo, "src", "db.ts"), "export const q = \"SELECT * FROM users WHERE id = \" + id;\n");
+  const { security } = center(path);
+  await security.start();
+  t.after(() => security.stop());
+
+  const asked = [];
+  const first = securityTools({ center: security, confirm: async a => { asked.push(a); return true; }, agent: "First" });
+  const started = await first.call("security_start_scan", { kind: "folder", target: repo });
+  const scanId = /scan_id: ([0-9a-f-]{36})/.exec(started)[1];
+  assert.match(await first.call("security_list_files", { run_id: scanId }), /src\/db\.ts/);
+  const reported = await first.call("security_report_finding", { scan_id: scanId, title: "SQL injection", severity: "high", confidence: "high",
+    description: "Concatenated SQL.", locations: [{ path: "src/db.ts", startLine: 1 }] });
+  const finding = (await security.state()).findings.find(f => f.title === "SQL injection");
+  assert.ok(finding, reported);
+
+  // Another reply, say one steered by text it read, can't borrow the scan or learn full run ids.
+  const other = securityTools({ center: security, confirm: async () => true, agent: "Other" });
+  assert.match(await other.call("security_read_file", { run_id: scanId, path: "src/db.ts" }), /belongs to another reply/);
+  assert.match(await other.call("security_search", { run_id: scanId, pattern: "SELECT" }), /belongs to another reply/);
+  assert.match(await other.call("security_finish_scan", { scan_id: scanId, summary: "x" }), /belongs to another reply/);
+  assert.doesNotMatch(await other.call("security_get_finding", { finding_id: finding.id }), new RegExp(scanId));
+  assert.doesNotMatch(await other.call("security_list_targets", {}), new RegExp(scanId));
+
+  // Preparing a fix gives read access, so it asks under the scan scope; declining starts nothing.
+  const declined = securityTools({ center: security, confirm: async () => false, agent: "Declined" });
+  assert.match(await declined.call("security_create_fix", { finding_id: finding.id }), /declined/);
+  assert.equal((await security.state()).fixes.length, 0);
+  const before = asked.length;
+  const fixed = await first.call("security_create_fix", { finding_id: finding.id });
+  assert.equal(asked.length, before + 1);
+  assert.equal(asked.at(-1).scope.id, "security:scan");
+  const fixId = /fix_id: ([0-9a-f-]{36})/.exec(fixed)[1];
+  assert.match(await first.call("security_read_file", { run_id: fixId, path: "src/db.ts" }), /SELECT/);
+  assert.match(await other.call("security_read_file", { run_id: fixId, path: "src/db.ts" }), /belongs to another reply/);
+  assert.doesNotMatch(await other.call("security_get_finding", { finding_id: finding.id }), new RegExp(fixId));
+  assert.match(await first.call("security_finish_scan", { scan_id: scanId, summary: "Covered src." }), /completed/);
+  // Short ids, which models do see, never open a run.
+  assert.match(await first.call("security_propose_fix", { fix_id: fixId.slice(0, 8), summary: "x", patch: "" }), /full scan_id or fix_id/);
+  await first.close();
+  await other.close();
+
+  // A Findings-page run belongs to the first reply that uses its id; no other reply can take it over.
+  const page = await security.startScan({ targetId: finding.targetId, model: "Page", modelId: "m1", trigger: "on demand", initiatedBy: "You" });
+  const pageReply = securityTools({ center: security, confirm: async () => true, agent: "Page" });
+  const intruder = securityTools({ center: security, confirm: async () => true, agent: "Intruder" });
+  assert.match(await pageReply.call("security_read_file", { run_id: page.id, path: "src/db.ts" }), /SELECT/);
+  assert.match(await intruder.call("security_read_file", { run_id: page.id, path: "src/db.ts" }), /belongs to another reply/);
+  assert.match(await intruder.call("security_read_file", { run_id: "0".repeat(8) + "-0000-4000-8000-" + "0".repeat(12), path: "src/db.ts" }), /No scan or fix/);
+  assert.match(await pageReply.call("security_finish_scan", { scan_id: page.id, summary: "Done." }), /completed/);
+  await pageReply.close();
+  await intruder.close();
 });

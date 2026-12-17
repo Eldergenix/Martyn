@@ -27,10 +27,30 @@ const runId = { type: "string", description: "The scan_id of a running scan or t
  * Security scans for every reply: find, record and fix vulnerabilities in a repository, web
  * app or folder. Starting a scan asks the user; reading stays inside that scan's target.
  */
+const fullId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Which reply claimed each Findings-page run, per center. */
+const claims = new WeakMap<SecurityCenter, Map<string, object>>();
+
 export function securityTools(options: { center: SecurityCenter; confirm: Confirm; agent: string }): AgentTools {
   const { center, confirm, agent } = options;
   const started = new Set<string>();
   const drafted = new Set<string>();
+  // A reply may use a run it started, or a run the Findings page queued in a chat of its own. That
+  // run's full id appears only in its own chat's prompt (models elsewhere see short ids), and the
+  // first reply to present it claims it, so no other reply can borrow the read access.
+  const me = {};
+  const mine = (id: string) => {
+    if (!fullId.test(id)) throw new Error("Use the full scan_id or fix_id this reply was given.");
+    if (started.has(id) || drafted.has(id)) return;
+    let run: { chatId?: string } | undefined;
+    try { run = center.scan(id); } catch { try { run = center.fix(id); } catch { run = undefined; } }
+    if (!run) throw new Error("No scan or fix has the id " + JSON.stringify(id) + ". Use the scan_id or fix_id you were given.");
+    let owners = claims.get(center);
+    if (!owners) claims.set(center, owners = new Map());
+    const owner = owners.get(id);
+    if (!run.chatId || (owner && owner !== me)) throw new Error("Run " + shortId(id) + " belongs to another reply. Use the scan_id or fix_id this reply was given.");
+    owners.set(id, me);
+  };
   return {
     tools: [{
       name: "security_list_targets",
@@ -143,7 +163,7 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
             const last = state.scans.find(scan => scan.targetId === target.id);
             return {
               id: target.id, kind: target.kind, target: target.target, label: target.label, ...target.ref && { ref: target.ref },
-              last_scan: last ? { id: last.id, status: last.status, started: new Date(last.startedAt).toISOString() } : null,
+              last_scan: last ? { id: shortId(last.id), status: last.status, started: new Date(last.startedAt).toISOString() } : null,
               open_findings: state.findings.filter(f => f.targetId === target.id && openFinding(f)).length,
             };
           }));
@@ -186,6 +206,7 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
         }
         if (name === "security_list_files") {
           const id = text("run_id");
+          mine(id);
           const { reader } = await center.access(id);
           const prefix = text("prefix");
           const files = (await reader.list()).filter(p => !prefix || p.startsWith(prefix));
@@ -197,6 +218,7 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
           const id = text("run_id");
           const path = text("path");
           if (!path) return "Give a path.";
+          mine(id);
           const { reader } = await center.access(id);
           const body = await reader.read(path);
           const lines = body.split("\n");
@@ -211,6 +233,7 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
           const id = text("run_id");
           let pattern: RegExp;
           try { pattern = new RegExp(text("pattern"), "i"); } catch { return "The pattern isn't a valid regular expression."; }
+          mine(id);
           const { reader, target } = await center.access(id);
           if (target.kind === "url") return "Search isn't available for a web app. List the pages and read them instead.";
           const prefix = text("prefix");
@@ -233,6 +256,7 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
             (files.length > budget ? "\n[Searched the first " + budget + " of " + files.length + " files; give a prefix to search the rest.]" : ""));
         }
         if (name === "security_report_finding") {
+          mine(text("scan_id"));
           const finding = await center.report(text("scan_id"), {
             title: text("title"), severity: text("severity") as Severity, confidence: text("confidence") as "high",
             description: text("description"), analysis: text("analysis"), evidence: text("evidence"),
@@ -242,6 +266,7 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
             (finding.observations.length > 1 ? ". It was already known, so this added an observation." : ".");
         }
         if (name === "security_finish_scan") {
+          mine(text("scan_id"));
           const scan = await center.finishScan(text("scan_id"), text("summary"));
           return "Scan " + shortId(scan.id) + " is " + scan.status + " with " + scan.findings.length + " findings.";
         }
@@ -263,9 +288,9 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
             target: target && { id: target.id, kind: target.kind, target: target.target },
             description: f.description, analysis: f.analysis, evidence: f.evidence, recommendation: f.recommendation,
             locations: f.locations.map(locationText),
-            observations: f.observations.map(o => ({ scan: o.scanId, at: new Date(o.at).toISOString(), by: o.observedBy, severity: o.severity })),
+            observations: f.observations.map(o => ({ scan: shortId(o.scanId), at: new Date(o.at).toISOString(), by: o.observedBy, severity: o.severity })),
             activity: f.activity.slice(-20).map(a => new Date(a.at).toISOString() + " " + a.text),
-            fixes: state.fixes.filter(x => x.findingId === f.id).map(x => ({ id: x.id, status: x.status })),
+            fixes: state.fixes.filter(x => x.findingId === f.id).map(x => ({ id: shortId(x.id), status: x.status })),
           }, null, 1));
         }
         if (name === "security_update_finding") {
@@ -279,12 +304,22 @@ export function securityTools(options: { center: SecurityCenter; confirm: Confir
         }
         if (name === "security_create_fix") {
           const finding = center.finding(text("finding_id"));
+          const target = center.target(finding.targetId);
+          const allowed = await confirm({
+            message: agent + " wants to prepare a fix in " + target.label,
+            detail: finding.title + " (" + finding.severity + ")\n" + kindName[target.kind] + " " + target.target +
+              "\n\nThe model will read the affected files and send what it reads to its provider. It can't change files; you review the fix on the Findings page.",
+            label: "Prepare fix",
+            scope: { id: "security:scan", title: "Run security scans on repositories, web apps and folders" },
+          });
+          if (!allowed) return "The user declined. No fix was started.";
           const fix = await center.createFixInReply({ findingId: finding.id, model: agent });
           drafted.add(fix.id);
           return "fix_id: " + fix.id + "\nRead the affected files (" + (finding.locations.map(locationText).join(", ") || "see the finding") +
             ") with security_read_file using this fix_id, then call security_propose_fix.";
         }
         if (name === "security_propose_fix") {
+          mine(text("fix_id"));
           const fix = await center.proposeFix(text("fix_id"), text("summary"), typeof input.patch === "string" ? input.patch : "");
           drafted.delete(fix.id);
           return "The fix is ready for the user to review on the Findings page" + (fix.files?.length ? " (" + fix.files.join(", ") + ")." : ".") +
