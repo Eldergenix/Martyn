@@ -33,7 +33,7 @@ Trên máy Mac, mở tệp DMG rồi kéo Martyn vào thư mục Ứng dụng. T
 
 **Trước khi cài đặt**
 
-Cả hai bản Martyn 0.18.2 cho Mac đều được ký bằng Developer ID và được Apple công chứng. Trình cài đặt Windows chưa được ký nên có thể xuất hiện cảnh báo. [Đối chiếu mã SHA-256 của tệp tải xuống](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Cả hai bản Martyn 0.18.3 cho Mac đều được ký bằng Developer ID và được Apple công chứng. Trình cài đặt Windows chưa được ký nên có thể xuất hiện cảnh báo. [Đối chiếu mã SHA-256 của tệp tải xuống](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Dự án đầu tiên của bạn
 
@@ -67,6 +67,6 @@ Ghi chú, cuộc trò chuyện và báo cáo được lưu trong hồ sơ trên 
 
 Trong phần cài đặt, bạn có thể phê duyệt phép tính thống kê trong môi trường cách ly.
 
-Hướng dẫn này dành cho phiên bản nghiên cứu có thể tải xuống. Phiên bản này không bao gồm kiểm thử bảo mật tự động, nhà cung cấp chuyên biệt, sửa đổi mô hình, điều khiển máy tính hay chạy lệnh tùy ý.
+Mọi bản tải xuống đều có kiểm thử xâm nhập ARTEX, công cụ nghiên cứu và trinh sát của NotHoly, các nhà cung cấp Hinoki, Abliteration và Lysios, OBLITERATUS chỉ với một cú nhấp, sandbox trên đám mây và điều khiển máy tính. Mỗi sandbox, phiên điều khiển máy tính, lần quét cổng, lần tải tệp lên và lần thiết lập ARTEX đều hỏi ý kiến của bạn trước. Chỉ kiểm thử những hệ thống bạn sở hữu hoặc được phép kiểm thử.
 
 [Hướng dẫn về mã nguồn bằng tiếng Anh](../../README.md) · [Báo cáo vấn đề bảo mật](../../SECURITY.md) · [Thông báo của dự án](../../NOTICE.md)

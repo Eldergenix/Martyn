@@ -56,6 +56,12 @@ export function transcript(thread: Pick<Thread, "turns">, prompt: string): ChatL
   return messages;
 }
 
+/** A chat reply that failed or was stopped before answering. Its saved tool rounds, if any, can be resumed. */
+export function resumableTools(turn: Turn | undefined) {
+  return !!turn && turn.kind === "Chat" && !turn.inherited && !turn.skill && !turn.response &&
+    (turn.status === "failed" || turn.status === "stopped");
+}
+
 export function received(turn: Turn): Turn {
   if (!turn.response?.trim()) return { ...turn, status: "failed", detail: "No reply was returned." };
   if (turn.kind === "Research") {

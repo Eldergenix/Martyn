@@ -325,6 +325,7 @@ export function startNullwright(dist: string) {
         meter === true ? entry => emit("replyCost", entry) : undefined, mode);
     });
     handle("stop", store.stop.bind(store));
+    handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));
     handle("proofread", store.proofread.bind(store));
     handle("export", async (filename: string, content: string) => {
       if (!win || typeof content !== "string" || !/^REPORT-(cantina|immunefi)\.md$/.test(filename)) throw new Error("Invalid report.");

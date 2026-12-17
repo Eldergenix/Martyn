@@ -33,7 +33,7 @@
 
 **安装前须知**
 
-Martyn 0.18.2 的两个 Mac 版本均已使用 Developer ID 签名并通过 Apple 公证。Windows 安装程序未签名，系统可能会显示警告。[核对 SHA-256 校验和](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
+Martyn 0.18.3 的两个 Mac 版本均已使用 Developer ID 签名并通过 Apple 公证。Windows 安装程序未签名，系统可能会显示警告。[核对 SHA-256 校验和](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
 
 ## 创建第一个项目
 
@@ -67,6 +67,6 @@ Martyn 0.18.2 的两个 Mac 版本均已使用 Developer ID 签名并通过 Appl
 
 你可以在设置中批准在沙箱内进行统计计算。
 
-本指南介绍可供下载的研究版。此版本不包含自动化安全测试、专业服务提供方、模型修改、桌面控制或执行任意命令。
+每个下载版本都包含 ARTEX 渗透测试、NotHoly 研究与侦察工具、Hinoki、Abliteration 和 Lysios 提供方、一键 OBLITERATUS、云沙箱和桌面控制。每个沙箱、桌面会话、端口扫描、文件上传和 ARTEX 设置都会先征求你的批准。只测试你拥有或已获授权测试的系统。
 
 [英文原版指南](../../README.md) · [报告安全问题](../../SECURITY.md) · [项目声明](../../NOTICE.md)

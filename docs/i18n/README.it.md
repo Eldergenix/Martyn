@@ -33,7 +33,7 @@ Su Mac, apri l’immagine disco e trascina Martyn nella cartella Applicazioni. S
 
 **Prima dell’installazione**
 
-Entrambe le versioni di Martyn 0.18.2 per Mac sono firmate con Developer ID e autenticate da Apple. Il programma di installazione per Windows non è firmato e può generare un avviso. [Verifica le somme di controllo SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Entrambe le versioni di Martyn 0.18.3 per Mac sono firmate con Developer ID e autenticate da Apple. Il programma di installazione per Windows non è firmato e può generare un avviso. [Verifica le somme di controllo SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Il tuo primo progetto
 
@@ -67,6 +67,6 @@ Le note, le chat e i report vengono salvati in locale nel tuo profilo. Puoi lavo
 
 Nelle impostazioni puoi autorizzare il calcolo di statistiche in una sandbox.
 
-Questa guida riguarda l’edizione di Martyn dedicata alla ricerca e disponibile per il download. Questa edizione non include i test di sicurezza automatizzati, i provider specializzati, la modifica dei modelli, il controllo del desktop o l’esecuzione di comandi arbitrari.
+Ogni download include i pentest con ARTEX, gli strumenti di ricerca e ricognizione di NotHoly, i provider Hinoki, Abliteration e Lysios, OBLITERATUS con un clic, le sandbox cloud e il controllo del desktop. Ogni sandbox, sessione desktop, scansione delle porte, caricamento di file e configurazione di ARTEX chiede prima la tua approvazione. Testa solo sistemi di tua proprietà o che sei autorizzato a testare.
 
 [Guida originale in inglese](../../README.md) · [Segnala un problema di sicurezza](../../SECURITY.md) · [Avvisi del progetto](../../NOTICE.md)

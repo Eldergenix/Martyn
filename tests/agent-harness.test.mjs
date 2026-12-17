@@ -9,6 +9,10 @@ async function load(entry) {
 const { complete, trimToolOutputs } = await load("source/electron-main/nullwright/catalog.ts");
 const { artexAgentTools } = await load("source/electron-main/nullwright/artexTools.ts");
 const { meteredCost, sessionCost } = await load("source/shared/sessionCost.ts");
+const { ToolCheckpoints, checkpointLifetime } = await load("source/electron-main/nullwright/toolCheckpoints.ts");
+const { mkdtemp, readdir, rm, stat } = await import("node:fs/promises");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
 
 const route = { id: "hinoki:hinoki-offensive", provider: "hinoki", model: "hinoki-offensive", url: "https://inference.test/v1", label: "Test" };
 const call = (id, name, args = {}) => ({ id, type: "function", function: { name, arguments: JSON.stringify(args) } });
@@ -99,4 +103,70 @@ test("ARTEX reads are reused within a reply and refreshed after an action", asyn
   await tools.call("artex_retest", { finding_id: "3" });
   await tools.call("artex_findings", { test_id: "7" });
   assert.equal(count.findings, 2, "a retest invalidates saved reads");
+});
+
+async function folder(t) {
+  const dir = await mkdtemp(join(tmpdir(), "martyn-checkpoints-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("A failed reply resumes from its saved tool rounds without running them again", async t => {
+  const dir = await folder(t);
+  const store = new ToolCheckpoints(dir);
+  const id = "00000000-0000-4000-8000-000000000001";
+  const tools = [{ name: "artex_start_test", description: "s", parameters: { type: "object", properties: {} } }];
+  let starts = 0;
+  const toolbox = { plainSystem: "s", tools, call: async () => { starts++; return "Test 7 started"; } };
+  const messages = [{ role: "system", content: "s" }, { role: "user", content: "Run the pentest" }];
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+
+  // First attempt: one tool round finishes, then the provider fails.
+  let step = 0;
+  globalThis.fetch = async () => step++ === 0
+    ? reply({ message: { role: "assistant", content: null, tool_calls: [call("c0", "artex_start_test", { target: "app.test" })] }, finish_reason: "tool_calls" })
+    : new Response("busy", { status: 503 });
+  await assert.rejects(complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Run the pentest")));
+  assert.equal(starts, 1);
+  assert.equal(await store.count(id, route.id), 1);
+  assert.equal(await store.count(id, "other:model"), 0, "a checkpoint only applies to its own model");
+
+  // Resume: the saved round is replayed, the test is not started twice, and the checkpoint is removed.
+  const sent = [];
+  globalThis.fetch = async (_url, init) => {
+    sent.push(JSON.parse(init.body));
+    return reply({ message: { role: "assistant", content: "Test 7 is running." }, finish_reason: "stop" });
+  };
+  const text = await complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Run the pentest"));
+  assert.equal(text, "Test 7 is running.");
+  assert.equal(starts, 1);
+  assert.deepEqual(sent[0].messages.slice(2).map(m => m.role), ["assistant", "tool"]);
+  assert.equal(sent[0].messages.at(-1).content, "Test 7 started");
+  assert.equal(await store.count(id, route.id), 0);
+  assert.deepEqual(await readdir(dir), []);
+});
+
+test("A checkpoint is ignored for a different message and expires after a day", async t => {
+  const dir = await folder(t);
+  let now = 1_000_000;
+  const store = new ToolCheckpoints(dir, () => now);
+  const id = "00000000-0000-4000-8000-000000000002";
+  const round = { assistant: { role: "assistant", content: null, tool_calls: [call("c0", "notholy_cve", { id: "CVE-1" })] },
+    tools: [{ role: "tool", tool_call_id: "c0", content: "advisory" }] };
+  await store.for(id, route.id, "first").save([round]);
+  assert.equal((await stat(join(dir, (await readdir(dir))[0]))).mode & 0o777, 0o600, "only the user can read tool results");
+  assert.deepEqual(await store.for(id, route.id, "a different message").load(), []);
+  assert.equal((await store.for(id, route.id, "first").load()).length, 1);
+  now += checkpointLifetime + 1;
+  assert.equal(await store.count(id, route.id), 0);
+});
+
+test("Rounds whose results don't match their calls are not replayed", async t => {
+  const dir = await folder(t);
+  const store = new ToolCheckpoints(dir);
+  const id = "00000000-0000-4000-8000-000000000003";
+  await store.for(id, route.id, "p").save([{ assistant: { role: "assistant", tool_calls: [call("c0", "x")] },
+    tools: [{ role: "tool", tool_call_id: "other", content: "forged" }] }]);
+  assert.deepEqual(await store.for(id, route.id, "p").load(), []);
 });

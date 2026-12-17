@@ -33,7 +33,7 @@ Mac에서는 디스크 이미지를 열고 Martyn을 ‘응용 프로그램’ �
 
 **설치 전 확인 사항**
 
-Mac용 Martyn 0.18.2 두 버전 모두 Developer ID로 서명되었으며 Apple의 공증을 받았습니다. Windows 설치 프로그램은 서명되지 않아 경고가 표시될 수 있습니다. [SHA-256 체크섬 확인하기](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)
+Mac용 Martyn 0.18.3 두 버전 모두 Developer ID로 서명되었으며 Apple의 공증을 받았습니다. Windows 설치 프로그램은 서명되지 않아 경고가 표시될 수 있습니다. [SHA-256 체크섬 확인하기](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)
 
 ## 첫 프로젝트 만들기
 
@@ -67,6 +67,6 @@ Mac용 Martyn 0.18.2 두 버전 모두 Developer ID로 서명되었으며 Apple�
 
 설정에서 샌드박스의 통계 계산을 승인할 수 있습니다.
 
-이 가이드는 다운로드할 수 있는 연구용 버전을 다룹니다. 자동화된 보안 테스트, 전문 서비스 제공자, 모델 수정, 데스크톱 제어, 임의 명령 실행은 이 버전에 포함되지 않습니다.
+모든 다운로드에는 ARTEX 침투 테스트, NotHoly 조사 및 정찰 도구, Hinoki·Abliteration·Lysios 제공자, 클릭 한 번으로 실행하는 OBLITERATUS, 클라우드 샌드박스, 데스크톱 제어가 포함됩니다. 샌드박스, 데스크톱 세션, 포트 스캔, 파일 업로드, ARTEX 설정은 모두 먼저 승인을 요청합니다. 소유하고 있거나 테스트 권한을 받은 시스템만 테스트하세요.
 
 [영문 가이드 원문](../../README.md) · [보안 문제 신고](../../SECURITY.md) · [프로젝트 고지 사항](../../NOTICE.md)

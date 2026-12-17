@@ -33,7 +33,7 @@ Mac ではディスクイメージを開き、Martyn を「アプリケーショ
 
 **インストールの前に**
 
-Mac 版 Martyn 0.18.2 はどちらも Developer ID で署名され、Apple の公証を受けています。Windows 版のインストーラーは未署名のため、警告が表示される場合があります。[SHA-256 チェックサムを確認する](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
+Mac 版 Martyn 0.18.3 はどちらも Developer ID で署名され、Apple の公証を受けています。Windows 版のインストーラーは未署名のため、警告が表示される場合があります。[SHA-256 チェックサムを確認する](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
 
 ## 最初のプロジェクトを作成する
 
@@ -67,6 +67,6 @@ Mac 版 Martyn 0.18.2 はどちらも Developer ID で署名され、Apple の�
 
 設定画面でサンドボックスでの統計計算を承認できます。
 
-このガイドでは、ダウンロードできるリサーチ版を紹介しています。自動セキュリティテスト、専門分野向けのプロバイダ、モデルの変更、デスクトップ操作、任意のコマンドの実行はこのバージョンに含まれていません。
+すべてのダウンロードに、ARTEX によるペネトレーションテスト、NotHoly の調査・偵察ツール、Hinoki・Abliteration・Lysios の各プロバイダ、ワンクリックの OBLITERATUS、クラウドサンドボックス、デスクトップ操作が含まれます。サンドボックス、デスクトップセッション、ポートスキャン、ファイルのアップロード、ARTEX のセットアップは、いずれも実行前に承認を求めます。テストするのは、自分が所有するシステムか、テストの許可を得たシステムだけにしてください。
 
 [英語版ガイド（原文）](../../README.md) · [セキュリティ上の問題を報告](../../SECURITY.md) · [プロジェクトの告知事項](../../NOTICE.md)

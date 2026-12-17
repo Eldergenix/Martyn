@@ -31,7 +31,7 @@ Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one E
 
 Open the disk image and drag Martyn into Applications on macOS. Run the installer on Windows.
 On Linux, install the Debian package or mark the AppImage executable and open it.
-Both Mac builds of Martyn 0.18.2 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
+Both Mac builds of Martyn 0.18.3 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
 
 When a newer stable release is available, click the download arrow beside **Settings**. Martyn verifies the installer and opens the Mac disk image or shows the file in your Windows or Linux file manager. Right-click the arrow to get a reminder in one hour.
 
@@ -302,6 +302,7 @@ and site records. Each user brings their own key, and tool calls are billed to t
 - Dark web search and onion reading are offered only when the message asks for the dark web, deep web, `.onion` or Tor.
 - Port scans (`recon_ports`), file analysis (`file_analyze`) and registry skill loading (`skill_run`) ask before every call, one question at a time. A port scan names the host it will send traffic to. File analysis opens a file picker, then confirms the upload (up to 4 MB); the model never supplies file contents. A refusal never reaches NotHoly. These three are offered only to API models; the Claude and Codex CLIs call NotHoly directly, so they never get them.
 - A reply runs up to 12 model steps, 5 tool calls at a time, 60 seconds per call and 10 minutes in all. Tool output reaches the model marked as untrusted data.
+- If a chat reply that used tools fails or is stopped, **Resume with N saved tool rounds** appears under it. Resuming replays the finished rounds without running them again, so nothing asks for approval twice and no second pentest starts. The saved rounds are kept for a day, only for the same model and message, in a file only your account can read.
 - The Claude and Codex CLIs get NotHoly as an MCP server, with the key passed only in `NOTHOLY_API_KEY`. Shared free models do not get tools.
 - NotHoly answers tool calls only for accounts that used a NotHoly model in the last 30 minutes. Otherwise each call returns a notice instead of a result.
 

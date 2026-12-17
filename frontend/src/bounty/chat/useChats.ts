@@ -8,7 +8,7 @@ import { runCouncil } from "./council";
 import { modelEffort } from "../models/selection";
 import { type RequestOptions, requestText } from "./requests";
 import { message } from "../reports";
-import { checkSavedDocument, deleteThread, forkThread, persist, readHistory, readSavedTurn, received, transcript, type Project, type Thread, type Turn } from "./history";
+import { checkSavedDocument, deleteThread, forkThread, persist, readHistory, readSavedTurn, received, resumableTools, transcript, type Project, type Thread, type Turn } from "./history";
 
 const lastChat = "nullwright:last-conversation";
 const draftIdKey = (project: string) => "nullwright:unsent:" + project;
@@ -181,10 +181,14 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     const resume = options.resumeId ? records.current.get(currentId)?.turns.at(-1) : undefined;
     if (review && review.journal.readerKey !== readerKey(model, effort))
       throw new Error("Model settings changed. Review the call count again.");
-    if (options.resumeId && (!review || !resume || resume.id !== options.resumeId || options.permission === "Plan" ||
+    if (options.resumeId && review && (!resume || resume.id !== options.resumeId || options.permission === "Plan" ||
         !resumableJournal(resume, review.journal.readerKey) || options.skill ||
         JSON.stringify(resume.sources) !== JSON.stringify(options.sources)))
       throw new Error("This review changed. Reopen the conversation before continuing.");
+    // A chat reply resumes from its saved tool rounds. The main process replays them without running them again.
+    if (options.resumeId && !review && (!resume || resume.id !== options.resumeId || options.kind !== "Chat" ||
+        options.permission === "Plan" || options.skill || !resumableTools(resume)))
+      throw new Error("This reply changed. Send the message again.");
     const prompt = resume?.prompt ?? draft.trim();
     if (!prompt || !ready || deleting.current.has(currentId)) return;
     const sentRevision = revisions.current.get(currentId);

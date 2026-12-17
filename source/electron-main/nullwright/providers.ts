@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ToolCheckpoints } from "./toolCheckpoints.js";
 import { type ChatLine, chatProviders, contextLimit, turnLimit, clouds, defaultNamespace, summaryLimit, type Account, type CustomAccount, type Cloud, type Connection, type GatewayOptions, type Local, type Model } from "../../shared/nullwright.js";
 import { complete, cloudEdit, discover, displayModel, editingInstruction, modelCatalog, type Route } from "./catalog.js";
 import { allowsNoKey, gatewayOptions, isGateway } from "./gateways.js";
@@ -54,8 +55,13 @@ export class Providers {
   private readonly extraTools: ExtraTools | undefined;
   /** Asks the user before NotHoly's port scan, file analysis and skill run. Without it those tools are never offered. */
   private readonly gate: Gate | undefined;
+  /** Finished tool rounds of replies that failed or were stopped, for resuming. */
+  readonly checkpoints: ToolCheckpoints;
   constructor(folder: string, vault: Vault, devKeys: Partial<Record<Cloud, string>> = {}, extraTools?: ExtraTools, gate?: Gate) {
     this.vault = vault;
+    this.checkpoints = new ToolCheckpoints(join(folder, "tool-checkpoints"));
+    // Old checkpoints are only clutter; a failed cleanup is retried at the next start.
+    void this.checkpoints.prune().catch(() => undefined);
     this.extraTools = extraTools;
     this.gate = gate;
     this.devKeys = Object.fromEntries(Object.entries(devKeys).filter(([, key]) => typeof key === "string" && /^[!-~]{1,4096}$/.test(key)));
@@ -354,7 +360,8 @@ export class Providers {
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {
             tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs,
-            plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost, mode);
+            plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost, mode,
+            extra && this.checkpoints.for(requestId, model, lines.at(-1)!.content));
         }
       }
       task.signal.throwIfAborted();

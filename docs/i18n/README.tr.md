@@ -33,7 +33,7 @@ Mac’te disk görüntüsünü aç ve Martyn’i Uygulamalar klasörüne sürük
 
 **Yüklemeden önce**
 
-Martyn 0.18.2’in her iki Mac sürümü de Developer ID ile imzalandı ve Apple’ın noter onayını aldı. Windows yükleyicisi imzasız olduğundan bir uyarı görebilirsin. [SHA-256 sağlama toplamlarını kontrol et](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Martyn 0.18.3’in her iki Mac sürümü de Developer ID ile imzalandı ve Apple’ın noter onayını aldı. Windows yükleyicisi imzasız olduğundan bir uyarı görebilirsin. [SHA-256 sağlama toplamlarını kontrol et](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## İlk projen
 
@@ -67,6 +67,6 @@ Martyn notlarını, sohbetlerini ve raporlarını bilgisayarındaki profilinde s
 
 Ayarlardan korumalı alanda istatistik hesaplamasına izin verebilirsiniz.
 
-Bu kılavuz, Martyn’in indirilebilir araştırma sürümünü kapsar. Otomatik güvenlik testleri, uzmanlaşmış sağlayıcılar, modellerde değişiklik yapma, masaüstü denetimi ve istenen her komutu çalıştırma bu sürümde yer almaz.
+Her indirme; ARTEX sızma testlerini, NotHoly araştırma ve keşif araçlarını, Hinoki, Abliteration ve Lysios sağlayıcılarını, tek tıkla OBLITERATUS’u, bulut sandbox’larını ve masaüstü denetimini içerir. Her sandbox, masaüstü oturumu, port taraması, dosya yükleme ve ARTEX kurulumu önce onayınızı ister. Yalnızca size ait olan veya test etme yetkiniz bulunan sistemleri test edin.
 
 [Özgün İngilizce kılavuz](../../README.md) · [Güvenlik sorunu bildir](../../SECURITY.md) · [Proje bildirimleri](../../NOTICE.md)

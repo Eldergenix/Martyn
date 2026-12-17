@@ -7,6 +7,7 @@ import type { Toolset } from "./notholy.js";
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply } from "./replyStream.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
+import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
 
 const api = {
   ...publicGateways,
@@ -212,7 +213,8 @@ function callKey(name: string, args: unknown) {
 }
 
 export async function complete(route: Route, key: string, messages: {role: string; content: string}[], signal?: AbortSignal,
-                               toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal"): Promise<string> {
+                               toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal",
+                               checkpoint?: ToolCheckpoint): Promise<string> {
   // Only a user-initiated request may wake a replica. The engine can serve a model alias.
   let model = route.model;
   if (route.managed) {
@@ -236,7 +238,20 @@ export async function complete(route: Route, key: string, messages: {role: strin
   const conversation: object[] = [...messages];
   let spent = 0, kept = 0;
   const repeats = new Map<string, number>();
-  for (let step = 0; step < maxSteps; step++) {
+  // A failed or stopped reply continues from its saved tool rounds. Saved results are replayed, never run again,
+  // so a resumed reply asks for no approval twice and starts no second pentest.
+  const done: SavedRound[] = await checkpoint?.load().catch(() => []) ?? [];
+  for (const round of done) {
+    conversation.push(round.assistant, ...round.tools);
+    for (const call of round.assistant.tool_calls as { function?: { name?: unknown; arguments?: unknown } }[]) {
+      let args: unknown;
+      try { args = JSON.parse(String(call.function?.arguments ?? "{}") || "{}"); } catch { continue; }
+      const key = callKey(String(call.function?.name), args);
+      repeats.set(key, (repeats.get(key) ?? 0) + 1);
+    }
+    for (const tool of round.tools) { spent += String(tool.content).length; kept += String(tool.content).length; }
+  }
+  for (let step = done.length; step < maxSteps; step++) {
     // The last step offers no tools, so the model has to answer with what it has.
     const offer = step < maxSteps - 1;
     let result: Record<string, unknown>;
@@ -246,7 +261,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
       onCost?.(meteredCost(route, object(result.usage)));
     } catch (error) {
       // Some models and gateways reject function tools. Answer without them.
-      if (step === 0 && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
+      if (step === 0 && !done.length && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
         const plain = messages.map((line, i) => i === 0 && line.role === "system" ? { ...line, content: toolbox.plainSystem } : line);
         return complete(route, key, plain, signal, undefined, undefined, onCost);
       }
@@ -257,13 +272,19 @@ export async function complete(route: Route, key: string, messages: {role: strin
     const message = object(choice.message);
     const calls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).map(object)
       .filter(call => typeof call.id === "string" && call.id.length <= 200 && typeof object(call.function).name === "string");
-    if (!offer || !calls.length) return replyText(choice);
+    if (!offer || !calls.length) {
+      const reply = replyText(choice);
+      // A finished reply needs no checkpoint. One left behind expires after a day.
+      await checkpoint?.clear().catch(() => undefined);
+      return reply;
+    }
     // Context editing: past the budget, rounds before the latest keep only the start of each output.
     if (kept > contextBudget) {
       let latest = conversation.length;
       while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
       if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
     }
+    const start = conversation.length;
     conversation.push({
       role: "assistant", content: typeof message.content === "string" ? message.content : null,
       tool_calls: calls.map(call => ({ id: call.id, type: "function", function: {
@@ -295,6 +316,9 @@ export async function complete(route: Route, key: string, messages: {role: strin
         conversation.push({ role: "tool", tool_call_id: call.id, content: outputs[n] });
       });
     }
+    done.push({ assistant: conversation[start] as SavedRound["assistant"], tools: conversation.slice(start + 1) as SavedRound["tools"] });
+    // Checkpoints are a convenience. If one can't be written, the reply goes on without them.
+    if (checkpoint) await checkpoint.save(done).catch(() => { checkpoint = undefined; });
   }
   throw new Error("No complete response returned.");
 }
