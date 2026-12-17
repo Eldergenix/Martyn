@@ -18,9 +18,9 @@ Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one E
 
 ## Desktop demo
 
-[![Play the 53-second Martyn desktop tour with model settings, project chat, linked notes, and a Markdown brief](docs/assets/martyn/tour-cover.png)](docs/assets/martyn/martyn-tour.mp4?raw=true)
+https://github.com/user-attachments/assets/93902348-d516-42e2-909f-886dc90e294d
 
-[Watch or download the MP4](docs/assets/martyn/martyn-tour.mp4?raw=true) · 53 seconds · On-screen captions
+[Watch with chapters and transcript](https://martyn-ai.com/) · [Download the MP4](docs/assets/martyn/martyn-tour.mp4?raw=true) · 53 seconds
 
 **Where did shade make the biggest difference at noon?** Follow a sample urban heat study from a set of linked notes to a table of readings and a short field brief. The tour uses illustrative replies and sample data. No live model calls were used to create it.
 
