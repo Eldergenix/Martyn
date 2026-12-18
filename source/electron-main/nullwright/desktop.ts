@@ -16,6 +16,7 @@ import { literature } from "./literature.js";
 import { renderChart } from "./ChartCard.js";
 import { createDictation } from "./dictation.js";
 import { chatFolders } from "./chatFolder.js";
+import { localTools, type Mode, type Session } from "./localTools.js";
 import { findSkill } from "./skillSearch.js";
 import { sponsoredModels } from "./sponsored.js";
 import { benchmarkRanks, benchmarkDetails } from "./benchmarks.js";
@@ -130,6 +131,7 @@ export function startNullwright(dist: string) {
       try { await updates.install(version); return true; } catch { return false; }
     });
     const grants = new ApprovalGrants(app.getPath("userData"));
+    const folderSessions = new Map<string, Session>();
     const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
       const owner = win;
       if (!owner || owner.isDestroyed()) return "deny";
@@ -137,14 +139,14 @@ export function startNullwright(dist: string) {
         ? "\n\nAlways allow skips this question for “" + approval.scope.title + "” in every chat, for every model. " +
           "You can revoke it in Settings → Permissions."
         : "";
-      const buttons = offerAlways ? ["Don't allow", "Always allow", approval.label] : ["Don't allow", approval.label];
+      const buttons = ["Don't allow", ...offerAlways ? ["Always allow"] : [], ...approval.session ? [approval.session.label] : [], approval.label];
       const result = await dialog.showMessageBox(owner, {
         type: "warning", message: approval.message, detail: approval.detail + always,
         buttons, defaultId: 0, cancelId: 0, noLink: true,
       });
       if (owner !== win || owner.isDestroyed()) return "deny";
       const chosen = buttons[result.response];
-      return chosen === "Always allow" ? "always" : result.response > 0 ? "once" : "deny";
+      return chosen === "Always allow" ? "always" : approval.session && chosen === approval.session.label ? "session" : result.response > 0 ? "once" : "deny";
     }));
     handle("approvalGrants", () => grants.list());
     handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
@@ -311,6 +313,25 @@ export function startNullwright(dist: string) {
       const value = (outcome && typeof outcome === "object" ? outcome : {}) as Record<string, unknown>;
       return security.endedRun(text(id), { ok: value.ok === true, detail: text(value.detail, 500) });
     });
+    const folders = chatFolders(app.getPath("userData"), async () => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return;
+      const disclosure = "Agents in this chat can read files in this folder and run read-only commands in it without asking. " +
+        "Edits and other commands ask first, as set by the chat's mode. Anything outside it always asks.";
+      const result = await dialog.showOpenDialog(owner, {
+        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder", message: disclosure,
+      });
+      if (result.canceled || owner !== win || owner.isDestroyed()) return;
+      // Only macOS shows the chooser's message, so elsewhere the user agrees to it here.
+      if (process.platform !== "darwin") {
+        const { response } = await dialog.showMessageBox(owner, {
+          type: "question", message: "Let agents work in " + result.filePaths[0] + "?", detail: disclosure,
+          buttons: ["Cancel", "Let agents work here"], defaultId: 1, cancelId: 0, noLink: true,
+        });
+        if (response !== 1 || owner !== win || owner.isDestroyed()) return;
+      }
+      return result.filePaths[0];
+    });
     const store = new Providers(app.getPath("userData"), safeStorage,
       // Unpackaged builds only. Release builds never read developer keys.
       app.isPackaged ? {} : {
@@ -326,6 +347,16 @@ export function startNullwright(dist: string) {
         // Created below; a chat cannot start before the window, so it exists by then.
         await artexAgentTools(artex),
       ]), {
+        // Files and a shell in the chat's own folder.
+        async localTools(scope, agent, tainted, sandboxes, mode, taint) {
+          const root = await folders.path(scope);
+          if (!root) return;
+          // "Allow edits this session" lasts for the folder until Martyn quits.
+          let session = folderSessions.get(root);
+          if (!session) folderSessions.set(root, session = { edits: false });
+          return localTools({ root, confirm: confirmAgent, agent, tainted, taint, sandboxes, mode, session, privateDirs: [app.getPath("userData")],
+            granted: id => grants.allows({ message: "", detail: "", label: "", scope: { id, title: "" } }) });
+        },
         // NotHoly's port scan, file analysis and skill run ask before every call.
         confirm: confirmAgent,
         async pickFile() {
@@ -407,15 +438,6 @@ export function startNullwright(dist: string) {
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
     handle("cancelDictation", dictation.cancel);
-    const folders = chatFolders(app.getPath("userData"), async () => {
-      const owner = win;
-      if (!owner || owner.isDestroyed()) return;
-      const result = await dialog.showOpenDialog(owner, {
-        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
-        message: "Browse local branches and attach selected text files. Your checkout stays unchanged.",
-      });
-      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
-    });
     handle("chatFolder", folders.folder);
     handle("branchFiles", folders.files);
     handle("branchCommits", folders.commits);
@@ -489,7 +511,7 @@ export function startNullwright(dist: string) {
     handle("refresh", store.refresh.bind(store));
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal") => {
+    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string) => {
       const owner = win;
       const emit = (name: string, value: unknown) => {
         if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
@@ -497,7 +519,7 @@ export function startNullwright(dist: string) {
       };
       return store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
-        meter === true ? entry => emit("replyCost", entry) : undefined, mode);
+        meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope, permission, thread);
     });
     handle("stop", store.stop.bind(store));
     handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));

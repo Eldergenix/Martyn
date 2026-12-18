@@ -59,7 +59,7 @@ function load(path: string): ApprovalGrant[] {
   } catch { return []; }
 }
 
-export type Answer = "deny" | "once" | "always";
+export type Answer = "deny" | "once" | "always" | "session";
 /** Shows the question. `always` is offered only for approvals that carry a scope. */
 export type Ask = (approval: Approval, offerAlways: boolean) => Promise<Answer>;
 
@@ -72,7 +72,8 @@ export function gatedConfirm(grants: ApprovalGrants, ask: Ask): Confirm {
       // The answer still applies to this call if the profile cannot be written.
       await grants.add(approval).catch(() => undefined);
     }
-    return answer === "once" || answer === "always";
+    if (answer === "session") approval.session?.grant();
+    return answer === "once" || answer === "always" || (answer === "session" && !!approval.session);
   };
 }
 

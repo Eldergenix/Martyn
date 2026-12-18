@@ -6,7 +6,8 @@ import { promisify } from "node:util";
 import type { BranchSource, ChatFolder, Commit, ChangedFile } from "../../shared/nullwright.js";
 
 const exec = promisify(execFile);
-type Location = Pick<ChatFolder, "id" | "path">;
+/** `agents` marks a folder chosen since agents could work in it; older links only browse branches. */
+type Location = Pick<ChatFolder, "id" | "path"> & { agents?: boolean };
 
 // Use plumbing commands on committed objects only. Do not consult remote
 // sources for missing objects, run checkout filters, or change the index.
@@ -49,16 +50,16 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
     if (action === "choose") {
       const selected = await choose();
       if (selected) {
-        saved = { id: randomUUID(), path: await realpath(selected) };
+        saved = { id: randomUUID(), path: await realpath(selected), agents: true };
         await mkdir(root, { recursive: true, mode: 0o700 });
         await writeFile(key, JSON.stringify(saved), { mode: 0o600 });
       }
     }
     saved ??= await load(scope);
     if (!saved) return;
-    const result: ChatFolder = { ...saved, name: basename(saved.path) || saved.path, branches: [] };
+    const result: ChatFolder = { id: saved.id, path: saved.path, name: basename(saved.path) || saved.path, branches: [], agents: saved.agents === true };
     if (await realpath(saved.path).catch(() => null) !== saved.path)
-      return { ...result, issue: "Folder unavailable. Choose it again." };
+      return { ...result, agents: false, issue: "Folder unavailable. Choose it again." };
     try {
       result.branches = await heads(saved.path);
       const current = (await git(saved.path, ["branch", "--show-current"])).trim();
@@ -95,6 +96,12 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
   }
   return {
     folder,
+    /** The folder a chat's agents work in, or undefined when none is chosen or it moved. */
+    async path(scope: string): Promise<string | undefined> {
+      const saved = await load(scope).catch(() => undefined);
+      if (!saved || saved.agents !== true) return;
+      return await realpath(saved.path).catch(() => null) === saved.path ? saved.path : undefined;
+    },
     async commits(source: BranchSource): Promise<Commit[]> {
       const cwd = await branchFolder(source);
       const log = await git(cwd, ["log", "-10", "--no-ext-diff", "--no-textconv", "--no-show-signature",

@@ -7,7 +7,11 @@ import type { ToolSpec } from "./notholy.js";
  */
 export type ApprovalScope = { id: string; title: string; impliedBy?: string[] };
 /** One question to the user. Resolves true only when they choose the action button. */
-export type Approval = { message: string; detail: string; label: string; scope?: ApprovalScope };
+export type Approval = {
+  message: string; detail: string; label: string; scope?: ApprovalScope;
+  /** Offers "allow for this chat": `grant` runs when the user picks it, and the call goes ahead. */
+  session?: { label: string; grant(): void };
+};
 export type Confirm = (approval: Approval) => Promise<boolean>;
 
 /** Tools one reply may use, with what the system prompt should say about them. */
@@ -21,6 +25,9 @@ export type AgentTools = {
   /** Releases everything the reply started. Never throws. */
   close(): Promise<void>;
 };
+
+/** The chat folder's own tools (localTools.ts). Their results don't count as outside content. */
+export const localNames: ReadonlySet<string> = new Set(["read_file", "write_file", "edit_file", "glob", "grep", "bash"]);
 
 const resultLimit = 40000;
 
