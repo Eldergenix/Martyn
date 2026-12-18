@@ -395,7 +395,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           for (const word of rest) {
             if (word.glob) return false;
             // A value of -n, -S, -G, -L or -U written apart; it must not be something git could read as an option.
-            if (value) { value = false; if (word.text.startsWith("-")) return false; continue; }
+            // It is also checked as a path: git blame -S reads a file.
+            if (value) { value = false; if (word.text.startsWith("-")) return false; paths.push(word); continue; }
             if (word.text.startsWith("-") && ended) return false;
             if (ended || !word.text.startsWith("-")) paths.push(word);
             else if (word.text === "--") ended = true;
