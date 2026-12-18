@@ -445,8 +445,10 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           const summary = rest.some(word => /^--(stat|numstat|shortstat|name-only|name-status)$/.test(word.text));
           const prints = ["show", "diff", "log"].includes(sub!) && (patch || (sub !== "log" && !summary));
           // A plain git diff compares the work tree with the index: tracked files only. Anything else can reach history.
+          // Any word before -- could name a revision, whatever files exist.
+          const end = rest.findIndex(word => word.text === "--");
           const fromHistory = sub !== "diff" || rest.some(word => /^--(cached|staged)$/.test(word.text)) ||
-            !(await Promise.all(paths.map(async word => !!(await stat(resolve(cwd, word.text)).catch(() => undefined))))).every(Boolean);
+            rest.some((word, i) => (end < 0 || i < end) && !word.text.startsWith("-"));
           if (prints && await tracksSecret(cwd, fromHistory)) return false;
           // A repository above the folder holds files outside it too, so printing from it asks.
           if ((prints || paths.some(word => word.text.includes(":"))) && await repositoryAbove(cwd)) return false;
@@ -487,10 +489,14 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
 
   /** Whether the repository at `cwd` tracks a file with a secret's name, such as .env: now, or with `history`, in any commit. */
   async function tracksSecret(cwd: string, history: boolean) {
-    const list = history ? ["log", "--all", "--reflog", "--name-only", "--format=", "-z", "--no-renames"] : ["ls-files", "-z", "--full-name", ":/"];
-    const files = await gitOutput(cwd, list);
-    // Unknown counts as yes, so the command asks.
-    return files === undefined || files.split("\0").some(file => file && secretPath(join(root, file)));
+    // -m lists what merges change too. The tracked list is always checked.
+    const lists = [["ls-files", "-z", "--full-name", ":/"], ...(history ? [["log", "--all", "--reflog", "-m", "--name-only", "--format=", "-z", "--no-renames"]] : [])];
+    for (const list of lists) {
+      const files = await gitOutput(cwd, list);
+      // Unknown counts as yes, so the command asks.
+      if (files === undefined || files.split("\0").some(file => file && secretPath(join(root, file)))) return true;
+    }
+    return false;
   }
 
   /** Whether the repository at `cwd` starts above the folder. Unknown counts as yes. */

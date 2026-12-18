@@ -526,6 +526,9 @@ test("In a real repository: git diff works, committed secrets ask, and an always
   await git("rm", "-q", "--cached", ".env"); await git("commit", "-qm", "drop");
   for (const command of ["git log -u -1 HEAD~1", "git log --word-diff -1 HEAD~1", "git show --stat -p HEAD~1", "git diff --cached HEAD~2"])
     assert.match(await call("bash", { command }), /declined/, command);
+  // A file named like a revision doesn't make it a path.
+  await writeFile(join(root, "HEAD~2"), "x");
+  assert.match(await call("bash", { command: "git diff HEAD~2" }), /declined/);
   // Reachable only through ORIG_HEAD or the reflog.
   await writeFile(join(root, "id_rsa"), "KEY"); await git("add", "-f", "id_rsa"); await git("commit", "-qm", "key"); await git("reset", "-q", "--hard", "HEAD~1");
   for (const command of ["git show ORIG_HEAD", "git diff HEAD ORIG_HEAD", "git show HEAD@{1}"]) assert.match(await call("bash", { command }), /declined/, command);
