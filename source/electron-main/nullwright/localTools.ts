@@ -408,6 +408,9 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         const paths = firstExpression < 0 ? rest : rest.slice(0, firstExpression);
         // With no start path, the first word must be a real test or action, not an option find would read as one.
         if (paths.length === 0 && firstExpression === 0 && !findPrimary.test(rest[0]!.text)) return false;
+        // Files named inside the expression (-newer x) are checked too.
+        const named = rest.filter((word, i) => i > 0 && /^-(newer\w*|anewer|cnewer|samefile)$/.test(rest[i - 1]!.text));
+        if (!await readable(named, cwd)) return false;
         const acts = /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|follow)$/;
         return !rest.some(word => acts.test(word.text)) && readable(paths.length ? paths : [{ text: ".", glob: false }], cwd);
       }
@@ -621,7 +624,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     return new Promise<string>(resolvePromise => {
       // Its own process group, so a stop or a timeout ends what it started too.
       // Login files may set CDPATH, which sends cd name elsewhere; the checker follows names in the folder.
-      const line = windows ? command : "unset CDPATH cdpath 2>/dev/null\n" + command;
+      // zsh's extendedglob would read ^ and ~ inside words as patterns; the checker reads them as plain text.
+      const line = windows ? command : "unset CDPATH cdpath 2>/dev/null; unsetopt extendedglob 2>/dev/null\n" + command;
       const child = spawn(program, [...flags, line], { cwd: root, env, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let output = "", ended: string | undefined, done = false, dropped = 0;
       if (child.pid && !windows) groups.add(child.pid);

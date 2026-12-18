@@ -394,7 +394,7 @@ test("Read-only commands in the folder run without asking; anything else asks", 
     "mkdir -p d/e; cd d/e | cat ../../../outside/x", "cd d/e; cat ../../../outside/x", "cd missing || cat ../outside/x",
     "cd d && true & cat ../outside/x", "mkdir -p d && cd d | cat ../../outside/x", "git diff --out=x", "git diff --no-ind /a /b",
     "git log -- -x " + join(outside, "x"), "git log --format=x --output-directory=/tmp", "grep --rec KEY .", "diff --to-file=.. a.txt",
-    "wc --files0-from=list", "git status --unknown", "cd -- && cat outside/x", "cd -P && touch PWNED2", "cd missing || cat ../outside/x", "git show HEAD:.env", "file -M../outside/x a.txt", "find -- " + outside + " -maxdepth 1", "find -X " + outside + " -maxdepth 1", "find -sX " + outside, "find -Q x", "git log -S -- --output=/tmp/x", "git log -n --output=x", "git blame -S " + join(outside, "x") + " a.txt", "git log -U " + join(outside, "x"), "grep -e -- --file=x a.txt",
+    "wc --files0-from=list", "git status --unknown", "cd -- && cat outside/x", "cd -P && touch PWNED2", "cd missing || cat ../outside/x", "git show HEAD:.env", "file -M../outside/x a.txt", "find -- " + outside + " -maxdepth 1", "find -X " + outside + " -maxdepth 1", "find -sX " + outside, "find -Q x", "find . -newer " + join(outside, "x"), "git log -S -- --output=/tmp/x", "git log -n --output=x", "git blame -S " + join(outside, "x") + " a.txt", "git log -U " + join(outside, "x"), "grep -e -- --file=x a.txt",
     "cat -- -n", "git log -O" + join(outside, "x"), "head -c5 -- " + join(outside, "x")]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
