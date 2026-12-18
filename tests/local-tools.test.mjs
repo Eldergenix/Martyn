@@ -522,10 +522,15 @@ test("In a real repository: git diff works, committed secrets ask, and an always
   for (const command of ["git show HEAD:.env", "git log -p -1", "git show", "git diff HEAD~1"]) assert.match(await call("bash", { command }), /declined/, command);
   assert.doesNotMatch(await call("bash", { command: "git log --oneline" }), /declined/);
   assert.doesNotMatch(await call("bash", { command: "git diff --stat HEAD~1" }), /declined/);
+  // Removed from the tree, the secret is still in history.
+  await git("rm", "-q", "--cached", ".env"); await git("commit", "-qm", "drop");
+  for (const command of ["git log -u -1 HEAD~1", "git log --word-diff -1 HEAD~1", "git show --stat -p HEAD~1", "git diff --cached HEAD~2"])
+    assert.match(await call("bash", { command }), /declined/, command);
   // A granted rule runs as the user would, and the write it makes doesn't make it ask.
   asked.length = 0;
   assert.match(await call("bash", { command: "git commit -qam y" }), /declined/);
-  rules.add(asked[0].scope.id);
+  assert.equal(asked.length, 1);
+  rules.add(asked.at(-1).scope.id);
   assert.doesNotMatch(await call("bash", { command: "git commit -qam y" }), /declined/);
   assert.equal(asked.length, 1);
 });

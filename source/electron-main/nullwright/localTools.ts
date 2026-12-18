@@ -434,9 +434,14 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           }
           const plainPaths = paths.filter(word => !word.text.includes(":"));
           // Commands that print file contents ask when the repository tracks a secret file.
+          // Contents are printed unless the command only summarises, with no option that adds a patch.
+          const patch = rest.some(word => /^-[a-zA-Z]*[pucmU]|^--(patch|unified|word-diff|cc|combined)/.test(word.text));
           const summary = rest.some(word => /^--(stat|numstat|shortstat|name-only|name-status)$/.test(word.text));
-          const prints = !summary && (sub === "show" || sub === "diff" || (sub === "log" && rest.some(word => /^-[a-zA-Z]*[pU]|^--(patch|unified)/.test(word.text))));
-          if (prints && await tracksSecret(cwd)) return false;
+          const prints = ["show", "diff", "log"].includes(sub!) && (patch || (sub !== "log" && !summary));
+          // A plain git diff compares the work tree with the index: tracked files only. Anything else can reach history.
+          const fromHistory = sub !== "diff" || rest.some(word => /^--(cached|staged)$/.test(word.text)) ||
+            !(await Promise.all(paths.map(async word => !!(await stat(resolve(cwd, word.text)).catch(() => undefined))))).every(Boolean);
+          if (prints && await tracksSecret(cwd, fromHistory)) return false;
           return readable(plainPaths, cwd);
         }
         const listing: Record<string, string[]> = { branch: ["-a", "-r", "-v", "-vv", "--list", "--all", "--remotes", "--show-current"],
@@ -472,14 +477,16 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     }
   }
 
-  /** Whether the repository at `cwd` tracks a file with a secret's name, such as .env, by its file list. */
-  async function tracksSecret(cwd: string) {
+  /** Whether the repository at `cwd` tracks a file with a secret's name, such as .env: now, or with `history`, in any commit. */
+  async function tracksSecret(cwd: string, history: boolean) {
+    const list = history ? ["log", "--all", "--name-only", "--format=", "-z", "--no-renames"] : ["ls-files", "-z", "--full-name", ":/"];
     const files = await new Promise<string | undefined>(done => {
-      const child = spawn("git", ["ls-files", "-z", "--full-name", ":/"], { cwd, env: { ...process.env, ...quietGit }, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn("git", list, { cwd, env: { ...process.env, ...quietGit }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "", problem = "";
       child.stderr.setEncoding("utf8").on("data", (chunk: string) => { problem += chunk.slice(0, 1000); });
       const timer = setTimeout(() => { child.kill("SIGKILL"); done(undefined); }, 5000);
-      child.stdout.setEncoding("utf8").on("data", (chunk: string) => { out += chunk; if (out.length > 20_000_000) child.kill("SIGKILL"); });
+      // Too large to read counts as unknown, so the command asks.
+      child.stdout.setEncoding("utf8").on("data", (chunk: string) => { out += chunk; if (out.length > 20_000_000) { child.kill("SIGKILL"); done(undefined); } });
       child.once("error", () => { clearTimeout(timer); done(undefined); });
       // Outside a repository there is no history to show.
       child.once("close", code => { clearTimeout(timer); done(code === 0 ? out : /not a git repository/i.test(problem) ? "" : undefined); });
