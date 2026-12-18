@@ -8,7 +8,7 @@
   .nwTrigger[aria-expanded=true],
   .modeButton,
   .ext-title[aria-expanded=true],
-  .taskLabels button
+  .taskLabels button:not(.skillChip)
 ) {
   background: light-dark(#39393d, #ffffff19);
   border-color: transparent;

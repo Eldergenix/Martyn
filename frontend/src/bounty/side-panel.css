@@ -225,3 +225,33 @@ html[data-theme=dark] .nw.nwWindow .artifactPanel { background: #181818; --surfa
 @container (width < 290px) {
   .nw .panelStrip { gap: 0; }
 }
+
+/* Window header: the sidebar toggle beside the window controls, back and forward at the sidebar's edge, the open
+   chat's title with its menu chevron at the start of the strip, and compact panel buttons at its end. */
+.nw.darwin aside > .tools { padding-inline-start: 50px; }
+.nw aside > .tools { gap: 0; margin-inline-end: -6px; }
+.nw .tools > .travel { width: 28px; height: 28px; -webkit-app-region: no-drag; }
+.nw .tools > .travel svg { width: 17px; height: 17px; stroke-width: 1.6; }
+.nw .tools > .travel:disabled { opacity: .35; background: none; }
+.nw .barTitle { flex: 1; min-width: 0; display: flex; align-items: center; }
+.nw .barTitle:empty { pointer-events: none; }
+.nw .threadHead.barHead { flex: 0 1 auto; min-width: 0; padding: 0 0 0 4px; gap: 6px; }
+.nw .stripTitle {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 30px; padding: 0 8px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--fg); font: 500 14px/20px inherit;
+  -webkit-app-region: no-drag; cursor: pointer;
+}
+.nw .stripTitle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .stripTitle > svg { flex: none; width: 15px; height: 15px; color: var(--muted); stroke-width: 1.75; transition: transform .15s ease; }
+.nw .stripTitle:hover, .nw .stripTitle[aria-expanded=true] { background: light-dark(#1a1c1f0d, #ffffff12); }
+.nw .stripTitle[aria-expanded=true] > svg { transform: rotate(180deg); }
+.nw .stripTitle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nw .workspaceActions { gap: 0; }
+.nw .workspaceActions :is(.panelAction, .icon) { width: 28px; height: 28px; }
+.nw .workspaceActions svg { width: 17px; height: 17px; }
+/* The chat's own header row is gone when its title sits in the strip. */
+.nw .conversation.headless:not(.fresh) { --header-overlap: 0px; }
+.nw .conversation.headless > .threadHead { display: none; }
+/* With the sidebar open, the chat column meets it with a rounded corner. */
+.nw .layout:not(.collapsed) .canvas:has(> main > .conversation) > .bar { border-top-left-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { .nw .stripTitle > svg { transition: none; } }

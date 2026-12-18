@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SkillChip } from "./SkillChip";
 import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
 import { names, modelLabel } from "../../../../source/shared/nullwright";
 import { ProviderLogo } from "../ProviderLogo";
@@ -82,7 +83,7 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
   const date = turn.endedAt ? new Date(turn.endedAt) : undefined;
   const model = names[turn.provider] + " · " + modelLabel(turn.provider, turn.model);
   return <article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
-    {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <b>/{turn.skill} </b>}{turn.prompt}</div>}
+    {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <SkillChip name={turn.skill}/>}{turn.prompt}</div>}
     {full && <div className="speaker"><ProviderLogo provider={turn.provider} size={17}/>{names[turn.provider]}
       {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
       {turn.kind && turn.kind !== "Chat" && <span className="turnKind">{turn.kind}</span>}
