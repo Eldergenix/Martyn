@@ -33,7 +33,7 @@ En Mac, abre la imagen de disco y arrastra Martyn a la carpeta Aplicaciones. En 
 
 **Antes de instalar Martyn**
 
-Las dos versiones de Martyn 0.18.5 para Mac están firmadas con Developer ID y notarizadas por Apple. El instalador de Windows no está firmado y puede mostrar una advertencia. [Comprueba las sumas de verificación SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Las dos versiones de Martyn 0.18.6 para Mac están firmadas con Developer ID y notarizadas por Apple. El instalador de Windows no está firmado y puede mostrar una advertencia. [Comprueba las sumas de verificación SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Tu primer proyecto
 

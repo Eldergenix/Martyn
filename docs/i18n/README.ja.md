@@ -33,7 +33,7 @@ Mac ではディスクイメージを開き、Martyn を「アプリケーショ
 
 **インストールの前に**
 
-Mac 版 Martyn 0.18.5 はどちらも Developer ID で署名され、Apple の公証を受けています。Windows 版のインストーラーは未署名のため、警告が表示される場合があります。[SHA-256 チェックサムを確認する](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
+Mac 版 Martyn 0.18.6 はどちらも Developer ID で署名され、Apple の公証を受けています。Windows 版のインストーラーは未署名のため、警告が表示される場合があります。[SHA-256 チェックサムを確認する](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
 
 ## 最初のプロジェクトを作成する
 

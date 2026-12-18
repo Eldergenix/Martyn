@@ -33,7 +33,7 @@ Mac’te disk görüntüsünü aç ve Martyn’i Uygulamalar klasörüne sürük
 
 **Yüklemeden önce**
 
-Martyn 0.18.5’in her iki Mac sürümü de Developer ID ile imzalandı ve Apple’ın noter onayını aldı. Windows yükleyicisi imzasız olduğundan bir uyarı görebilirsin. [SHA-256 sağlama toplamlarını kontrol et](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Martyn 0.18.6’in her iki Mac sürümü de Developer ID ile imzalandı ve Apple’ın noter onayını aldı. Windows yükleyicisi imzasız olduğundan bir uyarı görebilirsin. [SHA-256 sağlama toplamlarını kontrol et](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## İlk projen
 
