@@ -54,6 +54,19 @@ export async function withRetries<T>(attempt: () => Promise<T>, signal: AbortSig
   }
 }
 
+// ── Repeats ───────────────────────────────────────────────────────────────────
+
+/** The same call with the same arguments runs at most this many times in one run. */
+export const maxRepeats = 2;
+
+/** Stable key for a call: the tool name and its arguments with sorted keys. */
+export function callKey(name: string, args: unknown) {
+  const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
+    : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted((value as Record<string, unknown>)[k])]))
+    : value;
+  return name + "\u0000" + JSON.stringify(sorted(args));
+}
+
 // ── Limits ────────────────────────────────────────────────────────────────────
 
 export type Limits = { steps: number; runTime: number; toolBudget: number };
