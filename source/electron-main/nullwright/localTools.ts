@@ -60,8 +60,11 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   const home = homedir();
   // The same sign-ins where their environment variables move them.
   const env = process.env;
-  const cliSecrets = [env.CODEX_HOME && join(env.CODEX_HOME, "auth.json"), env.GH_CONFIG_DIR && join(env.GH_CONFIG_DIR, "hosts.yml"),
-    env.XDG_CONFIG_HOME && join(env.XDG_CONFIG_HOME, "gh", "hosts.yml")].filter((item): item is string => !!item);
+  const canonical = (path: string) => realpath(path).catch(() => resolve(path));
+  const signIns: [string | undefined, RegExp][] = [[env.CODEX_HOME, /^auth\.json$/i], [env.GH_CONFIG_DIR, /^hosts\.ya?ml$/i],
+    [env.XDG_CONFIG_HOME && join(env.XDG_CONFIG_HOME, "gh"), /^hosts\.ya?ml$/i], [env.DOCKER_CONFIG, /^config\.json$/i]];
+  const cliSecrets = await Promise.all(signIns.filter(([dir]) => dir).map(async ([dir, name]) => ({ dir: await canonical(dir!), name })));
+  const authFile = env.REGISTRY_AUTH_FILE ? await canonical(env.REGISTRY_AUTH_FILE) : undefined;
   const privateDirs = await Promise.all((options.privateDirs ?? []).map(dir => realpath(dir).catch(() => resolve(dir))));
   const within = (path: string, dir: string) => path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
 
@@ -90,7 +93,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const file = basename(path);
     const slashed = path.split(sep).join("/");
     return path.split(sep).some(name => secretDirs.has(name)) || (secretFile.test(file) && !exampleEnv.test(file)) ||
-      toolSecrets.some(pattern => pattern.test(slashed)) || cliSecrets.some(secret => secret.toLowerCase() === path.toLowerCase()) ||
+      toolSecrets.some(pattern => pattern.test(slashed)) ||       cliSecrets.some(({ dir, name }) => name.test(file) && dirname(path).toLowerCase() === dir.toLowerCase()) ||
+      (authFile !== undefined && path.toLowerCase() === authFile.toLowerCase()) ||
       privateDirs.some(dir => within(path, dir));
   }
 

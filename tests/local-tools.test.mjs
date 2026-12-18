@@ -311,8 +311,15 @@ test("Background jobs end with the reply, long new paths can be written, and cut
 
 test("CLI sign-ins ask wherever they live, in any letter case", async t => {
   process.env.GH_CONFIG_DIR = "/nonexistent-gh-dir";
-  t.after(() => { delete process.env.GH_CONFIG_DIR; });
+  // Through a link, as /var is on macOS: the folder is compared once resolved.
+  const linked = await mkdtemp(join(tmpdir(), "martyn-codex-home-"));
+  await mkdir(join(linked, "real")); await symlink(join(linked, "real"), join(linked, "via"));
+  await writeFile(join(linked, "real", "auth.json"), "token");
+  process.env.CODEX_HOME = join(linked, "via");
+  t.after(() => { delete process.env.GH_CONFIG_DIR; delete process.env.CODEX_HOME; return rm(linked, { recursive: true, force: true }); });
   const { root, asked, call } = await setup(t, { answer: false });
+  assert.match(await call("read_file", { path: join(linked, "real", "auth.json") }), /declined/);
+  assert.match(asked.pop().detail, /may hold secrets/);
   for (const name of [".codex/AUTH.json", ".config/gh/hosts.yml", "AppData/GitHub CLI/hosts.yaml", "containers/auth.json"]) {
     await mkdir(join(root, name, ".."), { recursive: true });
     await writeFile(join(root, name), "token");
