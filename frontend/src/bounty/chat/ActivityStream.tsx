@@ -207,7 +207,7 @@ export function ActivityStream({ items, live, startedAt, endedAt }: { items: rea
   const time = startedAt && endedAt ? took(Math.round((endedAt - startedAt) / 1000)) : "";
   return <div className="actStream" data-done>
     <button className="actSummary" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <CircleCheck aria-hidden/>
+      <CircleCheck className="actDone" aria-hidden/>
       <span>{time ? "Worked for " + time : "Worked"}{calls ? " · " + calls + (calls === 1 ? " step" : " steps") : ""}</span>
       <ChevronRight className="actChevron" aria-hidden/>
     </button>

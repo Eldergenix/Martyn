@@ -1,8 +1,7 @@
 /* A reply's steps: quiet one-line rows in the activity face, each opening to its details. Martyn's own palette. */
 .nw .actStream { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 14px; min-width: 0; }
 .nw .actStream[data-done] { margin-block: 0 10px; }
-.nw .actBody { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--activity-line); }
+.nw .actBody { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; }
 
 .nw .actRow { min-width: 0; animation: actEnter .18s ease-out both; }
 .nw .actLine, .nw .actSummary {
@@ -20,6 +19,10 @@
 .nw .actTarget[data-code] { font: 12.5px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .nw .actMeta { display: flex; gap: 8px; flex: none; margin-inline-start: auto; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .nw .actMeta time { color: var(--activity-muted); }
+/* The finished summary's check, filled: a solid circle with the check cut out in the page colour. */
+.nw .actSummary > .actDone { color: var(--activity-text); }
+.nw .actSummary > .actDone circle { fill: currentColor; }
+.nw .actSummary > .actDone path { stroke: var(--bg); stroke-width: 2.25; }
 .nw .actChevron { flex: none; width: 13px; height: 13px; opacity: .7; transition: transform .15s ease; }
 .nw [data-open] > .actLine > .actChevron, .nw .actSummary[aria-expanded=true] > .actChevron { transform: rotate(90deg); }
 .nw .actRow[data-status=failed] .actTitle, .nw .actFailed { color: light-dark(#ba4239, #ff8585); }
