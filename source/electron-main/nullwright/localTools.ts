@@ -4,7 +4,6 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
 import type { AgentTools, Confirm } from "./agentTools.js";
-import { scopePart } from "./approvals.js";
 import type { Mode } from "./localModes.js";
 export { modes, type Mode } from "./localModes.js";
 import { matchesRule, parseCommand, rulePrefix, type Segment, type Word } from "./shellCommand.js";
@@ -63,6 +62,9 @@ const gitFlag = new RegExp("^(-[sbuzcmonepwSGLU]+\\d*|-\\d+|--(short|branch|porc
   "|--(format|pretty|since|until|after|before|author|committer|grep|date|abbrev|color|porcelain|untracked-files|max-count|skip|" +
   "unified|word-diff|diff-filter)=[^/~]*)$");
 
+/** Flags of the file commands that Accept edits mode runs without asking. */
+const fileFlags: Record<string, RegExp> = { cp: /^-[pRrfnvP]+$/, mv: /^-[fnv]+$/, mkdir: /^-[pv]+$/, touch: /^-c$/ };
+
 /** Git settings that run a program or pull in other settings. */
 const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack|worktree|worktreeconfig|extensions|gpg|signature)/i;
 /** Set for commands that run without asking, so git in them can't start a monitor, pager, diff program or bare repository. */
@@ -87,7 +89,8 @@ function cut(output: string) {
 export async function localTools(options: LocalOptions): Promise<AgentTools> {
   const { root, confirm, agent, tainted, mode, session, granted } = options;
   const folderKey = createHash("sha256").update(root).digest("hex").slice(0, 12);
-  const ruleId = (words: string[]) => "local_bash:" + folderKey + ":" + scopePart(words.join(" "));
+  // Exact words, encoded without loss, so "npm run TEST" is not the rule "npm run test".
+  const ruleId = (words: string[]) => "local_bash:" + folderKey + ":" + Buffer.from(JSON.stringify(words)).toString("base64url");
   /** Process groups this reply's commands started, ended with the reply so background jobs don't outlive it. */
   const groups = new Set<number>();
   const home = homedir();
@@ -345,13 +348,18 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         if (long("files0-from")) return false;
         // falls through
       case "ls": case "stat":
+        // Following links (-L, -H) could lead a listing out of the folder.
+        if (short("LH") || long("dereference", "dereference-command-line")) return false;
         // A bare pattern such as *.ts lists names here; one with a path could reach elsewhere.
         return !operands.some(word => word.glob && /[/~]/.test(word.text)) && await readable(operands.filter(word => !word.glob), cwd);
       case "tree":
-        return !short("o") && !long("output", "fromfile") && readable(operands, cwd);
+        return !short("olR") && !long("output", "fromfile") && readable(operands, cwd);
       case "file":
         return !short("mfC") && !long("magic-file", "files-from", "compile") && readable(operands, cwd);
-      case "cat": case "head": case "tail": case "diff": case "cmp":
+      case "diff":
+        if (short("rN") || long("recursive", "new-file", "from-file", "to-file")) return false;
+        return readable(operands, cwd);
+      case "cat": case "head": case "tail": case "cmp":
         return readable(operands, cwd);
       case "grep": case "egrep": case "fgrep": {
         if (short("rRdfD") || long("recursive", "dereference-recursive", "directories", "devices", "file", "exclude-from")) return false;
@@ -359,10 +367,16 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         return readable(operands, cwd);
       }
       case "find": {
-        const firstExpression = args.findIndex(word => /^[-!(]/.test(word.text));
-        const paths = firstExpression < 0 ? args : args.slice(0, firstExpression);
-        const acts = /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
-        return !args.some(word => acts.test(word.text)) && readable(paths.length ? paths : [{ text: ".", glob: false }], cwd);
+        // Leading options come before the start paths; those that follow links or read paths from a file are refused.
+        let start = 0;
+        while (start < args.length && /^-[PExds]+$/.test(args[start]!.text)) start++;
+        if (args.slice(0, start).some(word => /[LHf]/.test(word.text))) return false;
+        const rest = args.slice(start);
+        const firstExpression = rest.findIndex(word => /^[-!(]/.test(word.text));
+        const paths = firstExpression < 0 ? rest : rest.slice(0, firstExpression);
+        if (/^-(L|H|f)/.test(rest[firstExpression]?.text ?? "") && paths.length === 0) return false;
+        const acts = /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|follow)$/;
+        return !rest.some(word => acts.test(word.text)) && readable(paths.length ? paths : [{ text: ".", glob: false }], cwd);
       }
       case "git": {
         if (!await plainRepository(cwd)) return false;
@@ -415,10 +429,13 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
 
   /** In Accept edits mode, these file commands are free like edits, inside the folder. */
   async function fileCommand(words: Word[], cwd: string) {
-    if (mode !== "Accept edits" || !["mkdir", "touch", "mv", "cp"].includes(words[0]!.text)) return false;
+    const program = words[0]!.text;
+    if (mode !== "Accept edits" || !(program in fileFlags)) return false;
     const args = words.slice(1);
-    if (args.some(word => word.text.startsWith("-") && (word.text.includes("=") || word.glob || /^-[^-]*t/.test(word.text) || word.text === "--target-directory"))) return false;
-    return writable(args.filter(word => !word.text.startsWith("-")), cwd);
+    const end = args.findIndex(word => word.text === "--");
+    // Only known flags: cp -L or -H would copy what links point to, from anywhere.
+    if (args.some((word, i) => (end < 0 || i < end) && word.text.startsWith("-") && word.text !== "--" && !fileFlags[program]!.test(word.text))) return false;
+    return writable(args.filter((word, i) => i !== end && (end >= 0 && i > end || !word.text.startsWith("-"))), cwd);
   }
 
   type Check = { free: true } | { free: false; why: string; plan: boolean; rule?: string[] | undefined };
@@ -450,8 +467,11 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         } else {
           reads = await readOnly(part.words, cwd);
           ok = reads || await fileCommand(part.words, cwd) ||
-            (mode !== "Plan" && [1, 2, 3].some(n => n <= part.words.length && granted(ruleId(part.words.slice(0, n).map(word => word.text))) &&
-              matchesRule(part, part.words.slice(0, n).map(word => word.text))));
+            (mode !== "Plan" && [1, 2, 3].some(n => {
+              const rule = rulePrefix({ ...part, words: part.words.slice(0, n) });
+              // Only a rule that could have been offered counts, for exactly these words.
+              return rule?.length === n && matchesRule(part, rule) && granted(ruleId(rule));
+            }));
         }
       }
       for (const redirect of part.redirects) {

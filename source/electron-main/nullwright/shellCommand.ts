@@ -3,7 +3,7 @@
  * agent's permission rules do. Anything it can't follow for certain (substitutions, variables, subshells, here-documents,
  * comments, unbalanced quotes) comes back as `complex`, and such a command always asks.
  */
-export type Word = { text: string; glob: boolean };
+export type Word = { text: string; glob: boolean; quoted?: boolean };
 export type Redirect = { op: "<" | ">" | ">>"; target: Word };
 export type Segment = {
   /** The words after leading assignments and wrappers such as `time` or `nohup`. */
@@ -39,7 +39,12 @@ export function parseCommand(command: string): Parsed {
     segments.push({ ...segment(words, redirects), joined });
     words = []; redirects = []; joined = next;
   };
-  const add = (c: string, glob = false) => { word ??= { text: "", glob: false }; word.text += c; if (glob) word.glob = true; };
+  const add = (c: string, glob = false, quoted = false) => {
+    word ??= { text: "", glob: false };
+    word.text += c;
+    if (glob) word.glob = true;
+    if (quoted) word.quoted = true;
+  };
   try {
     let i = 0;
     while (i < command.length) {
@@ -47,10 +52,10 @@ export function parseCommand(command: string): Parsed {
       if (c === "'") {
         const end = command.indexOf("'", i + 1);
         if (end < 0) throw new Error("has an unclosed quote");
-        add(""); word!.text += command.slice(i + 1, end); i = end + 1; continue;
+        add("", false, true); word!.text += command.slice(i + 1, end); i = end + 1; continue;
       }
       if (c === '"') {
-        add("");
+        add("", false, true);
         i++;
         for (;;) {
           if (i >= command.length) throw new Error("has an unclosed quote");
@@ -64,20 +69,27 @@ export function parseCommand(command: string): Parsed {
       }
       if (c === "\\") {
         if (next === undefined) throw new Error("ends with a backslash");
-        if (next !== "\n") add(next);
+        if (next !== "\n") add(next, false, true);
         i += 2; continue;
       }
       if (c === "$" || c === "`") throw new Error("expands a variable or runs a command inside it");
+      // zsh reads ! after a redirect as "overwrite" (>!), and elsewhere it can negate or expand.
+      if (c === "!") throw new Error("uses !, which zsh and bash read differently");
       if (c === " " || c === "\t") { finishWord(); i++; continue; }
       if (c === "\n" || c === ";") { finishSegment(";"); i++; continue; }
       if (c === "&" && next === "&") { finishSegment("&&"); i += 2; continue; }
       if (c === "|" && (next === "|" || next === "&")) { finishSegment(next === "|" ? "||" : "|"); i += 2; continue; }
       if (c === "|") { finishSegment("|"); i++; continue; }
-      if (c === "&" && next === ">") { finishWord(); pending = command[i + 2] === ">" ? ">>" : ">"; i += pending === ">>" ? 3 : 2; continue; }
+      if (c === "&" && next === ">") {
+        finishWord();
+        if (pending) throw new Error("has two redirects in a row");
+        pending = command[i + 2] === ">" ? ">>" : ">"; i += pending === ">>" ? 3 : 2; continue;
+      }
       if (c === "&") { finishSegment("&"); i++; continue; }
       if (c === ">" || c === "<") {
         // A file descriptor number written right before the operator, as in 2>&1, belongs to it.
-        if (word && /^\d+$/.test(word.text) && !word.glob) word = undefined; else finishWord();
+        if (word && /^\d+$/.test(word.text) && !word.glob && !word.quoted) word = undefined; else finishWord();
+        if (pending) throw new Error("has two redirects in a row");
         if (next === "(") throw new Error("uses process substitution");
         if (c === "<" && next === "<") throw new Error("uses a here-document");
         if (next === "&") { pending = "dup"; i += 2; continue; }
@@ -118,10 +130,18 @@ function segment(all: Word[], redirects: Redirect[]): Omit<Segment, "joined"> {
 const plain = /^[A-Za-z0-9_][A-Za-z0-9_:@+-]*$/;
 /** Programs that run whatever they are given, or do lasting damage, so a standing rule for them alone is never offered. */
 const neverAlone = new Set(["sh", "bash", "zsh", "fish", "dash", "ksh", "pwsh", "python", "python3", "node", "ruby", "perl", "php",
-  "deno", "bun", "lua", "osascript", "eval", "exec", "source", "xargs", "env", "sudo", "su", "doas"]);
+  "deno", "bun", "lua", "osascript", "eval", "exec", "source", "xargs", "env", "sudo", "su", "doas",
+  // Tools whose subcommands differ wildly: a rule needs the subcommand, as in "git commit" or "npm test".
+  "git", "npm", "pnpm", "yarn", "npx", "cargo", "go", "uv", "pip", "pip3", "docker", "podman", "kubectl", "brew", "xcrun", "swift",
+  "make", "gradle", "mvn", "dotnet", "rustup", "gh"]);
+/** Two-word rules that would still run anything or change settings. */
+const neverPair = new Set(["git config", "git submodule", "git filter-branch", "npm exec", "npm config", "pnpm exec", "pnpm dlx", "yarn dlx",
+  "docker run", "docker exec", "podman run", "go run", "uv run", "uv tool", "xcrun swift", "cargo install", "pip install", "pip3 install",
+  "brew install", "gh api", "gh extension", "kubectl exec", "npm install", "npm i"]);
 const neverRule = new Set(["sudo", "su", "doas", "rm", "rmdir", "dd", "mkfs", "chmod", "chown", "curl", "wget", "ssh", "scp", "sftp",
   "rsync", "nc", "ncat", "eval", "exec", "source", "xargs", "env", "osascript", "open", "kill", "killall", "pkill", "shutdown", "reboot",
-  "launchctl", "crontab", "security", "defaults"]);
+  "launchctl", "crontab", "security", "defaults", "find", "awk", "gawk", "sed", "ln", "tar", "unzip", "caffeinate", "nohup", "timeout",
+  "nice", "watch", "script", "expect", "screen", "tmux", "at", "batch", "install", "tee", "truncate", "shred", "git-shell", "npx", "bunx", "pnpx"]);
 
 /**
  * The words of an "always allow" rule for this command, such as ["npm", "run", "test"] for `npm run test -- --watch`,
@@ -136,6 +156,7 @@ export function rulePrefix(segment: Segment): string[] | undefined {
   }
   const program = words[0];
   if (!program || neverRule.has(program) || (words.length === 1 && neverAlone.has(program))) return;
+  if (words.length >= 2 && neverPair.has(words[0] + " " + words[1])) return;
   return words;
 }
 

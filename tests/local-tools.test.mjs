@@ -404,7 +404,8 @@ test("A command can be allowed always for the folder, and every part of a compou
   const { root, asked, call } = await setup(t, { mode: "Manual", granted: id => rules.has(id), answer: false });
   assert.match(await call("bash", { command: "npm run test -- --watch" }), /declined/);
   const scope = asked[0].scope;
-  assert.match(scope.id, /^local_bash:[0-9a-f]{12}:npm_run_test$/);
+  const encoded = words => Buffer.from(JSON.stringify(words)).toString("base64url");
+  assert.equal(scope.id.replace(/^local_bash:[0-9a-f]{12}:/, ""), encoded(["npm", "run", "test"]));
   assert.equal(scope.title, "Run commands starting with “npm run test” in project");
   rules.add(scope.id);
   // Now free, including with a wrapper; but not with something else chained on, or with assignments in front.
@@ -414,11 +415,13 @@ test("A command can be allowed always for the folder, and every part of a compou
   assert.match(await call("bash", { command: "npm run test && touch pwned" }), /declined/);
   assert.match(await call("bash", { command: "NODE_OPTIONS=--require=x npm run test" }), /declined/);
   assert.match(await call("bash", { command: "npm run testing" }), /declined/);
-  assert.equal(asked.length, 3);
-  assert.equal(asked[0].scope.id.endsWith(":touch_pwned"), true, "the one part that asks is what the rule would cover");
+  assert.match(await call("bash", { command: "npm run TEST" }), /declined/, "rules match exact words");
+  assert.equal(asked.length, 4);
+  assert.equal(asked[0].scope.id.endsWith(":" + encoded(["touch", "pwned"])), true, "the one part that asks is what the rule would cover");
   assert.equal(asked[1].scope, undefined);
   // No standing rule for programs that run anything or do lasting damage.
-  for (const command of ["sh build.sh", "python3 -m pytest", "rm -rf build", "curl https://x", "sudo ls", "./run.sh"])
+  for (const command of ["sh build.sh", "python3 -m pytest", "rm -rf build", "curl https://x", "sudo ls", "./run.sh", "git -c x=y log",
+    "find . -delete", "awk 1 x", "sed -i x y", "ln -s a b", "npx foo", "make", "docker run x", "go run .", "uv run x", "git config x y", "tar xf a"])
     assert.equal(rulePrefix(parseCommand(command).segments[0]), undefined, command);
   assert.deepEqual(rulePrefix(parseCommand("git commit -m x").segments[0]), ["git", "commit"]);
   assert.deepEqual(rulePrefix(parseCommand("cargo build --release").segments[0]), ["cargo", "build"]);
@@ -483,4 +486,22 @@ test("In one command, a write followed by git asks, since the write could plant 
   assert.match(await call("bash", { command: "cp -R plain copy2 && cd copy2 && git status > out.txt" }), /declined/);
   assert.doesNotMatch(await call("bash", { command: "cd plain && git status" }), /declined/);
   assert.equal(asked.length, 2);
+});
+
+test("The review's escapes ask: zsh clobber, quoted descriptors, find and cp link options, listings through links", posix, async t => {
+  const { root, outside, base, asked, call } = await setup(t, { mode: "Accept edits", granted: () => false, answer: false });
+  await writeFile(join(outside, "secret"), "SECRET");
+  await symlink(join(outside, "secret"), join(root, "1"));
+  await symlink(outside, join(root, "h"));
+  await mkdir(join(root, "d")); await symlink(join(outside, "secret"), join(root, "d/k"));
+  for (const command of ["echo pwned >!../pwned1", "echo pwned >! ../pwned2", "echo x >>!.git/config", "echo x &>! ../p3",
+    "cat '1'>&2", "cat \\1>&2", "find -L h -name secret", "find -x / -maxdepth 1", "find -f / -name x", "cp -RL d copy", "cp -H d/k x",
+    "ls -RL .", "ls -L h", "du -L .", "stat -L 1", "tree -l .", "diff -r d h", "echo x <>a.txt", "grep --recurs SECRET ."]) {
+    assert.match(await call("bash", { command }), /declined/, command);
+  }
+  assert.deepEqual((await readdir(base)).sort(), ["outside", "project"]);
+  // Plain copies still work in Accept edits, and copy links as links.
+  assert.doesNotMatch(await call("bash", { command: "cp -R d copy" }), /declined/);
+  assert.match(await call("bash", { command: "cat copy/k" }), /declined/);
+  assert.equal(asked.length, 20);
 });
