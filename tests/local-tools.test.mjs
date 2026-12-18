@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { execFile } from "node:child_process";
 import { build } from "esbuild";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -393,7 +394,7 @@ test("Read-only commands in the folder run without asking; anything else asks", 
     "mkdir -p d/e; cd d/e | cat ../../../outside/x", "cd d/e; cat ../../../outside/x", "cd missing || cat ../outside/x",
     "cd d && true & cat ../outside/x", "mkdir -p d && cd d | cat ../../outside/x", "git diff --out=x", "git diff --no-ind /a /b",
     "git log -- -x " + join(outside, "x"), "git log --format=x --output-directory=/tmp", "grep --rec KEY .", "diff --to-file=.. a.txt",
-    "wc --files0-from=list", "git status --unknown", "git log -S -- --output=/tmp/x", "git log -n --output=x", "git blame -S " + join(outside, "x") + " a.txt", "git log -U " + join(outside, "x"), "grep -e -- --file=x a.txt",
+    "wc --files0-from=list", "git status --unknown", "cd -- && cat outside/x", "cd -P && touch PWNED2", "cd missing || cat ../outside/x", "git show HEAD:.env", "file -M../outside/x a.txt", "find -- " + outside + " -maxdepth 1", "git log -S -- --output=/tmp/x", "git log -n --output=x", "git blame -S " + join(outside, "x") + " a.txt", "git log -U " + join(outside, "x"), "grep -e -- --file=x a.txt",
     "cat -- -n", "git log -O" + join(outside, "x"), "head -c5 -- " + join(outside, "x")]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
@@ -505,4 +506,26 @@ test("The review's escapes ask: zsh clobber, quoted descriptors, find and cp lin
   assert.doesNotMatch(await call("bash", { command: "cp -R d copy" }), /declined/);
   assert.match(await call("bash", { command: "cat copy/k" }), /declined/);
   assert.equal(asked.length, 23);
+});
+
+test("In a real repository: git diff works, committed secrets ask, and an always-allowed git commit runs", posix, async t => {
+  const rules = new Set();
+  const { root, asked, call } = await setup(t, { mode: "Manual", granted: id => rules.has(id), answer: false });
+  const git = (...args) => new Promise((done, fail) => execFile("git", args, { cwd: root }, error => error ? fail(error) : done()));
+  await git("init", "-q"); await git("config", "user.email", "t@example.com"); await git("config", "user.name", "T");
+  await writeFile(join(root, "a.txt"), "one\n"); await git("add", "a.txt"); await git("commit", "-qm", "a");
+  await writeFile(join(root, "a.txt"), "two\n");
+  assert.match(await call("bash", { command: "git diff" }), /\+two/, "diff runs free and prints, with no broken external diff");
+  assert.deepEqual(asked, []);
+  // Committed secrets: printing history asks; summaries don't.
+  await writeFile(join(root, ".env"), "KEY=1"); await git("add", "-f", ".env"); await git("commit", "-qm", "env");
+  for (const command of ["git show HEAD:.env", "git log -p -1", "git show", "git diff HEAD~1"]) assert.match(await call("bash", { command }), /declined/, command);
+  assert.doesNotMatch(await call("bash", { command: "git log --oneline" }), /declined/);
+  assert.doesNotMatch(await call("bash", { command: "git diff --stat HEAD~1" }), /declined/);
+  // A granted rule runs as the user would, and the write it makes doesn't make it ask.
+  asked.length = 0;
+  assert.match(await call("bash", { command: "git commit -qam y" }), /declined/);
+  rules.add(asked[0].scope.id);
+  assert.doesNotMatch(await call("bash", { command: "git commit -qam y" }), /declined/);
+  assert.equal(asked.length, 1);
 });

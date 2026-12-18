@@ -55,12 +55,24 @@ const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.
 const toolSecrets = [/\/\.codex\/auth\.json$/i, /\/(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i, /\/containers\/auth\.json$/i, /\/\.docker\/config\.json$/i];
 
 /** Options of git's read-only commands that run without asking: exact names, or a name with a value. */
-const gitFlag = new RegExp("^(-[sbuzcmnepwSGLU]+\\d*|-\\d+|--(short|branch|porcelain|long|stat|numstat|shortstat|name-only|name-status|cached|staged|" +
+const gitFlag = new RegExp("^(-[sbuzcmepw]*([nSGLU]\\d*)?|-\\d+|--(short|branch|porcelain|long|stat|numstat|shortstat|name-only|name-status|cached|staged|" +
   "summary|patch|no-patch|oneline|graph|decorate|no-decorate|all|reverse|no-merges|merges|first-parent|abbrev-commit|no-color|" +
   "ignore-all-space|ignore-space-change|word-diff|tags|always|dirty|others|modified|exclude-standard|show-toplevel|abbrev-ref|" +
   "git-dir|is-inside-work-tree|verify|summary|numbered|email|follow|root|full-name)" +
   "|--(format|pretty|since|until|after|before|author|committer|grep|date|abbrev|color|porcelain|untracked-files|max-count|skip|" +
   "unified|word-diff|diff-filter)=[^/~]*)$");
+
+/** Options each read-only program may take and still run without asking. Anything else asks. */
+const readFlags: Record<string, RegExp> = {
+  ls: /^(-[1AaBbCcdeFfGghikmnOopqRrSsTtuUvWwx@%,]+|--color(=(auto|always|never))?)$/,
+  du: /^-[acdhkmgsx]+$/, stat: /^-[Fnqrsxf]+$/, wc: /^-[clmw]+$/, tree: /^-[adfghipsuDFCnL]+$/,
+  file: /^(-[biIk]+|--(brief|mime|mime-type|mime-encoding))$/, cat: /^-[benstuv]+$/,
+  head: /^(-[nc]\d*|-\d+)$/, tail: /^(-[ncr]\d*|-\d+)$/, cmp: /^-[lsb]+$/,
+  diff: /^(-[uqwbBiaEdtTy]+|-U\d*|--(unified|brief|ignore-all-space|ignore-space-change|ignore-case|text|color|side-by-side)(=\w*)?)$/,
+  grep: /^(-[inhHlLcvwxoqsEFGaAzBCem0-9]+|--(color|colour|include|exclude|ignore-case|line-number|count|invert-match|word-regexp|only-matching|files-with-matches|files-without-match|max-count|context|before-context|after-context|null|text|extended-regexp|fixed-strings)(=[^/~]*)?)$/,
+  echo: /^-[neE]+$/, which: /^-[as]+$/, pwd: /^-[LP]$/, uname: /^-[amnprsv]+$/, whoami: /^$/, true: /^$/,
+};
+readFlags.egrep = readFlags.fgrep = readFlags.grep!;
 
 /** Flags of the file commands that Accept edits mode runs without asking. */
 // macOS cp -r is the old form that follows links; -R copies links as links.
@@ -70,8 +82,8 @@ const fileFlags: Record<string, RegExp> = { cp: /^-[pRfnvP]+$/, mv: /^-[fnv]+$/,
 const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack|worktree|worktreeconfig|extensions|gpg|signature)/i;
 /** Set for commands that run without asking, so git in them can't start a monitor, pager, diff program or bare repository. */
 const quietGit: Record<string, string> = Object.fromEntries([
-  ["core.fsmonitor", "false"], ["core.pager", "cat"], ["diff.external", ""], ["safe.bareRepository", "explicit"], ["core.hooksPath", "/dev/null"],
-].flatMap(([key, value], i) => [["GIT_CONFIG_KEY_" + i, key], ["GIT_CONFIG_VALUE_" + i, value]]).concat([["GIT_CONFIG_COUNT", "5"]]));
+  ["core.fsmonitor", "false"], ["core.pager", "cat"], ["safe.bareRepository", "explicit"], ["core.hooksPath", "/dev/null"],
+].flatMap(([key, value], i) => [["GIT_CONFIG_KEY_" + i, key], ["GIT_CONFIG_VALUE_" + i, value]]).concat([["GIT_CONFIG_COUNT", "4"]]));
 
 /** Templates of .env files hold no secrets. */
 const exampleEnv = /^\.env\.(example|sample|template|dist|defaults)$/i;
@@ -336,6 +348,9 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if (operands.some(word => word.text.startsWith("-") && word.text !== "-")) return false;
     // A path inside an option, as in --file=/etc/x or -f/etc/x, isn't followed.
     if (program !== "git" && flags.some(word => /[/~]/.test(word.text))) return false;
+    // Only known options: file -M or similar could read a path given as an option.
+    const known = readFlags[program];
+    if (program !== "git" && program !== "find" && (!known || flags.some(word => !known.test(word.text)))) return false;
     // The value of an option such as --file=x or --to-file=.. is checked as a path.
     const values = flags.filter(word => word.text.startsWith("--") && word.text.includes("="))
       .map(word => ({ text: word.text.slice(word.text.indexOf("=") + 1), glob: false }));
@@ -355,8 +370,14 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       case "ls": case "stat":
         // Following links (-L, -H) could lead a listing out of the folder.
         if (short("LH") || long("dereference", "dereference-command-line")) return false;
-        // A bare pattern such as *.ts lists names here; one with a path could reach elsewhere.
-        return !operands.some(word => word.glob && /[/~]/.test(word.text)) && await readable(operands.filter(word => !word.glob), cwd);
+        // A bare pattern such as *.ts lists names here; one with a path could reach elsewhere. Each name it matches is
+        // checked too, since a link among them could lead out of the folder.
+        if (operands.some(word => word.glob && /[/~[]/.test(word.text))) return false;
+        for (const word of operands.filter(item => item.glob)) {
+          const names = (await readdir(cwd).catch(() => [] as string[])).filter(name => matchesGlob(name, word.text));
+          if (names.length > 200 || !await readable(names.map(name => ({ text: name, glob: false })), cwd)) return false;
+        }
+        return readable(operands.filter(word => !word.glob), cwd);
       case "tree":
         return !short("olR") && !long("output", "fromfile") && readable(operands, cwd);
       case "file":
@@ -377,6 +398,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         // Read letter by letter, so -xL counts as -x -L.
         while (start < args.length && /^-[PLHExdsf]+$/.test(args[start]!.text)) start++;
         if (args.slice(0, start).some(word => /[LHf]/.test(word.text))) return false;
+        // -- ends the options; the start paths follow it.
+        if (args[start]?.text === "--") start++;
         const rest = args.slice(start);
         const firstExpression = rest.findIndex(word => /^[-!(]/.test(word.text));
         const paths = firstExpression < 0 ? rest : rest.slice(0, firstExpression);
@@ -403,7 +426,18 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
             else if (!gitFlag.test(word.text)) return false;
             else if (/^-[A-Za-z]*[nSGLU]$/.test(word.text)) value = true;
           }
-          return !value && readable(paths, cwd);
+          if (value) return false;
+          // rev:path names a file in history; a secret there asks like one on disk.
+          for (const word of paths) {
+            const colon = word.text.indexOf(":");
+            if (colon >= 0 && secretPath(resolve(cwd, word.text.slice(colon + 1) || "."))) return false;
+          }
+          const plainPaths = paths.filter(word => !word.text.includes(":"));
+          // Commands that print file contents ask when the repository tracks a secret file.
+          const summary = rest.some(word => /^--(stat|numstat|shortstat|name-only|name-status)$/.test(word.text));
+          const prints = !summary && (sub === "show" || sub === "diff" || (sub === "log" && rest.some(word => /^-[a-zA-Z]*[pU]|^--(patch|unified)/.test(word.text))));
+          if (prints && await tracksSecret(cwd)) return false;
+          return readable(plainPaths, cwd);
         }
         const listing: Record<string, string[]> = { branch: ["-a", "-r", "-v", "-vv", "--list", "--all", "--remotes", "--show-current"],
           tag: ["-l", "--list"], remote: ["-v"] };
@@ -438,6 +472,22 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     }
   }
 
+  /** Whether the repository at `cwd` tracks a file with a secret's name, such as .env, by its file list. */
+  async function tracksSecret(cwd: string) {
+    const files = await new Promise<string | undefined>(done => {
+      const child = spawn("git", ["ls-files", "-z", "--full-name", ":/"], { cwd, env: { ...process.env, ...quietGit }, stdio: ["ignore", "pipe", "pipe"] });
+      let out = "", problem = "";
+      child.stderr.setEncoding("utf8").on("data", (chunk: string) => { problem += chunk.slice(0, 1000); });
+      const timer = setTimeout(() => { child.kill("SIGKILL"); done(undefined); }, 5000);
+      child.stdout.setEncoding("utf8").on("data", (chunk: string) => { out += chunk; if (out.length > 20_000_000) child.kill("SIGKILL"); });
+      child.once("error", () => { clearTimeout(timer); done(undefined); });
+      // Outside a repository there is no history to show.
+      child.once("close", code => { clearTimeout(timer); done(code === 0 ? out : /not a git repository/i.test(problem) ? "" : undefined); });
+    });
+    // Unknown counts as yes, so the command asks.
+    return files === undefined || files.split("\0").some(file => file && secretPath(join(root, file)));
+  }
+
   /** In Accept edits mode, these file commands are free like edits, inside the folder. */
   async function fileCommand(words: Word[], cwd: string) {
     const program = words[0]!.text;
@@ -449,7 +499,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     return writable(args.filter((word, i) => i !== end && (end >= 0 && i > end || !word.text.startsWith("-"))), cwd);
   }
 
-  type Check = { free: true } | { free: false; why: string; plan: boolean; rule?: string[] | undefined };
+  type Check = { free: true; quiet: boolean } | { free: false; why: string; plan: boolean; rule?: string[] | undefined };
   /** Decides whether a command runs without asking, following each part of a compound command. */
   async function checkCommand(command: string): Promise<Check> {
     if (tainted()) return { free: false, why: taintNote, plan: false };
@@ -463,7 +513,9 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const gitParts: Segment[] = [];
     const followsCd = parsed.segments.every(part => part.joined === "" || part.joined === "&&" || part.joined === "|");
     const segments = parsed.segments;
+    let ruled = false;
     for (const part of parsed.segments) {
+      let readGit = false;
       let ok = !part.assigns;
       let reads = ok;
       if (ok && part.words.length) {
@@ -471,18 +523,23 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         if (program === "cd") {
           // A cd inside a pipeline runs apart, so it moves nothing; it counts only when && follows.
           const nextJoin = segments[segments.indexOf(part) + 1]?.joined;
-          const target = followsCd && part.joined !== "|" && (nextJoin === undefined || nextJoin === "&&") && part.words.length === 2
+          // Only an existing folder, not an option: cd -- and cd -P go home. CDPATH is cleared before the command runs.
+          const name = part.words[1]?.text ?? "";
+          const plainTarget = part.words.length === 2 && !!name && !name.startsWith("-") && !part.words[1]!.glob;
+          const target = followsCd && plainTarget && part.joined !== "|" && (nextJoin === undefined || nextJoin === "&&")
             ? await argPlace(part.words[1]!, cwd) : undefined;
-          ok = reads = !!target?.inside && !target.secret;
+          const isFolder = !!target && !!(await stat(target.path).catch(() => undefined))?.isDirectory();
+          ok = reads = isFolder && target!.inside && !target!.secret;
           if (target && ok) cwd = target.path;
         } else {
           reads = await readOnly(part.words, cwd);
-          ok = reads || await fileCommand(part.words, cwd) ||
-            (mode !== "Plan" && [1, 2, 3].some(n => {
+          if (reads && program === "git") readGit = true;
+          ok = reads || await fileCommand(part.words, cwd);
+          if (!ok && mode !== "Plan" && [1, 2, 3].some(n => {
               const rule = rulePrefix({ ...part, words: part.words.slice(0, n) });
               // Only a rule that could have been offered counts, for exactly these words.
               return rule?.length === n && matchesRule(part, rule) && granted(ruleId(rule));
-            }));
+            })) ok = ruled = true;
         }
       }
       for (const redirect of part.redirects) {
@@ -492,12 +549,13 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       if (!ok) asking.push(part);
       else if (mode === "Plan" && !reads) asking.push(part);
       else if (!reads) wrote = true;
-      // Any git that would run without asking, redirects or not.
-      if (ok && part.words[0]?.text === "git") gitParts.push(part);
+      // Any read-only git, redirects or not. A git allowed by a rule (git commit) is the user's choice and runs as is.
+      if (ok && readGit) gitParts.push(part);
     }
     // A command that writes, then runs git, could create the repository git reads; such git asks.
     if (wrote) asking.push(...gitParts.filter(part => !asking.includes(part)));
-    if (!asking.length) return { free: true };
+    // A command allowed by the user's rule runs as the user would run it, with their git settings and hooks.
+    if (!asking.length) return { free: true, quiet: !ruled };
     const why = mode === "Plan" ? "Plan mode runs only read-only commands." : "Commands ask first unless they only read files in this folder" +
       (mode === "Accept edits" ? ", or create, copy or move files in it" : "") + ".";
     return { free: false, why, plan: mode === "Plan", ...(asking.length === 1 && { rule: rulePrefix(asking[0]!) }) };
@@ -522,12 +580,14 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if (signal?.aborted) return "[the command stopped before it started]";
     const env: NodeJS.ProcessEnv = {};
     for (const [key, value] of Object.entries(process.env)) if (!privateEnv.test(key)) env[key] = value;
-    if (check.free) Object.assign(env, quietGit);
+    if (check.free && check.quiet) Object.assign(env, quietGit);
     const windows = process.platform === "win32";
     const [program, flags] = windows ? [process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c"]] : [shellPath(), ["-l", "-c"]];
     return new Promise<string>(resolvePromise => {
       // Its own process group, so a stop or a timeout ends what it started too.
-      const child = spawn(program, [...flags, command], { cwd: root, env, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      // Login files may set CDPATH, which sends cd name elsewhere; the checker follows names in the folder.
+      const line = windows ? command : "unset CDPATH cdpath 2>/dev/null\n" + command;
+      const child = spawn(program, [...flags, line], { cwd: root, env, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let output = "", ended: string | undefined, done = false, dropped = 0;
       if (child.pid && !windows) groups.add(child.pid);
       const take = (chunk: Buffer) => {

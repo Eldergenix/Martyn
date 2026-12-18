@@ -133,15 +133,18 @@ const neverAlone = new Set(["sh", "bash", "zsh", "fish", "dash", "ksh", "pwsh", 
   "deno", "bun", "lua", "osascript", "eval", "exec", "source", "xargs", "env", "sudo", "su", "doas",
   // Tools whose subcommands differ wildly: a rule needs the subcommand, as in "git commit" or "npm test".
   "git", "npm", "pnpm", "yarn", "npx", "cargo", "go", "uv", "pip", "pip3", "docker", "podman", "kubectl", "brew", "xcrun", "swift",
-  "make", "gradle", "mvn", "dotnet", "rustup", "gh"]);
+  "make", "gradle", "mvn", "dotnet", "rustup", "gh", "bundle", "poetry", "pipx", "pdm", "hatch", "rake", "composer"]);
 /** Two-word rules that would still run anything or change settings. */
 const neverPair = new Set(["git config", "git submodule", "git filter-branch", "npm exec", "npm config", "pnpm exec", "pnpm dlx", "yarn dlx",
   "docker run", "docker exec", "podman run", "go run", "uv run", "uv tool", "xcrun swift", "cargo install", "pip install", "pip3 install",
-  "brew install", "gh api", "gh extension", "kubectl exec", "npm install", "npm i"]);
+  "brew install", "gh api", "gh extension", "kubectl exec", "npm install", "npm i",
+  "yarn exec", "bundle exec", "poetry run", "pipx run", "pdm run", "hatch run", "composer exec", "cargo run"]);
 const neverRule = new Set(["sudo", "su", "doas", "rm", "rmdir", "dd", "mkfs", "chmod", "chown", "curl", "wget", "ssh", "scp", "sftp",
   "rsync", "nc", "ncat", "eval", "exec", "source", "xargs", "env", "osascript", "open", "kill", "killall", "pkill", "shutdown", "reboot",
   "launchctl", "crontab", "security", "defaults", "find", "awk", "gawk", "sed", "ln", "tar", "unzip", "caffeinate", "nohup", "timeout",
-  "nice", "watch", "script", "expect", "screen", "tmux", "at", "batch", "install", "tee", "truncate", "shred", "git-shell", "npx", "bunx", "pnpx"]);
+  "nice", "watch", "script", "expect", "screen", "tmux", "at", "batch", "install", "tee", "truncate", "shred", "git-shell", "npx", "bunx", "pnpx",
+  // They copy or move anything, edit interactively, run commands from inside, or load keys.
+  "cp", "mv", "rsync", "scp", "vi", "vim", "nvim", "nano", "emacs", "ed", "ex", "sqlite3", "mawk", "nawk", "ssh-add", "gpg", "less", "more", "man"]);
 
 /**
  * The words of an "always allow" rule for this command, such as ["npm", "run", "test"] for `npm run test -- --watch`,
