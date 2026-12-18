@@ -29,9 +29,10 @@
 html[data-theme=dark] .nw .workspaceBody > .artifactPanel:not([hidden]),
 html[data-theme=dark] .nw.nwWindow .artifactPanel { background: #181818; --surface: #181818; --fg: #fafafa; --line: #2b2b2b; --muted: #aaa; }
 .nw .workspaceBody { min-width: 0; }
-.nw .workspaceBody:has(> .artifactPanel:not([hidden])) .canvas { padding: 0; }
-.nw .workspaceBody:has(> .artifactPanel:not([hidden])) main { border-radius: 0; }
-.nw .workspaceBody:has(> .artifactPanel:not([hidden])) .bar {
+/* With the side panel open, or in a chat whether or not it is, the page runs edge to edge under a solid top strip. */
+.nw .workspaceBody:has(> .artifactPanel:not([hidden])) .canvas, .nw .canvas:has(> main > .conversation) { padding: 0; }
+.nw .workspaceBody:has(> .artifactPanel:not([hidden])) main, .nw .canvas > main:has(> .conversation) { border-radius: 0; }
+.nw .workspaceBody:has(> .artifactPanel:not([hidden])) .bar, .nw .canvas:has(> main > .conversation) > .bar {
   flex-basis: 45px; height: 45px; border-bottom: 1px solid light-dark(var(--line), #2b2b2b);
   padding-inline-end: 8px; background: light-dark(var(--surface), #181818);
 }
