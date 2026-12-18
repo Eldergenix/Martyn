@@ -20,6 +20,8 @@ export type Turn = {
   status: "pending" | "complete" | "answered" | "verified" | "review" | "failed" | "stopped";
   detail?: string; interrupted?: boolean; requiredSections?: string[];
   startedAt?: number; endedAt?: number;
+  /** The reply's steps: thinking, text between tool calls, each call, its goal and sub-agents. */
+  activity?: import("../../../../source/shared/activity").ActivityItem[];
 };
 export type Thread = {
   id: string; title: string; projectId: string; updated: number; archived: boolean; pinned: boolean;

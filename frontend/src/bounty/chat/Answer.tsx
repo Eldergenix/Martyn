@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SkillChip } from "./SkillChip";
 import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
 import { names, modelLabel } from "../../../../source/shared/nullwright";
 import { ProviderLogo } from "../ProviderLogo";
@@ -9,6 +10,8 @@ import type { Panel } from "../Workspace";
 import { documentEvidence, type Turn } from "./history";
 import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
 import { useReplyPreview } from "./replyPreview";
+import { useReplyActivity } from "./replyActivity";
+import { ActivityStream, OpenLink, activityLabel } from "./ActivityStream";
 import { renderer } from "./markdown";
 import { ThreadTip } from "./ThreadTip";
 import { MonitorAlert } from "./MonitorAlert";
@@ -45,9 +48,13 @@ function Thumbnail({ title, content, date, research, open }: {
 
 function LiveReply({ turn, show }: { turn: Turn; show: () => void }) {
   const text = useReplyPreview(turn.id);
+  const steps = useReplyActivity(turn.id);
+  // The orb's line says what the reply is doing now: the running step, or writing once text streams.
+  const doing = text ? (turn.kind === "Artifact" ? "Writing document" : "Writing response") : activityLabel(steps);
   return <>
+    <ActivityStream items={steps} live/>
     {text && <div aria-busy="true" className="liveReply"><RichText text={text} streaming/></div>}
-    <TurnProgress turn={text ? { ...turn, progress: turn.kind === "Artifact" ? "Writing document" : "Writing response" } : turn} show={show}/>
+    <TurnProgress turn={doing ? { ...turn, progress: doing } : turn} show={show}/>
   </>;
 }
 
@@ -75,14 +82,17 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
   const activity = () => view({kind:"activity", turnId:turn.id});
   const date = turn.endedAt ? new Date(turn.endedAt) : undefined;
   const model = names[turn.provider] + " · " + modelLabel(turn.provider, turn.model);
-  return <article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
-    {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <b>/{turn.skill} </b>}{turn.prompt}</div>}
+  const openLink = (url: string) => view({kind:"browser", url});
+  return <OpenLink.Provider value={openLink}><article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
+    {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <SkillChip name={turn.skill}/>}{turn.prompt}</div>}
     {full && <div className="speaker"><ProviderLogo provider={turn.provider} size={17}/>{names[turn.provider]}
       {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
       {turn.kind && turn.kind !== "Chat" && <span className="turnKind">{turn.kind}</span>}
     </div>}
     {turn.status !== "pending" && ((turn.kind && turn.kind !== "Chat") || turn.detail || full) &&
       <TurnProgress turn={turn} show={activity}/>}
+    {turn.status !== "pending" && !!turn.activity?.length &&
+      <ActivityStream items={turn.activity} live={false} startedAt={turn.startedAt} endedAt={turn.endedAt} answered={!!turn.response?.trim()}/>}
     {!!turn.sources?.length && <details className="trace" open={full}>
       <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} selected{turn.journal && " · " + turn.readings?.filter(r => r.reused).length + " notes reused"}</summary>
       {turn.journal && <p>{readingUsage(turn)}</p>}
@@ -128,5 +138,5 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     {turn.status === "pending" && <LiveReply turn={turn} show={activity}/>}
     {turn.detail && <div className="turnError"><TriangleAlert/><p className="failed" role="status">{turn.detail}</p>
       <button className="subtle" onClick={() => reuse(turn.prompt)}>Edit prompt</button></div>}
-  </article>;
+  </article></OpenLink.Provider>;
 }

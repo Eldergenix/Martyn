@@ -78,3 +78,13 @@ html[data-theme=dark] .nw .gptComposer { box-shadow: inset 0 0 1px 0 #fff3; }
 .nw .modePicker svg.modeIcon, .nw .modeMenu .modeRow > svg:first-child { color: var(--fg); }
 /* Hints such as "PDF, DOCX, CSV" stay on one line at hint size. */
 .nw .composerMenu button:not([role=menuitemradio]) > small { flex: none; font-size: 12px; line-height: 16px; white-space: nowrap; padding-inline-start: 12px; }
+
+/* A skill added to a message: its icon and name in the accent colour, inline with the words around it. */
+.nw .skillChip {
+  display: inline-flex; align-items: center; gap: 5px; vertical-align: -2px; margin-inline-end: 4px; padding: 0;
+  border: 0; background: none; color: light-dark(var(--accent), #4ea2ff); font: inherit; font-weight: 450; white-space: nowrap;
+}
+.nw .skillChip > svg { flex: none; width: 1.05em; height: 1.05em; stroke-width: 1.7; }
+.nw .taskLabels button.skillChip { color: light-dark(var(--accent), #4ea2ff); box-shadow: none; min-height: 26px; padding: 0 8px; border-radius: 8px; background: light-dark(#0485f714, #4ea2ff1a); cursor: pointer; }
+.nw .taskLabels button.skillChip:hover { color: light-dark(var(--accent), #4ea2ff); background: light-dark(#0485f722, #4ea2ff2a); }
+.nw .skillChip > .skillRemove { width: 13px; height: 13px; opacity: .7; }

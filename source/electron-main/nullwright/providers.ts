@@ -1,3 +1,4 @@
+import type { ActivitySink } from "../../shared/activity.js";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolCheckpoints, type ToolCheckpoint } from "./toolCheckpoints.js";
@@ -338,7 +339,7 @@ export class Providers {
 
   async chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string,
              onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal", scope?: string, permission: Mode = "Manual",
-             thread?: string) {
+             thread?: string, onActivity?: ActivitySink) {
     if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/.test(requestId) || this.pending.has(requestId))
       throw new Error("Invalid or duplicate request.");
     if (!Array.isArray(messages) || !messages.length || messages.length > 60 ||
@@ -405,6 +406,7 @@ export class Providers {
           timeoutMs: () => 60000, call: tools.call, close: async () => undefined,
         }, chain ? await blockscoutTools(task.signal) : undefined]), seen);
         const instruction = extra ? [...(folder ? working : role), extra.instruction, closing(!!folder)].join("\n") : plain;
+        if (extra) extra.activity = onActivity;
         reply = await subscriptionReply(local.provider, local.model, instruction,
           { projectNotes: notes, messages: lines }, task.signal, effort, extra, onText, value => { estimate = value; });
         onCost?.({ kind: "subscription", ...(estimate !== undefined && { equivalent: estimate }) });
@@ -437,7 +439,7 @@ export class Providers {
           const system = extra ? [...(folder ? working : role), extra.instruction, closing(!!folder)].join("\n") : plain;
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {
-            tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs,
+            tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs, activity: onActivity, peek: extra.peek,
             plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost, mode,
             extra && resumes(this.checkpoints.for(requestId, model, lines.at(-1)!.content), seen));
         }

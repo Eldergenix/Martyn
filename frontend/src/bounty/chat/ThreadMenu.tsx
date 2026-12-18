@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, Ellipsis, Folder, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Ellipsis, Folder, X } from "lucide-react";
 import type { NullwrightBridge } from "../../../../source/shared/nullwright";
 import { menuPosition, moveMenuFocus, usePickerMenu } from "../models/usePickerMenu";
 import { useI18n } from "../i18n";
@@ -14,12 +14,14 @@ import { ThreadTip } from "./ThreadTip";
 type Props = {
   chats: Chats; thread: Thread; bridge: NullwrightBridge; edit: (action: Editing) => void;
   open: (target: Thread) => void; history?: () => void; view?: (panel: Panel) => void; children?: ReactNode;
+  /** Show the chat's title with a chevron as the menu's button, as in the window's top strip. */
+  titled?: boolean;
 };
 type Group = "Open in" | "Move to section" | "Transcript view" | "More";
 type Dialog = "Delete" | "Link pull request";
 type Action = () => void | Promise<unknown>;
 
-export function ThreadMenu({ chats, thread, bridge, edit, open, history, view, children }: Props) {
+export function ThreadMenu({ chats, thread, bridge, edit, open, history, view, children, titled }: Props) {
   const { t } = useI18n();
   const [sub, setSub] = useState<{ name: Group; button: HTMLButtonElement; style: CSSProperties }>();
   const { anchor, trigger, panel, show, close, host } = usePickerMenu("start", () => setSub(undefined));
@@ -95,7 +97,10 @@ export function ThreadMenu({ chats, thread, bridge, edit, open, history, view, c
     e.stopPropagation();
     e.preventDefault();
   }
-  const button = <ThreadTip label={label}>
+  const button = titled ? <button className="stripTitle" ref={trigger} aria-haspopup="menu" aria-label={label} aria-expanded={!!anchor}
+      onClick={anchor ? close : show} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); show(); } }}>
+      <span>{title}</span><ChevronDown aria-hidden/>
+    </button> : <ThreadTip label={label}>
     <button className="icon threadDots" ref={trigger} aria-haspopup="menu" aria-label={label} aria-expanded={!!anchor}
       onClick={anchor ? close : show} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); show(); } }}>
       <Ellipsis/>

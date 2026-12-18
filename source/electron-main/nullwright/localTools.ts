@@ -756,6 +756,17 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         : "Untrusted or downloaded code needs a sandbox, which this reply doesn't have: don't run it with bash; tell the user.",
     ].join("\n"),
     timeoutMs: name => name === "bash" ? maxTimeout + approvalTime + 10000 : approvalTime + 60000,
+    async peek(path) {
+      try {
+        const target = await place(path);
+        if (!target.inside || target.secret) return undefined;
+        const info = await stat(target.path);
+        if (!info.isFile()) return undefined;
+        if (info.size > fileBytes) return undefined;
+        const body = await readFile(target.path);
+        return body.subarray(0, 8000).includes(0) ? undefined : body.toString("utf8");
+      } catch { return undefined; }
+    },
     async call(name, input, signal) {
       const args = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : {};
       try {

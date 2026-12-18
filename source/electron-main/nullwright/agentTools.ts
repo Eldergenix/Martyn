@@ -1,3 +1,4 @@
+import type { ActivitySink } from "../../shared/activity.js";
 import { randomBytes } from "node:crypto";
 import type { ToolSpec } from "./notholy.js";
 
@@ -22,8 +23,15 @@ export type AgentTools = {
   timeoutMs(name: string): number;
   /** Always returns text: errors become a message the model can act on. */
   call(name: string, args: unknown, signal?: AbortSignal): Promise<string>;
+  /**
+   * A text file's content, for showing what a write or edit changed: only in the chat's folder, never a secret,
+   * and never asking the user. Undefined when it can't be read that way.
+   */
+  peek?(path: unknown): Promise<string | undefined>;
   /** Releases everything the reply started. Never throws. */
   close(): Promise<void>;
+  /** Receives the reply's activity: each call and its result, goals and sub-agents. */
+  activity?: ActivitySink | undefined;
 };
 
 /** The chat folder's own tools (localTools.ts). Their results don't count as outside content. */
@@ -67,6 +75,7 @@ export function combine(sets: (AgentTools | undefined)[]): AgentTools | undefine
     timeoutMs: name => owner.get(name)?.timeoutMs(name) ?? 60000,
     call: (name, args, signal) => owner.get(name)?.call(name, args, signal) ??
       Promise.resolve("This tool is not available in this turn."),
+    ...(owner.get("write_file")?.peek && { peek: owner.get("write_file")!.peek! }),
     close: closeAll,
   };
 }

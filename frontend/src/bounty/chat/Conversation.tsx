@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { BarSlot } from "../barSlot";
+import { SkillChip } from "./SkillChip";
 import {
   ArrowDown, BookOpen, Check, ChevronLeft, ChevronRight,
   ClipboardList, FilePlus2, FileText,
@@ -97,6 +100,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     return () => { active = false; };
   }, [pending?.id, pending?.status, model?.id, toolCandidate]);
   const skills = useSkills();
+  const bar = useContext(BarSlot);
   const skill = skills.find(s => s.name === skillName);
   const available = [...commands,...skills];
   const query = draft.match(/^\/([^\s]*)/)?.[1].toLowerCase() || "";
@@ -253,17 +257,24 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     } catch(err) { setNotice(message(err)); }
   }
   const shelf = menu === "commands" || menu === "help" || menu === "notes";
-  return <section className={"conversation" + (!thread ? " fresh" : "")}
+  return <section className={"conversation" + (!thread ? " fresh" : "") + (bar ? " headless" : "")}
     onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if (!thread?.archived && !review && !dock.current?.querySelector("[data-voice-busy]")) void attach(Array.from(e.dataTransfer.files));}}>
     {thread && <>
-      <header className="threadHead">
+      {/* The title, its menu and its cues sit in the window's top strip, beside the panel buttons. */}
+      {bar ? createPortal(<header className="threadHead barHead">
+        <ThreadMenu titled thread={thread} chats={chats} edit={edit} open={chats.open} view={view} bridge={bridge}/>
+        <ThreadCues thread={thread} parent={chats.threads.find(row => row.id === thread.parentId)}/>
+        {thread.pr && <button className="threadLink" aria-label="Open PR" onClick={() => {
+          void bridge.openPullRequest(thread.pr!.url).catch(err => setNotice(message(err)));
+        }}><PullMark pr={thread.pr}/>#{thread.pr.number}</button>}
+      </header>, bar) : <header className="threadHead">
         <button className="threadName" aria-label={thread.title + ", " + t("chat.rename")} onClick={() => edit({ type: "rename", thread })}><span>{thread.title}</span></button>
         <ThreadMenu thread={thread} chats={chats} edit={edit} open={chats.open} view={view} bridge={bridge}/>
         <ThreadCues thread={thread} parent={chats.threads.find(row => row.id === thread.parentId)}/>
         {thread.pr && <button className="threadLink" aria-label="Open PR" onClick={() => {
           void bridge.openPullRequest(thread.pr!.url).catch(err => setNotice(message(err)));
         }}><PullMark pr={thread.pr}/>#{thread.pr.number}</button>}
-      </header>
+      </header>}
       <div className="scroll" ref={scroll}>
         {!thread.archived && <FindingSelection add={(turnId, text) => {
           const { id, title, note } = markText(thread, turnId, text, reports);
@@ -306,7 +317,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
             }}/>}
             selection={!proofreading && (feature === "Artifact" || skill) && <div className="taskLabels">
               {feature === "Artifact" && <button type="button" onClick={()=>setFeature(undefined)}>{t(featureKey[feature])}<X/></button>}
-              {skill && <button type="button" onClick={()=>setSkillName("")}>/{skill.name}<X/></button>}
+              {skill && <SkillChip name={skill.name} remove={()=>setSkillName("")}/>}
             </div>}>
             <textarea ref={input} autoFocus rows={1} readOnly={!chats.ready} aria-label={t("chat.message")} placeholder={proofreading ? t("chat.placeholderProofread") : thread ? t("chat.placeholderReply") : t("chat.placeholderNew")}
               value={draft} onChange={e=>change(e.target.value)} onKeyDown={e=>{

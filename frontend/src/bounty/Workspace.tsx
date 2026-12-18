@@ -5,7 +5,8 @@ import { Activity, FileDiff } from "lucide-react";
 import { SessionActivity } from "./chat/SessionActivity";
 import { ThreadList } from "./chat/ThreadList";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PanelRight, History } from "lucide-react";
+import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PanelRight, History, ChevronLeft, ChevronRight } from "lucide-react";
+import { BarSlot } from "./barSlot";
 import type { Connection, Model, NullwrightBridge } from "../../../source/shared/nullwright";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
 import { FindingDetail } from "./artifacts/FindingDetail";
@@ -322,7 +323,41 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       create(importReport(await file.text()));
     } catch (err) { setError(message(err)); }
   }
-  return <div className={"nw " + bridge.platform}>
+  // Back and forward through the pages and chats visited in this window.
+  type Place = { page: typeof page; thread?: string | undefined; report?: string | undefined; filter?: Filter | undefined; group?: string | undefined };
+  const here: Place = { page, thread: page === "chat" ? chats.thread?.id : undefined, report: page === "reports" ? current || undefined : undefined,
+    filter: page === "reports" && !current ? filter : undefined, group: page === "history" ? historyProject : undefined };
+  const hereKey = JSON.stringify(here);
+  const trail = useRef<{ list: string[]; at: number; moving: string | undefined }>({ list: [], at: -1, moving: undefined });
+  const [, retrace] = useState(0);
+  useEffect(() => {
+    const path = trail.current;
+    if (path.moving !== undefined) { path.moving = undefined; if (path.list[path.at] === hereKey) return; }
+    if (path.list[path.at] === hereKey) return;
+    path.list = [...path.list.slice(0, path.at + 1), hereKey].slice(-50);
+    path.at = path.list.length - 1;
+    retrace(n => n + 1);
+  }, [hereKey]);
+  function go(step: -1 | 1) {
+    const path = trail.current, target = path.list[path.at + step];
+    if (!target) return;
+    path.at += step; retrace(n => n + 1);
+    if (target === hereKey) return;
+    path.moving = target;
+    const place = JSON.parse(target) as Place;
+    if (place.page === "chat") chat(place.thread ? chats.threadById(place.thread) : undefined);
+    else if (place.page === "reports") { if (place.report) open(place.report); else show(place.filter ?? "All reports"); }
+    else if (place.page === "history") history(place.group);
+    else navigate(place.page);
+  }
+  const canBack = trail.current.at > 0, canForward = trail.current.at < trail.current.list.length - 1;
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  const travel = <>
+    <button className="icon travel" title="Back" aria-label="Back" disabled={!canBack} onClick={() => go(-1)}><ChevronLeft/></button>
+    <button className="icon travel" title="Forward" aria-label="Forward" disabled={!canForward} onClick={() => go(1)}><ChevronRight/></button>
+  </>;
+
+  return <BarSlot.Provider value={barSlot}><div className={"nw " + bridge.platform}>
     <AgentActivityBar bridge={bridge}/>
     <ModelRankings bridge={bridge}>
     <input hidden type="file" ref={picker} accept=".md,.markdown" onChange={e => {
@@ -342,17 +377,15 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       loading={loading} connections={connections} sponsored={sponsored} update={updateConnection}/>}
     <div className={"layout" + (collapsed ? " collapsed" : "")} hidden={!!settings}>
       <aside inert={collapsed}>
-        <div className="tools drag"><span className="spacer"/>
+        <div className="tools drag">
           <button className="icon" title={t("nav.hideSidebar")} onClick={() => setCollapsed(true)}><PanelLeft/></button>
-          <button className="icon" title={t("nav.searchChats")} onClick={() => history()}><Search/></button>
-          <button className="icon" title={t("nav.newReport")} onClick={() => create()}><FilePlus2/></button>
+          <span className="spacer"/>{travel}
         </div>
         <button className="identity" onClick={() => chat()}><img className="brand" src={sidebarIcon} width={24} height={24} alt="" draggable={false}/>Martyn<span className="spacer"/><SquarePen/></button>
         <nav>
           <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><SquarePen/>{t("nav.newChat")}</button>
           <button aria-current={page === "findings" ? "page" : undefined} onClick={() => navigate("findings")}><ShieldCheck/>{t("nav.findings")}</button>
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>
-          <button aria-pressed={panel === "tasks"} onClick={() => toggle("tasks")}><ListChecks/>{t("nav.tasks")}</button>
           <button aria-current={page === "vault" ? "page" : undefined} onClick={() => navigate("vault")}><Network/>{t("nav.vault")}</button>
           <button aria-current={page === "artex" ? "page" : undefined} onClick={() => navigate("artex")}><Crosshair/>{t("nav.artex")}</button>
           <button aria-current={page === "history" && !historyProject ? "page" : undefined} onClick={() => history()}><History/>{t("nav.history")}</button>
@@ -379,18 +412,18 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       <div className="workspaceBody">
         <div className="canvas">
         <div className="bar tools drag">
-          {collapsed && <button className="icon" title={t("nav.showSidebar")} onClick={() => setCollapsed(false)}><PanelLeft/></button>}
-          <button className="icon pinned" aria-pressed={page === "chat"} title={t("bar.conversation")} onClick={() => navigate("chat")}><MessageSquare/></button>
-          <div className="tabs">{tabs.map(id => {
+          {collapsed && <><button className="icon" title={t("nav.showSidebar")} onClick={() => setCollapsed(false)}><PanelLeft/></button>{travel}</>}
+          {!!tabs.length && <button className="icon pinned" aria-pressed={page === "chat"} title={t("bar.conversation")} onClick={() => navigate("chat")}><MessageSquare/></button>}
+          {!!tabs.length && <div className="tabs">{tabs.map(id => {
             const report = reports.find(r => r.id === id);
             if (!report) return null;
             return <div className="tab" data-active={active?.id === id} key={id}>
               <button onClick={() => open(id)} title={label(report)}><FileText/><span>{label(report)}</span></button>
               <button title={t("bar.closeTab")} onClick={() => close(id)}><X/></button>
             </div>;
-          })}</div>
-          <button title={t("bar.newReportTab")} className="icon" onClick={() => create()}><Plus/></button>
-          <span className="spacer"/>
+          })}</div>}
+          {!!tabs.length && <button title={t("bar.newReportTab")} className="icon" onClick={() => create()}><Plus/></button>}
+          <div className="barTitle" ref={setBarSlot}/>
           <div className="workspaceActions" role="group" aria-label="Workspace actions">
             <ShareButton bridge={bridge} report={active} thread={page === "chat" ? chats.thread : undefined} draft={page === "chat" ? chats.draft : ""}/>
             <ActionMenu label="Workspace tools" icon={
@@ -498,5 +531,5 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       </div>
     </div>
     </ModelRankings>
-  </div>;
+  </div></BarSlot.Provider>;
 }
