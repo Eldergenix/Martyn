@@ -3,7 +3,10 @@ import test from "node:test";
 import { build } from "esbuild";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
+
+// The stand-in CLIs are Node scripts run through their shebang, which Windows can't launch by name.
+const posix = { skip: process.platform === "win32" && "stand-in CLIs need a POSIX shell" };
 
 // One bundle, so the tests tune the same retry policy the CLI loop reads.
 const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: "ts", contents: [
@@ -154,7 +157,7 @@ test("Stopping the reply stops the CLI loop", async () => {
 
 // ── The real command line, with a stand-in CLI ───────────────────────────────
 
-test("Claude Code gets Martyn's tools over MCP, with the token only in its environment", async t => {
+test("Claude Code gets Martyn's tools over MCP, with the token only in its environment", posix, async t => {
   const dir = await mkdtemp(join(tmpdir(), "martyn-cli-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const record = join(dir, "record.json");
@@ -177,7 +180,7 @@ let input = ""; process.stdin.on("data", d => input += d).on("end", async () => 
 `);
   await chmod(join(dir, "claude"), 0o755);
   const path = process.env.PATH;
-  process.env.PATH = dir + ":" + path;
+  process.env.PATH = dir + delimiter + path;
   t.after(() => { process.env.PATH = path; });
   const text = await subscriptionReply("claude", "default", "You are Martyn.", input, undefined, undefined,
     toolset(["vuln_lookup"], async (_n, args) => "advisory " + args.id));
@@ -205,12 +208,12 @@ async function standIn(t, name, source) {
   await writeFile(join(dir, name), "#!/usr/bin/env node\n" + source);
   await chmod(join(dir, name), 0o755);
   const path = process.env.PATH;
-  process.env.PATH = dir + ":" + path;
+  process.env.PATH = dir + delimiter + path;
   t.after(() => { process.env.PATH = path; });
   return dir;
 }
 
-test("Codex gets Martyn's tools as a pre-approved MCP server, with the token in an environment variable", async t => {
+test("Codex gets Martyn's tools as a pre-approved MCP server, with the token in an environment variable", posix, async t => {
   const dir = await standIn(t, "codex", `
 const args = process.argv.slice(2), fs = require("fs");
 if (args[0] === "login") { console.log("Logged in using ChatGPT"); process.exit(0); }
@@ -237,7 +240,7 @@ process.stdin.resume().on("end", async () => {
   assert.ok(!Object.keys(seen.config).some(key => key.startsWith("mcp_servers.notholy")), "NotHoly's key no longer reaches the CLI");
 });
 
-test("A CLI that reports an overloaded provider is run again; a usage limit is not", async t => {
+test("A CLI that reports an overloaded provider is run again; a usage limit is not", posix, async t => {
   const dir = await standIn(t, "claude", `
 const args = process.argv.slice(2), fs = require("fs"), path = require("path").join(__dirname, "count");
 if (args[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
@@ -263,33 +266,39 @@ process.stdin.resume().on("end", () => {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const aborted = signal => new Promise(resolve => signal.aborted ? resolve() : signal.addEventListener("abort", () => resolve(), { once: true }));
 
+/** Resolves when a sub-agent starts and when it is stopped, failing after a while rather than hanging. */
+function childEvents() {
+  let started, stopped;
+  const timeout = what => new Promise((_resolve, reject) => setTimeout(() => reject(new Error("The sub-agent never " + what)), 5000).unref());
+  const startedP = new Promise(resolve => { started = resolve; }), stoppedP = new Promise(resolve => { stopped = resolve; });
+  return { started, stopped, whenStarted: () => Promise.race([startedP, timeout("started")]), whenStopped: () => Promise.race([stoppedP, timeout("stopped")]) };
+}
+
 test("A sub-agent stops when the CLI gives up on the call that started it", async () => {
-  let childStopped = false;
+  const child = childEvents();
   await cliAgent(async (instruction, _raw, served, _time, signal) => {
-    if (instruction.includes("You are a sub-agent")) { await aborted(signal); childStopped = true; throw new Error("killed"); }
+    if (instruction.includes("You are a sub-agent")) { child.started(); await aborted(signal); child.stopped(); throw new Error("killed"); }
     const giveUp = new AbortController();
     const pending = fetch(served.url, { method: "POST", signal: giveUp.signal, headers: { Authorization: "Bearer " + served.token, "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "run_subagent", arguments: { task: "Research" } } }) }).catch(() => "gave up");
-    await wait(50);
+    await child.whenStarted();
     giveUp.abort();
     assert.equal(await pending, "gave up");
-    await wait(50);
+    await child.whenStopped();
     return "Parent done";
   }, "s", input, toolset(["web_search"]));
-  assert.ok(childStopped);
 });
 
 test("Sub-agents still running when the reply ends are stopped", async () => {
-  let childStopped = false;
+  const child = childEvents();
   const text = await cliAgent(async (instruction, _raw, served, _time, signal) => {
-    if (instruction.includes("You are a sub-agent")) { await aborted(signal); childStopped = true; throw new Error("killed"); }
+    if (instruction.includes("You are a sub-agent")) { child.started(); await aborted(signal); child.stopped(); throw new Error("killed"); }
     client(served).call("run_subagent", { task: "Research" }).catch(() => undefined);
-    await wait(50);
+    await child.whenStarted();
     return "Parent done";
   }, "s", input, toolset(["web_search"]));
   assert.equal(text, "Parent done");
-  await wait(20);
-  assert.ok(childStopped);
+  await child.whenStopped();
 });
 
 test("Only the CLI's own last error line decides a retry, never echoed prompt or tool text", () => {
@@ -299,9 +308,11 @@ test("Only the CLI's own last error line decides a retry, never echoed prompt or
   assert.equal(transientFailure("", "user\nwhy does my scanner get 429 rate limit errors?\nERROR: 400 model not supported"), false);
   assert.equal(transientFailure("", "ERROR: 429 then rate limit\nmcp: martyn ready"), false, "the last line isn't an error");
   assert.equal(transientFailure("", "ERROR: You've hit your usage limit. Rate limited until Dec 23"), false);
+  assert.equal(transientFailure("", "ERROR: unexpected status 400 Bad Request: unknown model release-503"), false, "a code in a name isn't a status");
+  assert.equal(transientFailure("", "ERROR: exceeded retry limit, last status: 429 Too Many Requests"), true);
 });
 
-test("A Codex failure is not retried because the echoed prompt mentions a rate limit", async t => {
+test("A Codex failure is not retried because the echoed prompt mentions a rate limit", posix, async t => {
   const dir = await standIn(t, "codex", `
 const args = process.argv.slice(2), fs = require("fs"), path = require("path").join(__dirname, "count");
 if (args[0] === "login") { console.log("Logged in using ChatGPT"); process.exit(0); }
@@ -374,7 +385,7 @@ test("A long tool call streams keep-alive comments, then its result", async t =>
   assert.deepEqual([data.id, data.result.content[0].text], [7, "finally"]);
 });
 
-test("Claude Code without restricted mode replies without tools rather than with a broken tool setup", async t => {
+test("Claude Code without restricted mode replies without tools rather than with a broken tool setup", posix, async t => {
   const dir = await standIn(t, "claude", `
 const args = process.argv.slice(2);
 if (args[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
@@ -385,4 +396,46 @@ process.stdin.resume().on("end", () => console.log("Plain answer"));
   assert.equal(await subscriptionReply("claude", "default", "s", input, undefined, undefined, toolset(["vuln_lookup"])), "Plain answer");
   const args = JSON.parse(await readFile(join(dir, "args.json"), "utf8"));
   assert.ok(args.includes("--safe-mode") && !args.includes("--mcp-config"));
+});
+
+test("A used-up output budget ends goal continuations", async () => {
+  let runs = 0;
+  await cliAgent(async (_i, _raw, served) => {
+    const mcp = client(served);
+    if (++runs === 1) await mcp.call("set_goal", { objective: "Read everything" });
+    await mcp.call("cke_read", { id: "big-" + runs });
+    return "Partway";
+  }, "s", input, toolset(["cke_read"], async () => "x".repeat(2000)), undefined, { steps: 40, runTime: 60000, toolBudget: 1000 });
+  assert.equal(runs, 1);
+});
+
+test("A retry after a temporary failure gets the results the failed attempt found", async () => {
+  const inputs = [];
+  await cliAgent(async (_i, raw, served) => {
+    inputs.push(JSON.parse(raw));
+    if (inputs.length === 1) {
+      await client(served).call("vuln_lookup", { id: "CVE-5" });
+      throw new ProviderError("The CLI hit a temporary provider error.", true);
+    }
+    return "Answer";
+  }, "s", input, toolset(["vuln_lookup"], async () => "advisory five"));
+  assert.equal(inputs[0].earlierToolResults, undefined);
+  assert.match(inputs[1].earlierToolResults.calls[0].result, /advisory five/);
+});
+
+test("Sub-agent calls given up while waiting for a slot use none of the allowance", async () => {
+  const reports = [];
+  await cliAgent(async (instruction, _raw, served, _time, signal) => {
+    if (instruction.includes("You are a sub-agent")) { await wait(30); return "child report"; }
+    const call = (task, abort) => fetch(served.url, { method: "POST", signal: abort, headers: { Authorization: "Bearer " + served.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "run_subagent", arguments: { task } } }) })
+      .then(r => r.json()).then(r => r.result.content[0].text, () => "gave up");
+    // Four fill the slots; eight more wait and are given up before a slot frees.
+    const running = [0, 1, 2, 3].map(i => call("t" + i));
+    const waiting = Array.from({ length: 8 }, (_, i) => { const giveUp = new AbortController(); setTimeout(() => giveUp.abort(), 5); return call("w" + i, giveUp.signal); });
+    reports.push(...await Promise.all([...running, ...waiting]));
+    reports.push(await call("after"));
+    return "done";
+  }, "s", input, toolset(["web_search"]));
+  assert.match(reports.at(-1), /child report/, "the later sub-agent still runs: 4 of 12 used");
 });

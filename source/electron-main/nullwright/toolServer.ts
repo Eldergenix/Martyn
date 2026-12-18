@@ -85,9 +85,10 @@ export async function serveTools(tools: ToolSpec[], call: ServeCall): Promise<Se
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
         res.flushHeaders();
         const timer = setInterval(() => res.write(": keep-alive\n\n"), keepAlive.ms);
+        res.on("close", () => clearInterval(timer));
         try {
           const reply = await answer(single, controller.signal);
-          if (!res.writableEnded) res.end("event: message\ndata: " + JSON.stringify(reply) + "\n\n");
+          if (!res.writableEnded && !res.destroyed) res.end("event: message\ndata: " + JSON.stringify(reply) + "\n\n");
         } finally { clearInterval(timer); }
         return;
       }

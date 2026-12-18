@@ -12,7 +12,7 @@ import { cliAgent, type CliInput, type CliProcess } from "./cliAgent.js";
 import { ProviderError, withRetries } from "./harness.js";
 
 /** CLI failures a later attempt can get past: rate limits, overloaded or failing servers and dropped connections. */
-const transientCli = /\b(overloaded(_error)?|rate[ _-]?limit(ed)?|too many requests|429|529|503|502|500|504|internal server error|bad gateway|service unavailable|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network error|stream disconnected)\b/i;
+const transientCli = /\b(overloaded(_error)?|rate[ _-]?limit(ed)?|too many requests|internal server error|bad gateway|service unavailable|gateway timeout|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network error|stream disconnected)\b|(?:\bstatus|\bHTTP|API Error)\s*:?\s*(?:429|500|502|503|504|529)\b/i;
 /** Plan and usage limits last hours. They are not retried. */
 const planLimit = /usage limit|plan limit|quota|billing/i;
 
@@ -31,7 +31,8 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
                    extraEnv: Record<string, string> = {}, slow = false, onText?: (delta: string) => void,
                    onEstimate?: (usd: number) => void, timeoutMs?: number) {
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const name of ["ANTHROPIC_API_KEY",
+  // NOTHOLY_API_KEY too: a development launch can supply it, and the CLIs reach NotHoly only through Martyn.
+  for (const name of ["ANTHROPIC_API_KEY", "NOTHOLY_API_KEY",
     "OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY", "CLAUDECODE", "CLAUDE_CODE_USE_BEDROCK",
     "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "ELECTRON_RUN_AS_NODE"]) delete env[name];
   if (provider !== "claude") {
@@ -156,6 +157,8 @@ async function localCatalog(provider: Local) {
 }
 
 export async function subscription(provider: Local): Promise<Connection> {
+  // A refresh asks again whether Claude Code has restricted mode, so an upgraded CLI gets its tools.
+  if (provider === "claude") restrictedSupport.clear();
   const login = provider === "claude" ? "claude auth login" : "codex login";
   try {
     await checkLogin(provider);
