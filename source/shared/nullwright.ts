@@ -99,6 +99,8 @@ import type { AgentControlBridge } from './agentControl.js';
 export type ChatFolder = {
   id: string; name: string; path: string;
   branches: string[]; current?: string; issue?: string;
+  /** Whether agents may work here: the folder was chosen with that disclosure and is still in place. */
+  agents: boolean;
 };
 export type BranchSource = { scope: string; folderId: string; branch: string };
 
@@ -150,7 +152,9 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
     /** The chat's project or thread ("project-<id>" or "thread-<id>"): its folder is where the agent works. */
     scope?: string,
     /** The chat's permission mode: Manual asks before edits, Accept edits doesn't, Plan only reads. */
-    permission?: "Manual" | "Accept edits" | "Plan"): Promise<string>;
+    permission?: "Manual" | "Accept edits" | "Plan",
+    /** The conversation's id, which keeps what its replies have read when it moves to another project. */
+    thread?: string): Promise<string>;
   cancelChat(requestId: string): Promise<void>;
   /** Tool rounds saved by a failed or stopped reply on this model, which a resume can reuse. */
   toolProgress(requestId: string, model: string): Promise<number>;

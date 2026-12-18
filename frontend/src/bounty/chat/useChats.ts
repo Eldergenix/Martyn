@@ -297,7 +297,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
           // The chat's folder, chosen in the composer's project menu, is where the agent works.
           const scope = next.projectId ? "project-" + next.projectId : "thread-" + next.id;
           const response = await bridge.chat(turn.id, model.id, lines, notes, effort, write, recordCost,
-            options.kind === "Research" ? "journal" : undefined, scope, options.permission);
+            options.kind === "Research" ? "journal" : undefined, scope, options.permission, next.id);
           await finish(next.id, turn.id, { status: "answered", response, costs });
           return response;
         });

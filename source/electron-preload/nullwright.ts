@@ -74,7 +74,7 @@ export function exposeNullwright() {
     sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
     disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
     refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
-    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission) => {
+    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread) => {
       const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
         if (requestId === id) onText?.(delta);
       };
@@ -83,7 +83,7 @@ export function exposeNullwright() {
       };
       if (onText) ipcRenderer.on("nullwright:replyText", receive);
       if (onCost) ipcRenderer.on("nullwright:replyCost", record);
-      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission); }
+      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission, thread); }
       finally {
         if (onText) ipcRenderer.removeListener("nullwright:replyText", receive);
         if (onCost) ipcRenderer.removeListener("nullwright:replyCost", record);

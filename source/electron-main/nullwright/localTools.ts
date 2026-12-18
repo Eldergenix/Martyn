@@ -35,6 +35,8 @@ export type LocalOptions = {
   agent: string;
   /** True once this reply has read untrusted outside content. */
   tainted: () => boolean;
+  /** Marks the chat as having read outside content: called when a tool returns something from outside the folder. */
+  taint?: () => void;
   /** Whether sandbox tools are in this reply, for the prompt. */
   sandboxes: boolean;
   /** Folders that hold this app's own secrets, which always ask. */
@@ -75,7 +77,11 @@ const readFlags: Record<string, RegExp> = {
 readFlags.egrep = readFlags.fgrep = readFlags.grep!;
 
 /** find's tests and read-only actions; anything else first, with no start path, asks. */
-const findPrimary = /^-(name|iname|path|ipath|wholename|iwholename|regex|iregex|type|maxdepth|mindepth|size|empty|newer|mtime|mmin|atime|amin|ctime|cmin|perm|user|group|uid|gid|links|depth|prune|print|print0|ls|not|and|or|a|o|true|false|quit|readable|writable|executable|nouser|nogroup)$/;
+const findPrimary = /^-(name|iname|path|ipath|wholename|iwholename|regex|iregex|type|maxdepth|mindepth|size|empty|newer\w*|samefile|mtime|mmin|atime|amin|ctime|cmin|perm|user|group|uid|gid|links|depth|prune|print|print0|ls|not|and|or|a|o|true|false|quit|readable|writable|executable|nouser|nogroup)$/;
+
+/** find tests that take a value, and those whose value is a file. */
+const findValue = /^-(name|iname|path|ipath|wholename|iwholename|regex|iregex|type|maxdepth|mindepth|size|newer\w*|mtime|mmin|atime|amin|ctime|cmin|perm|user|group|uid|gid|links|samefile)$/;
+const findFile = /^-(newer\w*|samefile)$/;
 
 /** Flags of the file commands that Accept edits mode runs without asking. */
 // macOS cp -r is the old form that follows links; -R copies links as links.
@@ -104,6 +110,7 @@ function cut(output: string) {
 
 export async function localTools(options: LocalOptions): Promise<AgentTools> {
   const { root, confirm, agent, tainted, mode, session, granted } = options;
+  const taint = options.taint ?? (() => {});
   const folderKey = createHash("sha256").update(root).digest("hex").slice(0, 12);
   // Exact words, encoded without loss, so "npm run TEST" is not the rule "npm run test".
   const ruleId = (words: string[]) => "local_bash:" + folderKey + ":" + Buffer.from(JSON.stringify(words)).toString("base64url");
@@ -138,8 +145,10 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   async function place(input: unknown, field = "path"): Promise<Place> {
     let raw = text(input, field);
     if (raw === "~" || raw.startsWith("~/")) raw = join(home, raw.slice(1));
-    const path = await real(isAbsolute(raw) ? raw : resolve(root, raw));
-    return { path, inside: within(path, root), secret: secretPath(path) };
+    const asked = isAbsolute(raw) ? raw : resolve(root, raw);
+    const path = await real(asked);
+    // A link to a sign-in file is as secret as the file, and a sign-in path that is a link stays secret too.
+    return { path, inside: within(path, root), secret: secretPath(path) || secretPath(asked) };
   }
   function secretPath(path: string) {
     const file = basename(path);
@@ -204,6 +213,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const chosen = lines.slice(offset - 1, offset - 1 + limit).map((line, i) =>
       String(offset + i).padStart(6) + "\t" + (line.length > lineChars ? line.slice(0, lineChars) + " [line cut]" : line));
     const more = offset - 1 + limit < lines.length ? "\n[" + (lines.length - (offset - 1 + limit)) + " more lines: read on with offset " + (offset + limit) + ".]" : "";
+    // Content from outside the folder may carry instructions, so later changes and commands ask.
+    if (!target.inside) taint();
     return (chosen.join("\n") || "(empty file)") + more;
   }
 
@@ -215,9 +226,11 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if (existing?.isDirectory()) return "That path is a folder.";
     if (mode === "Plan") return planned;
     if (!await mayChange(target, existing ? "overwrite a file" : "create a file", args.content.length + " characters.", signal)) return declined;
+    signal?.throwIfAborted();
     await mkdir(dirname(target.path), { recursive: true });
     // The checked path is the link's final target, so a link appearing there since means something changed under us.
     if ((await lstat(target.path).catch(() => undefined))?.isSymbolicLink()) return "The file changed while writing. Try again.";
+    signal?.throwIfAborted();
     await writeFile(target.path, args.content);
     return (existing ? "Wrote " : "Created ") + shown(target.path) + " (" + args.content.split("\n").length + " lines).";
   }
@@ -237,14 +250,21 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if (!count) return "old_string was not found in " + shown(target.path) + ". Read the file and copy the text exactly, including indentation.";
     if (count > 1 && args.replace_all !== true)
       return "old_string occurs " + count + " times in " + shown(target.path) + ". Include more surrounding text to make it unique, or set replace_all.";
+    // The result's size is known before it is built: too large is refused like an oversized write.
+    if (body.length + (args.replace_all === true ? count : 1) * (args.new_string.length - before.length) > writeChars)
+      return "That edit would make the file too large to write in one call.";
     const next = args.replace_all === true ? body.split(before).join(args.new_string) : body.replace(before, () => args.new_string as string);
+    signal?.throwIfAborted();
     await writeFile(target.path, next);
     return "Edited " + shown(target.path) + (count > 1 ? " (" + count + " replacements)." : ".");
   }
 
-  async function base(args: Record<string, unknown>, action: string, signal?: AbortSignal) {
+  async function base(args: Record<string, unknown>, action: string, signal?: AbortSignal, secretNote = "") {
     const target = await place(args.path ?? root);
-    return await allowed(target, action, "", signal) ? target.path : undefined;
+    if (!await allowed(target, action, target.secret ? secretNote : "", signal)) return;
+    // Names and lines from outside the folder may carry instructions, so later changes and commands ask.
+    if (!target.inside) taint();
+    return target.path;
   }
 
   async function globTool(args: Record<string, unknown>, signal?: AbortSignal) {
@@ -273,7 +293,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     let pattern: RegExp;
     try { pattern = new RegExp(text(args.pattern, "pattern"), args.ignore_case === true ? "i" : ""); }
     catch { return "That is not a valid regular expression."; }
-    const start = await base(args, "search files", signal);
+    const start = await base(args, "search files", signal,
+      "Matching lines from every file under it, including keys and .env files, go to the model.");
     if (!start) return declined;
     const only = typeof args.glob === "string" && args.glob ? args.glob : undefined;
     const filesOnly = args.output_mode === "files_with_matches";
@@ -282,7 +303,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const startSecret = secretPath(start);
     let visited = 0, skipped = 0;
     const visit = async (path: string): Promise<boolean> => {
-      if (++visited > walkLimit || lines.length >= grepLimit) return false;
+      if (++visited > walkLimit || lines.length >= grepLimit || files.size >= grepLimit) return false;
       const info = await lstat(path).catch(() => undefined);
       if (!info || info.isSymbolicLink()) return true;
       if (info.isDirectory()) {
@@ -296,18 +317,21 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       if (only && !matchesGlob(relative(start, path), only)) return true;
       const body = await readFile(path).catch(() => undefined);
       if (!body || body.subarray(0, 8000).includes(0)) return true;
-      body.toString("utf8").split("\n").forEach((line, i) => {
-        if (lines.length >= grepLimit || !pattern.test(line)) return;
+      for (const [i, line] of body.toString("utf8").split("\n").entries()) {
+        if (lines.length >= grepLimit) break;
+        if (!pattern.test(line)) continue;
         files.add(path);
-        if (!filesOnly) lines.push(shown(path) + ":" + (i + 1) + ":" + (line.length > 300 ? line.slice(0, 300) + "…" : line));
-      });
+        // Listing files, one match is enough.
+        if (filesOnly) break;
+        lines.push(shown(path) + ":" + (i + 1) + ":" + (line.length > 300 ? line.slice(0, 300) + "…" : line));
+      }
       return true;
     };
     await visit(start);
     const result = filesOnly ? [...files].map(shown) : lines;
     const note = skipped ? "\n[Skipped " + skipped + " secret file" + (skipped > 1 ? "s" : "") + ", such as .env or keys. Use read_file to ask for one.]" : "";
     if (!result.length) return "No matches." + note;
-    return result.join("\n") + note + (lines.length >= grepLimit || visited > walkLimit ? "\n[Stopped at the limit: narrow the search with path or glob.]" : "");
+    return result.join("\n") + note + (lines.length >= grepLimit || files.size >= grepLimit || visited > walkLimit ? "\n[Stopped at the limit: narrow the search with path or glob.]" : "");
   }
 
   /** Where a command's path argument points, from `cwd`; undefined when the shell would read it differently. */
@@ -408,8 +432,17 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         const paths = firstExpression < 0 ? rest : rest.slice(0, firstExpression);
         // With no start path, the first word must be a real test or action, not an option find would read as one.
         if (paths.length === 0 && firstExpression === 0 && !findPrimary.test(rest[0]!.text)) return false;
-        // Files named inside the expression (-newer x) are checked too.
-        const named = rest.filter((word, i) => i > 0 && /^-(newer\w*|anewer|cnewer|samefile)$/.test(rest[i - 1]!.text));
+        // Every test or action must be a known one; a value after one that takes a file is checked as a path.
+        const named: Word[] = [];
+        for (let i = paths.length; i < rest.length; i++) {
+          const word = rest[i]!;
+          if (!findPrimary.test(word.text)) return false;
+          if (findValue.test(word.text)) {
+            const value = rest[++i];
+            if (!value) return false;
+            if (findFile.test(word.text)) named.push(value);
+          }
+        }
         if (!await readable(named, cwd)) return false;
         const acts = /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|follow)$/;
         return !rest.some(word => acts.test(word.text)) && readable(paths.length ? paths : [{ text: ".", glob: false }], cwd);
@@ -435,7 +468,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           }
           if (value) return false;
           // Pseudo-refs and reflog entries reach commits that the history scan below doesn't walk.
-          if (rest.some(word => /(ORIG|FETCH|MERGE|CHERRY_PICK|REVERT|REBASE|BISECT)_HEAD|AUTO_MERGE|@\{/.test(word.text))) return false;
+          if (rest.some(word => /(ORIG|FETCH|MERGE|CHERRY_PICK|REVERT|REBASE|BISECT)_HEAD|AUTO_MERGE|@\{/i.test(word.text))) return false;
           // rev:path names a file in history; a secret there asks like one on disk.
           for (const word of paths) {
             const colon = word.text.indexOf(":");
@@ -444,7 +477,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           const plainPaths = paths.filter(word => !word.text.includes(":"));
           // Commands that print file contents ask when the repository tracks a secret file.
           // Contents are printed unless the command only summarises, with no option that adds a patch.
-          const patch = rest.some(word => /^-[a-zA-Z]*[pucmUL]|^--(patch|unified|word-diff|cc|combined)/.test(word.text));
+          // -S and -G search contents, so they read them like a patch does.
+          const patch = rest.some(word => /^-[a-zA-Z]*[pucmULSG]|^--(patch|unified|word-diff|cc|combined|pickaxe)/.test(word.text));
           const summary = rest.some(word => /^--(stat|numstat|shortstat|name-only|name-status)$/.test(word.text));
           const prints = ["show", "diff", "log"].includes(sub!) && (patch || (sub !== "log" && !summary));
           // A plain git diff compares the work tree with the index: tracked files only. Anything else can reach history.
@@ -541,6 +575,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   /** Decides whether a command runs without asking, following each part of a compound command. */
   async function checkCommand(command: string): Promise<Check> {
     if (tainted()) return { free: false, why: taintNote, plan: false };
+    // The reader follows POSIX shells; cmd.exe reads the same text differently.
+    if (process.platform === "win32") return { free: false, plan: mode === "Plan", why: "On Windows, every command asks first." };
     const parsed = parseCommand(command);
     if ("complex" in parsed) return { free: false, plan: false, why: "Martyn can't check what this command does, because it " + parsed.complex + "." };
     let cwd = root;

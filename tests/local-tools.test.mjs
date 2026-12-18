@@ -30,10 +30,11 @@ async function setup(t, { answer = true, tainted = () => false, privateDirs = []
 
 test("Inside the chat's folder, files are read, written, edited, listed and searched without asking", async t => {
   const { root, asked, call } = await setup(t);
-  assert.match(await call("write_file", { path: "src/app.py", content: "def main():\n    return 1\n" }), /^Created src\/app\.py/);
+  const app = join("src", "app.py");
+  assert.ok((await call("write_file", { path: "src/app.py", content: "def main():\n    return 1\n" })).startsWith("Created " + app));
   assert.equal(await call("read_file", { path: "src/app.py" }), "     1\tdef main():\n     2\t    return 1\n     3\t");
   assert.match(await call("read_file", { path: "src/app.py", offset: 2, limit: 1 }), /^     2\t    return 1\n\[1 more lines: read on with offset 3\.\]$/);
-  assert.equal(await call("edit_file", { path: "src/app.py", old_string: "return 1", new_string: "return 2" }), "Edited src/app.py.");
+  assert.equal(await call("edit_file", { path: "src/app.py", old_string: "return 1", new_string: "return 2" }), "Edited " + app + ".");
   assert.equal(await readFile(join(root, "src/app.py"), "utf8"), "def main():\n    return 2\n");
   await writeFile(join(root, "twice.txt"), "a a");
   assert.match(await call("edit_file", { path: "twice.txt", old_string: "a", new_string: "b" }), /occurs 2 times/);
@@ -41,8 +42,8 @@ test("Inside the chat's folder, files are read, written, edited, listed and sear
   assert.match(await call("edit_file", { path: "twice.txt", old_string: "zzz", new_string: "b" }), /not found/);
   await mkdir(join(root, "node_modules/pkg"), { recursive: true });
   await writeFile(join(root, "node_modules/pkg/index.py"), "def main(): pass\n");
-  assert.equal(await call("glob", { pattern: "**/*.py" }), "src/app.py");
-  assert.equal(await call("grep", { pattern: "def \\w+" }), "src/app.py:1:def main():");
+  assert.equal(await call("glob", { pattern: "**/*.py" }), app);
+  assert.equal(await call("grep", { pattern: "def \\w+" }), app + ":1:def main():");
   assert.equal(await call("grep", { pattern: "B", ignore_case: true, glob: "*.txt", output_mode: "files_with_matches" }), "twice.txt");
   assert.deepEqual(asked, []);
 });
@@ -111,8 +112,14 @@ test("bash runs in the folder without the app's own keys, and reports the exit c
 test("bash stops on timeout and on stop, with what it started", posix, async t => {
   const { root, call } = await setup(t);
   const started = Date.now();
-  assert.match(await call("bash", { command: "echo begin; sleep 30 & sleep 30", timeout_ms: 1000 }), /^begin\n\[the command timed out after 1 seconds\]$/);
+  // The background job writes its pid; after the timeout it must be gone, not just the shell.
+  assert.match(await call("bash", { command: "echo begin; sleep 30 & echo $! > job.pid; sleep 30", timeout_ms: 1000 }),
+    /^begin\n\[the command timed out after 1 seconds\]$/);
   assert.ok(Date.now() - started < 10000);
+  const job = Number(await readFile(join(root, "job.pid"), "utf8"));
+  const alive = () => { try { process.kill(job, 0); return true; } catch { return false; } };
+  for (let i = 0; i < 50 && alive(); i++) await new Promise(done => setTimeout(done, 100));
+  assert.equal(alive(), false, "the background job was stopped too");
   const stop = new AbortController();
   setTimeout(() => stop.abort(), 300);
   assert.match(await call("bash", { command: "sleep 30; touch " + join(root, "late") }, stop.signal), /\[the command stopped\]$/);
@@ -551,4 +558,66 @@ test("A repository above the folder doesn't show its other files without asking"
     assert.match(await call("bash", { command }), /declined/, command);
   assert.doesNotMatch(await call("bash", { command: "git status --short" }), /declined/);
   assert.equal(asked.length, 4);
+});
+
+test("Taint follows the conversation, comes from outside reads, and is seen live; old folder links give no tools", posix, async t => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), "martyn-taint-")));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const userData = join(base, "user-data"), project = join(base, "project");
+  await mkdir(userData); await mkdir(project); await writeFile(join(base, "notes.txt"), "outside notes");
+  const folders = chatFolders(userData, async () => project);
+  const first = "thread-" + crypto.randomUUID(), moved = "project-" + crypto.randomUUID(), old = "thread-" + crypto.randomUUID();
+  for (const scope of [first, moved]) await folders.folder(scope, "choose");
+  // Linked before agents could work in folders: branch browsing only.
+  await writeFile(join(userData, "chat-folders", old + ".json"), JSON.stringify({ id: crypto.randomUUID(), path: project }));
+  assert.equal((await folders.folder(old)).agents, false);
+  assert.equal(await folders.path(old), undefined);
+  const asked = [];
+  // Reads outside are allowed; every change is declined, so a question means it wasn't free.
+  const confirm = async approval => { asked.push(approval.message); return /read a file/.test(approval.message); };
+  const scripts = new Map();
+  let release, hold = new Promise(done => { release = done; });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.endsWith("/models")) return Response.json({ object: "list", data: [{ id: "hinoki-offensive", object: "model" }] });
+    const body = JSON.parse(options.body);
+    const prompt = body.messages.findLast(message => message.role === "user").content;
+    const done = body.messages.filter(message => message.role === "tool").length;
+    if (prompt === "late" && done === 0) await hold;
+    const step = scripts.get(prompt)?.[done];
+    const choice = step && body.tools
+      ? { message: { role: "assistant", content: null, tool_calls: [{ id: "c" + done, type: "function",
+          function: { name: step.name, arguments: JSON.stringify(step.arguments) } }] }, finish_reason: "tool_calls" }
+      : { message: { role: "assistant", content: "Done." }, finish_reason: "stop" };
+    return Response.json({ choices: [choice] });
+  });
+  const sealed = { isEncryptionAvailable: () => true, encryptString: v => Buffer.from(v), decryptString: b => b.toString() };
+  const session = { edits: false };
+  const store = new Providers(join(base, "store"), sealed, { hinoki: "hnk_dev" }, undefined, {
+    confirm, pickFile: async () => undefined,
+    async localTools(scope, agent, tainted, sandboxes, mode, taint) {
+      const root = await folders.path(scope);
+      return root ? localTools({ root, confirm, agent, tainted, taint, sandboxes, mode, session, granted: () => false, privateDirs: [userData] }) : undefined;
+    },
+  });
+  await store.refresh("hinoki");
+  const model = "hinoki:hinoki-offensive";
+  const say = (prompt, scope, thread) => store.chat(crypto.randomUUID(), model, [{ role: "user", content: prompt }], "", undefined,
+    undefined, undefined, undefined, scope, "Accept edits", thread);
+  const conversation = crypto.randomUUID(), other = crypto.randomUUID();
+  scripts.set("read", [{ name: "read_file", arguments: { path: join(base, "notes.txt") } }, { name: "write_file", arguments: { path: "a.txt", content: "a" } }]);
+  scripts.set("late", [{ name: "write_file", arguments: { path: "b.txt", content: "b" } }]);
+  scripts.set("again", [{ name: "write_file", arguments: { path: "c.txt", content: "c" } }]);
+  scripts.set("fresh", [{ name: "write_file", arguments: { path: "d.txt", content: "d" } }]);
+  // A reply in the same conversation starts first and waits; the other reads outside content and finishes.
+  const late = say("late", first, conversation);
+  await new Promise(done => setTimeout(done, 50));
+  assert.equal(await say("read", first, conversation), "Done.");
+  release();
+  assert.equal(await late, "Done.");
+  // The conversation moves to a project: still tainted. Another conversation in that project is not.
+  assert.equal(await say("again", moved, conversation), "Done.");
+  assert.equal(await say("fresh", moved, other), "Done.");
+  assert.deepEqual((await readdir(project)).sort(), ["d.txt"]);
+  assert.equal(asked.filter(message => /read a file/.test(message)).length, 1);
+  assert.equal(asked.filter(message => /create a file/.test(message)).length, 3, "a.txt, b.txt and c.txt each asked");
 });

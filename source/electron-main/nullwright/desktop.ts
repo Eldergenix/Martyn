@@ -316,12 +316,21 @@ export function startNullwright(dist: string) {
     const folders = chatFolders(app.getPath("userData"), async () => {
       const owner = win;
       if (!owner || owner.isDestroyed()) return;
+      const disclosure = "Agents in this chat can read files in this folder and run read-only commands in it without asking. " +
+        "Edits and other commands ask first, as set by the chat's mode. Anything outside it always asks.";
       const result = await dialog.showOpenDialog(owner, {
-        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
-        message: "Agents in this chat can read files in this folder without asking. Edits and commands ask first, " +
-          "as set by the chat's mode. Anything outside it always asks.",
+        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder", message: disclosure,
       });
-      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
+      if (result.canceled || owner !== win || owner.isDestroyed()) return;
+      // Only macOS shows the chooser's message, so elsewhere the user agrees to it here.
+      if (process.platform !== "darwin") {
+        const { response } = await dialog.showMessageBox(owner, {
+          type: "question", message: "Let agents work in " + result.filePaths[0] + "?", detail: disclosure,
+          buttons: ["Cancel", "Let agents work here"], defaultId: 1, cancelId: 0, noLink: true,
+        });
+        if (response !== 1 || owner !== win || owner.isDestroyed()) return;
+      }
+      return result.filePaths[0];
     });
     const store = new Providers(app.getPath("userData"), safeStorage,
       // Unpackaged builds only. Release builds never read developer keys.
@@ -339,13 +348,13 @@ export function startNullwright(dist: string) {
         await artexAgentTools(artex),
       ]), {
         // Files and a shell in the chat's own folder.
-        async localTools(scope, agent, tainted, sandboxes, mode) {
+        async localTools(scope, agent, tainted, sandboxes, mode, taint) {
           const root = await folders.path(scope);
           if (!root) return;
           // "Allow edits this session" lasts for the folder until Martyn quits.
           let session = folderSessions.get(root);
           if (!session) folderSessions.set(root, session = { edits: false });
-          return localTools({ root, confirm: confirmAgent, agent, tainted, sandboxes, mode, session, privateDirs: [app.getPath("userData")],
+          return localTools({ root, confirm: confirmAgent, agent, tainted, taint, sandboxes, mode, session, privateDirs: [app.getPath("userData")],
             granted: id => grants.allows({ message: "", detail: "", label: "", scope: { id, title: "" } }) });
         },
         // NotHoly's port scan, file analysis and skill run ask before every call.
@@ -502,7 +511,7 @@ export function startNullwright(dist: string) {
     handle("refresh", store.refresh.bind(store));
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode) => {
+    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string) => {
       const owner = win;
       const emit = (name: string, value: unknown) => {
         if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
@@ -510,7 +519,7 @@ export function startNullwright(dist: string) {
       };
       return store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
-        meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope, permission);
+        meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope, permission, thread);
     });
     handle("stop", store.stop.bind(store));
     handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));
