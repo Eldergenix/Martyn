@@ -393,7 +393,8 @@ test("Read-only commands in the folder run without asking; anything else asks", 
     "mkdir -p d/e; cd d/e | cat ../../../outside/x", "cd d/e; cat ../../../outside/x", "cd missing || cat ../outside/x",
     "cd d && true & cat ../outside/x", "mkdir -p d && cd d | cat ../../outside/x", "git diff --out=x", "git diff --no-ind /a /b",
     "git log -- -x " + join(outside, "x"), "git log --format=x --output-directory=/tmp", "grep --rec KEY .", "diff --to-file=.. a.txt",
-    "wc --files0-from=list", "git status --unknown"]) {
+    "wc --files0-from=list", "git status --unknown", "git log -S -- --output=/tmp/x", "git log -n --output=x", "grep -e -- --file=x a.txt",
+    "cat -- -n", "git log -O" + join(outside, "x"), "head -c5 -- " + join(outside, "x")]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
   assert.equal(await readFile(join(root, "a.txt"), "utf8"), "foo\n");

@@ -55,7 +55,7 @@ const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.
 const toolSecrets = [/\/\.codex\/auth\.json$/i, /\/(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i, /\/containers\/auth\.json$/i, /\/\.docker\/config\.json$/i];
 
 /** Options of git's read-only commands that run without asking: exact names, or a name with a value. */
-const gitFlag = new RegExp("^(-[sbuzcmonepwSGLU]+\\d*|-\\d+|--(short|branch|porcelain|long|stat|numstat|shortstat|name-only|name-status|cached|staged|" +
+const gitFlag = new RegExp("^(-[sbuzcmnepwSGLU]+\\d*|-\\d+|--(short|branch|porcelain|long|stat|numstat|shortstat|name-only|name-status|cached|staged|" +
   "summary|patch|no-patch|oneline|graph|decorate|no-decorate|all|reverse|no-merges|merges|first-parent|abbrev-commit|no-color|" +
   "ignore-all-space|ignore-space-change|word-diff|tags|always|dirty|others|modified|exclude-standard|show-toplevel|abbrev-ref|" +
   "git-dir|is-inside-work-tree|verify|summary|numbered|email|follow|root|full-name)" +
@@ -331,6 +331,10 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const flags = args.filter((word, i) => (end < 0 || i < end) && word.text.startsWith("-") && word.text !== "-" && word.text !== "--");
     const operands = args.filter((word, i) => !flags.includes(word) && i !== end);
     if (flags.some(word => word.glob)) return false;
+    // An option can take -- as its value (grep -e -- --file=x), so a later word that looks like an option may be one.
+    if (operands.some(word => word.text.startsWith("-") && word.text !== "-")) return false;
+    // A path inside an option, as in --file=/etc/x or -f/etc/x, isn't followed.
+    if (program !== "git" && flags.some(word => /[/~]/.test(word.text))) return false;
     // The value of an option such as --file=x or --to-file=.. is checked as a path.
     const values = flags.filter(word => word.text.startsWith("--") && word.text.includes("="))
       .map(word => ({ text: word.text.slice(word.text.indexOf("=") + 1), glob: false }));
@@ -384,15 +388,19 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         if (["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"].includes(sub ?? "")) {
           // Only known read-only options; everything else, including after --, is a path in the folder. Outside a
           // repository git diff compares any two files, so that matters.
-          let ended = false;
+          let ended = false, value = false;
           const paths: Word[] = [];
           for (const word of rest) {
             if (word.glob) return false;
+            // A value of -n, -S, -G, -L or -U written apart; it must not be something git could read as an option.
+            if (value) { value = false; if (word.text.startsWith("-")) return false; continue; }
+            if (word.text.startsWith("-") && ended) return false;
             if (ended || !word.text.startsWith("-")) paths.push(word);
             else if (word.text === "--") ended = true;
             else if (!gitFlag.test(word.text)) return false;
+            else if (/^-[A-Za-z]*[nSGLU]$/.test(word.text)) value = true;
           }
-          return readable(paths, cwd);
+          return !value && readable(paths, cwd);
         }
         const listing: Record<string, string[]> = { branch: ["-a", "-r", "-v", "-vv", "--list", "--all", "--remotes", "--show-current"],
           tag: ["-l", "--list"], remote: ["-v"] };
