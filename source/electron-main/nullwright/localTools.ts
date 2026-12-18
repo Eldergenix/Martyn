@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { glob, lstat, mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import { glob, lstat, mkdir, readFile, readdir, readlink, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { AgentTools, Confirm } from "./agentTools.js";
@@ -35,7 +35,7 @@ const skipDirs = new Set([".git", "node_modules", ".hg", ".svn", "__pycache__", 
 
 /** Names that hold secrets, anywhere in a path. */
 const secretDirs = new Set([".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", "Keychains", ".gcloud"]);
-const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|keystore|jks)|credentials(\.json)?|secrets?\.(json|ya?ml|toml))$/i;
+const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|keystore|jks)|\.?credentials(\.json)?|secrets?\.(json|ya?ml|toml)|auth\.json|hosts\.ya?ml)$/i;
 
 /** Templates of .env files hold no secrets. */
 const exampleEnv = /^\.env\.(example|sample|template|dist|defaults)$/i;
@@ -58,12 +58,16 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   const within = (path: string, dir: string) => path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
 
   /** Where a path really points, following links, for a file that may not exist yet. */
-  async function real(path: string): Promise<string> {
+  async function real(path: string, depth = 0): Promise<string> {
+    if (depth > 40) throw new Error("Too many links.");
     try { return await realpath(path); }
     catch (error) {
       const parent = dirname(path);
       if ((error as NodeJS.ErrnoException).code !== "ENOENT" || parent === path) throw error;
-      return join(await real(parent), basename(path));
+      // A link to a file that doesn't exist yet: writing would create its target, so that is where it points.
+      const info = await lstat(path).catch(() => undefined);
+      if (info?.isSymbolicLink()) return real(resolve(dirname(path), await readlink(path)), depth + 1);
+      return join(await real(parent, depth + 1), basename(path));
     }
   }
 
@@ -72,28 +76,38 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     let raw = text(input, field);
     if (raw === "~" || raw.startsWith("~/")) raw = join(home, raw.slice(1));
     const path = await real(isAbsolute(raw) ? raw : resolve(root, raw));
-    const names = path.split(sep);
+    return { path, inside: within(path, root), secret: secretPath(path) };
+  }
+  function secretPath(path: string) {
     const file = basename(path);
-    const secret = names.some(name => secretDirs.has(name)) || (secretFile.test(file) && !exampleEnv.test(file)) ||
+    return path.split(sep).some(name => secretDirs.has(name)) || (secretFile.test(file) && !exampleEnv.test(file)) ||
       privateDirs.some(dir => within(path, dir));
-    return { path, inside: within(path, root), secret };
   }
 
-  /** Inside the folder and not a secret: free. Otherwise the user decides, each time. */
-  async function allowed(target: Place, action: string, detail: string) {
-    if (target.inside && !target.secret) return true;
-    const why = target.secret ? "It may hold secrets." : "It's outside this chat's folder, " + root + ".";
-    return confirm({ message: agent + " wants to " + action, detail: target.path + "\n\n" + why + (detail ? "\n\n" + detail : ""),
+  /**
+   * Inside the folder and not a secret: free. Otherwise the user decides, each time. Once the chat has read outside
+   * content, changes ask too: a planted git hook or test script would otherwise run at the next harmless-looking command.
+   */
+  async function allowed(target: Place, action: string, detail: string, signal: AbortSignal | undefined, change = false) {
+    const suspect = change && tainted();
+    if (target.inside && !target.secret && !suspect) return true;
+    const why = target.secret ? "It may hold secrets." : !target.inside ? "It's outside this chat's folder, " + root + "."
+      : "This chat has read outside content, such as a web page or tool output, so changes ask first.";
+    const answer = await confirm({ message: agent + " wants to " + action, detail: target.path + "\n\n" + why + (detail ? "\n\n" + detail : ""),
       label: "Allow" });
+    // A reply stopped while the question was open must not act on the answer.
+    signal?.throwIfAborted();
+    return answer;
   }
   const declined = "The user declined. Don't retry this; continue without it or ask the user.";
   const shown = (path: string) => within(path, root) ? relative(root, path) || "." : path;
 
-  async function readTool(args: Record<string, unknown>) {
+  async function readTool(args: Record<string, unknown>, signal?: AbortSignal) {
     const target = await place(args.path);
-    if (!await allowed(target, "read a file", "")) return declined;
+    if (!await allowed(target, "read a file", "", signal)) return declined;
     const info = await stat(target.path);
     if (info.isDirectory()) return "That is a folder. Use glob to list it.";
+    if (!info.isFile()) return "That is not a regular file.";
     if (info.size > fileBytes) return "The file is " + info.size + " bytes, too large to read. Use grep, or bash with head or sed.";
     const body = await readFile(target.path);
     if (body.subarray(0, 8000).includes(0)) return "That is a binary file (" + info.size + " bytes).";
@@ -106,51 +120,56 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     return (chosen.join("\n") || "(empty file)") + more;
   }
 
-  async function writeTool(args: Record<string, unknown>) {
+  async function writeTool(args: Record<string, unknown>, signal?: AbortSignal) {
     const target = await place(args.path);
     if (typeof args.content !== "string") return "Give content as text.";
     if (args.content.length > writeChars) return "That content is too large to write in one call.";
     const existing = await lstat(target.path).then(info => info, () => undefined);
     if (existing?.isDirectory()) return "That path is a folder.";
-    if (!await allowed(target, existing ? "overwrite a file" : "create a file", args.content.length + " characters.")) return declined;
+    if (!await allowed(target, existing ? "overwrite a file" : "create a file", args.content.length + " characters.", signal, true)) return declined;
     await mkdir(dirname(target.path), { recursive: true });
+    // The checked path is the link's final target, so a link appearing there since means something changed under us.
+    if ((await lstat(target.path).catch(() => undefined))?.isSymbolicLink()) return "The file changed while writing. Try again.";
     await writeFile(target.path, args.content);
     return (existing ? "Wrote " : "Created ") + shown(target.path) + " (" + args.content.split("\n").length + " lines).";
   }
 
-  async function editTool(args: Record<string, unknown>) {
+  async function editTool(args: Record<string, unknown>, signal?: AbortSignal) {
     const target = await place(args.path);
     const before = text(args.old_string, "old_string");
     if (typeof args.new_string !== "string") return "Give new_string as text.";
     if (before === args.new_string) return "old_string and new_string are the same.";
+    // Asked before the file is read, so a refusal says nothing about its content.
+    const preview = "Replace:\n" + before.slice(0, 600) + "\n\nWith:\n" + args.new_string.slice(0, 600);
+    if (!await allowed(target, "edit a file", preview, signal, true)) return declined;
     let body: string;
     try { body = await readFile(target.path, "utf8"); } catch { return "No such file: " + shown(target.path) + ". Use write_file to create it."; }
     const count = body.split(before).length - 1;
     if (!count) return "old_string was not found in " + shown(target.path) + ". Read the file and copy the text exactly, including indentation.";
     if (count > 1 && args.replace_all !== true)
       return "old_string occurs " + count + " times in " + shown(target.path) + ". Include more surrounding text to make it unique, or set replace_all.";
-    const preview = "Replace:\n" + before.slice(0, 600) + "\n\nWith:\n" + args.new_string.slice(0, 600);
-    if (!await allowed(target, "edit a file", preview)) return declined;
     const next = args.replace_all === true ? body.split(before).join(args.new_string) : body.replace(before, () => args.new_string as string);
     await writeFile(target.path, next);
     return "Edited " + shown(target.path) + (count > 1 ? " (" + count + " replacements)." : ".");
   }
 
-  async function base(args: Record<string, unknown>, action: string) {
+  async function base(args: Record<string, unknown>, action: string, signal?: AbortSignal) {
     const target = await place(args.path ?? root);
-    return await allowed(target, action, "") ? target.path : undefined;
+    return await allowed(target, action, "", signal) ? target.path : undefined;
   }
 
-  async function globTool(args: Record<string, unknown>) {
+  async function globTool(args: Record<string, unknown>, signal?: AbortSignal) {
     const pattern = text(args.pattern, "pattern");
     // The folder is chosen with path, so the approval covers it; the pattern can't reach past it.
     if (isAbsolute(pattern) || pattern.replace(/\\/g, "/").split("/").includes(".."))
       return "Give a pattern relative to the folder, such as **/*.ts. Use path to search another folder.";
-    const cwd = await base(args, "list files");
+    const cwd = await base(args, "list files", signal);
     if (!cwd) return declined;
     const found: { path: string; time: number }[] = [];
     for await (const entry of glob(pattern, { cwd, exclude: name => skipDirs.has(basename(name)) })) {
       const path = join(cwd, entry);
+      // Braces such as {..,x} and links can lead a pattern out of its folder; only what stays inside is listed.
+      if (!within(resolve(path), cwd) || !within(await real(path).catch(() => ""), cwd)) continue;
       const info = await stat(path).catch(() => undefined);
       if (info) found.push({ path, time: info.mtimeMs });
       if (found.length >= walkLimit) break;
@@ -161,16 +180,18 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       (found.length > listLimit ? "\n[" + (found.length - listLimit) + " more: narrow the pattern.]" : "");
   }
 
-  async function grepTool(args: Record<string, unknown>) {
+  async function grepTool(args: Record<string, unknown>, signal?: AbortSignal) {
     let pattern: RegExp;
     try { pattern = new RegExp(text(args.pattern, "pattern"), args.ignore_case === true ? "i" : ""); }
     catch { return "That is not a valid regular expression."; }
-    const start = await base(args, "search files");
+    const start = await base(args, "search files", signal);
     if (!start) return declined;
     const only = typeof args.glob === "string" && args.glob ? args.glob : undefined;
     const filesOnly = args.output_mode === "files_with_matches";
     const lines: string[] = [], files = new Set<string>();
-    let visited = 0;
+    // A search the user allowed still never reads secrets: those need read_file, which asks.
+    const startSecret = secretPath(start);
+    let visited = 0, skipped = 0;
     const visit = async (path: string): Promise<boolean> => {
       if (++visited > walkLimit || lines.length >= grepLimit) return false;
       const info = await lstat(path).catch(() => undefined);
@@ -182,6 +203,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         return true;
       }
       if (!info.isFile() || info.size > grepFileBytes) return true;
+      if (!startSecret && secretPath(path)) { skipped++; return true; }
       if (only && !matchesGlob(relative(start, path), only)) return true;
       const body = await readFile(path).catch(() => undefined);
       if (!body || body.subarray(0, 8000).includes(0)) return true;
@@ -194,19 +216,25 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     };
     await visit(start);
     const result = filesOnly ? [...files].map(shown) : lines;
-    if (!result.length) return "No matches.";
-    return result.join("\n") + (lines.length >= grepLimit || visited > walkLimit ? "\n[Stopped at the limit: narrow the search with path or glob.]" : "");
+    const note = skipped ? "\n[Skipped " + skipped + " secret file" + (skipped > 1 ? "s" : "") + ", such as .env or keys. Use read_file to ask for one.]" : "";
+    if (!result.length) return "No matches." + note;
+    return result.join("\n") + note + (lines.length >= grepLimit || visited > walkLimit ? "\n[Stopped at the limit: narrow the search with path or glob.]" : "");
   }
 
   async function bashTool(args: Record<string, unknown>, signal?: AbortSignal) {
     const command = text(args.command, "command");
     const timeout = Math.min(maxTimeout, Math.max(1000, typeof args.timeout_ms === "number" ? args.timeout_ms : defaultTimeout));
-    if (tainted() && !await confirm({
-      message: agent + " wants to run a command",
-      detail: command + "\n\nin " + root + "\n\nThis reply has read outside content, such as a web page or tool output, " +
-        "so commands ask first. Check the command does what you expect.",
-      label: "Run",
-    })) return declined;
+    if (tainted()) {
+      const allowed = await confirm({
+        message: agent + " wants to run a command",
+        detail: "Command:\n" + command.trim() + "\n\nIn: " + root + "\n\nThis chat has read outside content, such as a web page or tool output, " +
+          "so commands ask first. Check the command does what you expect.",
+        label: "Run",
+      });
+      if (!allowed) return declined;
+    }
+    // A reply stopped while the question was open must not run the command.
+    if (signal?.aborted) return "[the command stopped before it started]";
     const env: NodeJS.ProcessEnv = {};
     for (const [key, value] of Object.entries(process.env)) if (!privateEnv.test(key)) env[key] = value;
     const windows = process.platform === "win32";
@@ -214,26 +242,41 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     return new Promise<string>(resolvePromise => {
       // Its own process group, so a stop or a timeout ends what it started too.
       const child = spawn(program, [...flags, command], { cwd: root, env, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-      let output = "", ended: string | undefined;
+      let output = "", ended: string | undefined, done = false;
       const take = (chunk: Buffer) => { if (output.length < outputChars * 4) output += chunk.toString("utf8"); };
       child.stdout.on("data", take);
       child.stderr.on("data", take);
+      const kill = (force: boolean) => {
+        if (!child.pid) return;
+        try {
+          if (windows) spawn("taskkill", ["/pid", String(child.pid), "/T", ...(force ? ["/F"] : [])], { windowsHide: true, stdio: "ignore" }).on("error", () => undefined);
+          else process.kill(-child.pid, force ? "SIGKILL" : "SIGTERM");
+        } catch { /* already gone */ }
+      };
+      const finish = (status: string) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        // A program that left its group, such as a daemon, can hold the pipes open; the call still ends.
+        child.stdout.destroy(); child.stderr.destroy();
+        resolvePromise(cut(output.trimEnd()) + (output.trim() ? "\n" : "") + "[" + status + "]");
+      };
       const stop = (why: string) => {
         if (ended) return;
         ended = why;
-        try { if (child.pid) process.kill(windows ? child.pid : -child.pid, "SIGTERM"); } catch { /* already gone */ }
-        setTimeout(() => { try { if (child.pid) process.kill(windows ? child.pid : -child.pid, "SIGKILL"); } catch { /* gone */ } }, 3000).unref();
+        kill(false);
+        setTimeout(() => kill(true), 3000).unref();
+        setTimeout(() => finish("the command " + why), 4000).unref();
       };
       const timer = setTimeout(() => stop("timed out after " + Math.round(timeout / 1000) + " seconds"), timeout);
       const onAbort = () => stop("stopped");
       signal?.addEventListener("abort", onAbort, { once: true });
-      const finish = (status: string) => {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", onAbort);
-        resolvePromise(cut(output.trimEnd()) + (output.trim() ? "\n" : "") + "[" + status + "]");
-      };
+      const status = (code: number | null, killed: NodeJS.Signals | null) => ended ? "the command " + ended : killed ? "ended by " + killed : "exit code " + code;
       child.once("error", error => finish("could not start the shell: " + error.message));
-      child.once("close", (code, killed) => finish(ended ? "the command " + ended : killed ? "ended by " + killed : "exit code " + code));
+      child.once("close", (code, killed) => finish(status(code, killed)));
+      // Output still in the pipes arrives within a moment of exit.
+      child.once("exit", (code, killed) => setTimeout(() => finish(status(code, killed)), 500).unref());
     });
   }
 
@@ -282,14 +325,15 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     async call(name, input, signal) {
       const args = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : {};
       try {
-        if (name === "read_file") return await readTool(args);
-        if (name === "write_file") return await writeTool(args);
-        if (name === "edit_file") return await editTool(args);
-        if (name === "glob") return await globTool(args);
-        if (name === "grep") return await grepTool(args);
+        if (name === "read_file") return await readTool(args, signal);
+        if (name === "write_file") return await writeTool(args, signal);
+        if (name === "edit_file") return await editTool(args, signal);
+        if (name === "glob") return await globTool(args, signal);
+        if (name === "grep") return await grepTool(args, signal);
         if (name === "bash") return await bashTool(args, signal);
         return "Unknown tool " + JSON.stringify(name) + ".";
       } catch (error) {
+        if (signal?.aborted) return "Stopped.";
         const code = (error as NodeJS.ErrnoException).code;
         return code === "ENOENT" ? "No such file or folder." : code === "EACCES" || code === "EPERM" ? "Permission denied."
           : "The tool failed: " + (error instanceof Error ? error.message : "unknown error");

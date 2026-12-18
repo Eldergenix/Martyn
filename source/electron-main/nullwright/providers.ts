@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolCheckpoints, type ToolCheckpoint } from "./toolCheckpoints.js";
+import { localNames } from "./localTools.js";
 import { type ChatLine, chatProviders, contextLimit, turnLimit, clouds, defaultNamespace, summaryLimit, type Account, type CustomAccount, type Cloud, type Connection, type GatewayOptions, type Local, type Model } from "../../shared/nullwright.js";
 import { complete, cloudEdit, discover, displayModel, editingInstruction, modelCatalog, type Route } from "./catalog.js";
 import { allowsNoKey, gatewayOptions, isGateway } from "./gateways.js";
@@ -58,14 +59,18 @@ function resumes(checkpoint: ToolCheckpoint, state: { tainted: boolean }): ToolC
   } };
 }
 
+/** Outside content fenced into a message, such as a monitor's wake-up or a quoted tool result. */
+const fenced = /<tool_output id="[0-9a-f]{12}"[^>]*trust="/;
+
 /**
- * Notes when a reply reads untrusted outside content: a tool result marked untrusted (web pages, advisories, on-chain data,
- * sandbox output, sub-agent reports). From then on the local shell asks before every command.
+ * Notes when a reply reads outside content: the result of any tool other than the chat folder's own (web pages,
+ * advisories, on-chain data, scan findings, sandbox output, skills, sub-agent reports). From then on the local shell
+ * and file changes ask first.
  */
 export function watchTaint(tools: AgentTools | undefined, state: { tainted: boolean }): AgentTools | undefined {
   return tools && { ...tools, async call(name, args, signal) {
     const output = await tools.call(name, args, signal);
-    if (/<tool_output id="[0-9a-f]{12}"[^>]*trust="untrusted"/.test(output)) state.tainted = true;
+    if (!localNames.has(name) || fenced.test(output)) state.tainted = true;
     return output;
   } };
 }
@@ -84,6 +89,8 @@ export class Providers {
   /** Asks the user before NotHoly's port scan, file analysis and skill run. Without it those tools are never offered. */
   private readonly gate: Gate | undefined;
   private readonly local: LocalToolsFor | undefined;
+  /** Chats whose replies have read outside content. */
+  private readonly taintedChats = new Set<string>();
   /** Finished tool rounds of replies that failed or were stopped, for resuming. */
   readonly checkpoints: ToolCheckpoints;
   constructor(folder: string, vault: Vault, devKeys: Partial<Record<Cloud, string>> = {}, extraTools?: ExtraTools,
@@ -354,7 +361,9 @@ export class Providers {
       "You are Martyn, an assistant for research, writing and engineering work on the user's own projects. Answer the latest user message using the conversation.",
       role[1]!,
     ];
-    const seen = { tainted: false };
+    // A chat that has read outside content stays that way until the app restarts, so a later reply can't run
+    // what an earlier one planted. Outside content in the conversation itself, such as a monitor alert, counts too.
+    const seen = { tainted: (scope !== undefined && this.taintedChats.has(scope)) || lines.some(line => fenced.test(line.content)) };
     const task = new AbortController();
     this.pending.set(requestId, task);
     let extra: AgentTools | undefined;
@@ -423,6 +432,7 @@ export class Providers {
       throw err;
     } finally {
       this.pending.delete(requestId);
+      if (seen.tainted && scope !== undefined) this.taintedChats.add(scope);
       await extra?.close();
     }
   }
