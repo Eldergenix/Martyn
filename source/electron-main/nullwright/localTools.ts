@@ -55,6 +55,13 @@ const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.
 /** Sign-ins of CLIs whose file names are too common to match anywhere: Codex, GitHub CLI and container registries. */
 const toolSecrets = [/\/\.codex\/auth\.json$/i, /\/(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i, /\/containers\/auth\.json$/i, /\/\.docker\/config\.json$/i];
 
+/** Git settings that run a program or pull in other settings. */
+const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack)\b/i;
+/** Set for commands that run without asking, so git in them can't start a monitor, pager, diff program or bare repository. */
+const quietGit: Record<string, string> = Object.fromEntries([
+  ["core.fsmonitor", "false"], ["core.pager", "cat"], ["diff.external", ""], ["safe.bareRepository", "explicit"], ["core.hooksPath", "/dev/null"],
+].flatMap(([key, value], i) => [["GIT_CONFIG_KEY_" + i, key], ["GIT_CONFIG_VALUE_" + i, value]]).concat([["GIT_CONFIG_COUNT", "5"]]));
+
 /** Templates of .env files hold no secrets. */
 const exampleEnv = /^\.env\.(example|sample|template|dist|defaults)$/i;
 
@@ -337,6 +344,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         return !args.some(word => acts.test(word.text)) && readable(paths.length ? paths : [{ text: ".", glob: false }], cwd);
       }
       case "git": {
+        if (!await plainRepository(cwd)) return false;
         const sub = args[0]?.text, rest = args.slice(1);
         if (rest.some(word => /^--(output|no-index|ext-diff|textconv|exec)/.test(word.text) || word.glob)) return false;
         if (["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"].includes(sub ?? "")) return true;
@@ -346,6 +354,25 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       }
       default:
         return false;
+    }
+  }
+
+  /**
+   * Whether git, run in `cwd`, would use a repository whose settings run nothing: a .git folder whose config sets no
+   * hooks, monitors, pagers, filters, diff programs or includes, and no bare repository on the way. A folder from a
+   * download can carry a .git that runs code on a plain `git status`.
+   */
+  async function plainRepository(cwd: string) {
+    for (let dir = cwd; ; dir = dirname(dir)) {
+      const dotGit = await lstat(join(dir, ".git")).catch(() => undefined);
+      if (dotGit) {
+        if (!dotGit.isDirectory()) return false;
+        const config = await readFile(join(dir, ".git", "config"), "utf8").catch(() => undefined);
+        return config !== undefined && !runsPrograms.test(config);
+      }
+      const bare = await Promise.all(["HEAD", "objects", "refs"].map(name => lstat(join(dir, name)).then(() => true, () => false)));
+      if (bare.every(Boolean)) return false;
+      if (dirname(dir) === dir) return true;
     }
   }
 
@@ -413,6 +440,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if (signal?.aborted) return "[the command stopped before it started]";
     const env: NodeJS.ProcessEnv = {};
     for (const [key, value] of Object.entries(process.env)) if (!privateEnv.test(key)) env[key] = value;
+    if (check.free) Object.assign(env, quietGit);
     const windows = process.platform === "win32";
     const [program, flags] = windows ? [process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c"]] : [shellPath(), ["-l", "-c"]];
     return new Promise<string>(resolvePromise => {

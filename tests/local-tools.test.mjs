@@ -442,3 +442,22 @@ test("The command reader fails closed on anything it can't follow", () => {
   assert.equal(parseCommand("ls *.ts").segments[0].words[1].glob, true);
   assert.equal(parseCommand("ls '*.ts'").segments[0].words[1].glob, false);
 });
+
+test("git runs without asking only in a repository whose settings run nothing", posix, async t => {
+  const { root, asked, call } = await setup(t, { mode: "Manual", granted: () => false, answer: false });
+  // No repository at all: git fails harmlessly.
+  await mkdir(join(root, "plain/.git"), { recursive: true });
+  await writeFile(join(root, "plain/.git/config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote \"origin\"]\n\turl = https://x\n");
+  assert.doesNotMatch(await call("bash", { command: "cd plain && git status" }), /declined/);
+  await mkdir(join(root, "evil/.git"), { recursive: true });
+  await writeFile(join(root, "evil/.git/config"), "[core]\n\tfsmonitor = touch pwned\n");
+  assert.match(await call("bash", { command: "cd evil && git status" }), /declined/);
+  await mkdir(join(root, "bare/objects"), { recursive: true }); await mkdir(join(root, "bare/refs"));
+  await writeFile(join(root, "bare/HEAD"), "ref: refs/heads/main\n");
+  assert.match(await call("bash", { command: "cd bare && git log" }), /declined/);
+  await mkdir(join(root, "linked"));
+  await writeFile(join(root, "linked/.git"), "gitdir: /elsewhere\n");
+  assert.match(await call("bash", { command: "cd linked && git status" }), /declined/);
+  assert.equal(asked.length, 3);
+  assert.equal(await readFile(join(root, "evil/pwned")).then(() => true, () => false), false);
+});
