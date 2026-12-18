@@ -496,7 +496,7 @@ test("The review's escapes ask: zsh clobber, quoted descriptors, find and cp lin
   await symlink(outside, join(root, "h"));
   await mkdir(join(root, "d")); await symlink(join(outside, "secret"), join(root, "d/k"));
   for (const command of ["echo pwned >!../pwned1", "echo pwned >! ../pwned2", "echo x >>!.git/config", "echo x &>! ../p3",
-    "cat '1'>&2", "cat \\1>&2", "find -L h -name secret", "find -x / -maxdepth 1", "find -f / -name x", "cp -RL d copy", "cp -H d/k x",
+    "cat '1'>&2", "cat \\1>&2", "find -L h -name secret", "find -x / -maxdepth 1", "find -f / -name x", "find -xL h", "find -sH h", "cp -r d copyr", "cp -RL d copy", "cp -H d/k x",
     "ls -RL .", "ls -L h", "du -L .", "stat -L 1", "tree -l .", "diff -r d h", "echo x <>a.txt", "grep --recurs SECRET ."]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
@@ -504,5 +504,5 @@ test("The review's escapes ask: zsh clobber, quoted descriptors, find and cp lin
   // Plain copies still work in Accept edits, and copy links as links.
   assert.doesNotMatch(await call("bash", { command: "cp -R d copy" }), /declined/);
   assert.match(await call("bash", { command: "cat copy/k" }), /declined/);
-  assert.equal(asked.length, 20);
+  assert.equal(asked.length, 23);
 });

@@ -63,7 +63,8 @@ const gitFlag = new RegExp("^(-[sbuzcmnepwSGLU]+\\d*|-\\d+|--(short|branch|porce
   "unified|word-diff|diff-filter)=[^/~]*)$");
 
 /** Flags of the file commands that Accept edits mode runs without asking. */
-const fileFlags: Record<string, RegExp> = { cp: /^-[pRrfnvP]+$/, mv: /^-[fnv]+$/, mkdir: /^-[pv]+$/, touch: /^-c$/ };
+// macOS cp -r is the old form that follows links; -R copies links as links.
+const fileFlags: Record<string, RegExp> = { cp: /^-[pRfnvP]+$/, mv: /^-[fnv]+$/, mkdir: /^-[pv]+$/, touch: /^-c$/ };
 
 /** Git settings that run a program or pull in other settings. */
 const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack|worktree|worktreeconfig|extensions|gpg|signature)/i;
@@ -373,7 +374,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       case "find": {
         // Leading options come before the start paths; those that follow links or read paths from a file are refused.
         let start = 0;
-        while (start < args.length && /^-[PExds]+$/.test(args[start]!.text)) start++;
+        // Read letter by letter, so -xL counts as -x -L.
+        while (start < args.length && /^-[PLHExdsf]+$/.test(args[start]!.text)) start++;
         if (args.slice(0, start).some(word => /[LHf]/.test(word.text))) return false;
         const rest = args.slice(start);
         const firstExpression = rest.findIndex(word => /^[-!(]/.test(word.text));
