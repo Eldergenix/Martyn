@@ -8,7 +8,7 @@ import { sponsoredChat } from "./sponsored.js";
 import { changeEndpoint, endpointNamespace, listEndpoints, type Confirm } from "./hfEndpoints.js";
 import type { HFAction, HFOverview } from "../../shared/deployments.js";
 import { renew, type Grant } from "./oauth.js";
-import { subscription, subscriptionReply, subscriptionEdit } from "./subscriptions.js";
+import { cliToolsSupported, subscription, subscriptionReply, subscriptionEdit } from "./subscriptions.js";
 import { gatedTools, notholyTools, type Gate, type Toolset } from "./notholy.js";
 import { combine, type AgentTools } from "./agentTools.js";
 import { blockscoutTools, mentionsChain } from "./blockscout.js";
@@ -338,7 +338,7 @@ export class Providers {
       if (local) {
         // The CLI gets the same lookups as a cloud reply, served by Martyn, plus goals, retries and sub-agents (cliAgent).
         let estimate: number | undefined;
-        extra = combine([tools && {
+        extra = !await cliToolsSupported(local.provider) ? undefined : combine([tools && {
           tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
           timeoutMs: () => 60000, call: tools.call, close: async () => undefined,
         }, chain ? await blockscoutTools(task.signal) : undefined]);

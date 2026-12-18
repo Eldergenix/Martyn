@@ -12,7 +12,9 @@ export type ServedTools = { url: string; token: string; names: string[]; close()
 export type ServeCall = (name: string, args: unknown, signal: AbortSignal) => Promise<string>;
 
 const bodyLimit = 1024 * 1024;
-const protocol = "2025-06-18";
+const protocols = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+/** A tool call can run for minutes (a sub-agent), so its response is a stream that sends a comment this often until the result. */
+export const keepAlive = { ms: 15000 };
 
 type Rpc = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
 
@@ -46,7 +48,7 @@ export async function serveTools(tools: ToolSpec[], call: ServeCall): Promise<Se
     const fail = (code: number, text: string) => ({ jsonrpc: "2.0", id, error: { code, message: text } });
     const params = message.params && typeof message.params === "object" ? message.params as Record<string, unknown> : {};
     if (method === "initialize") {
-      return ok({ protocolVersion: typeof params.protocolVersion === "string" ? params.protocolVersion : protocol,
+      return ok({ protocolVersion: protocols.includes(params.protocolVersion as string) ? params.protocolVersion : protocols[0],
         capabilities: { tools: { listChanged: false } }, serverInfo: { name: "martyn", version: "1" } });
     }
     if (method === "ping") return ok({});
@@ -76,6 +78,19 @@ export async function serveTools(tools: ToolSpec[], call: ServeCall): Promise<Se
     calls.add(controller);
     res.on("close", () => { if (!res.writableEnded) controller.abort(); });
     try {
+      // A single tool call answers as an event stream when the client takes one: headers go out at once and comments keep
+      // the connection alive, so an HTTP client's own wait for a response can't end a long call.
+      const single = !Array.isArray(parsed) && parsed && typeof parsed === "object" ? parsed as Rpc : undefined;
+      if (single?.method === "tools/call" && single.id !== undefined && single.id !== null && /text\/event-stream/.test(req.headers.accept ?? "")) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+        res.flushHeaders();
+        const timer = setInterval(() => res.write(": keep-alive\n\n"), keepAlive.ms);
+        try {
+          const reply = await answer(single, controller.signal);
+          if (!res.writableEnded) res.end("event: message\ndata: " + JSON.stringify(reply) + "\n\n");
+        } finally { clearInterval(timer); }
+        return;
+      }
       const batch = Array.isArray(parsed);
       const messages: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
       const replies = (await Promise.all(messages.map(item => answer((item ?? {}) as Rpc, controller.signal))))
@@ -84,6 +99,7 @@ export async function serveTools(tools: ToolSpec[], call: ServeCall): Promise<Se
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(batch ? replies : replies[0]));
     } catch {
       if (!res.headersSent) res.writeHead(500).end();
+      else res.end();
     } finally {
       calls.delete(controller);
     }

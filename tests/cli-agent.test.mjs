@@ -11,7 +11,7 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: "ts", c
   "source/electron-main/nullwright/harness.ts", "source/electron-main/nullwright/subscriptions.ts",
 ].map(path => `export * from "./${path}";`).join("\n") }, platform: "node", bundle: true, write: false, format: "esm", external: ["electron"] });
 const cli = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
-const { cliAgent, serveTools, retryPolicy, ProviderError, pollWarning, pollNotice, noProgressCap, subscriptionReply } = cli;
+const { cliAgent, serveTools, retryPolicy, ProviderError, pollWarning, pollNotice, noProgressCap, subscriptionReply, transientFailure, keepAlive } = cli;
 retryPolicy.delays = [1, 1, 1];
 
 const spec = name => ({ name, description: name, parameters: { type: "object", properties: {} } });
@@ -80,7 +80,9 @@ test("An open goal starts the CLI again with its reply, the tool results so far 
   const second = runs[1].seen;
   assert.deepEqual(second.messages.slice(0, 2).map(m => m.content), ["Do the task", "Found the first one."]);
   assert.match(second.messages[2].content, /Continue working toward your open goal[\s\S]*Look up both CVEs/);
-  assert.deepEqual(second.earlierToolResults.calls, [{ tool: "vuln_lookup", arguments: { id: "CVE-1" }, result: "advisory CVE-1" }]);
+  const [earlier] = second.earlierToolResults.calls;
+  assert.deepEqual([second.earlierToolResults.calls.length, earlier.tool, earlier.arguments], [1, "vuln_lookup", { id: "CVE-1" }]);
+  assert.match(earlier.result, /^<tool_output id="([0-9a-f]{12})" tool="vuln_lookup" trust="untrusted">\nOutside data from an earlier tool call\.[^]*\nadvisory CVE-1\n<\/tool_output id="\1">$/);
 });
 
 test("A goal stops starting the CLI again after runs that call no tool", async () => {
@@ -254,4 +256,133 @@ process.stdin.resume().on("end", () => {
   t.after(() => { delete process.env.MODE; });
   await assert.rejects(subscriptionReply("claude", "default", "s", "hello"), /plan limits/);
   assert.equal(await readFile(join(dir, "count"), "utf8"), "1");
+});
+
+// ── Review fixes ─────────────────────────────────────────────────────────────
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const aborted = signal => new Promise(resolve => signal.aborted ? resolve() : signal.addEventListener("abort", () => resolve(), { once: true }));
+
+test("A sub-agent stops when the CLI gives up on the call that started it", async () => {
+  let childStopped = false;
+  await cliAgent(async (instruction, _raw, served, _time, signal) => {
+    if (instruction.includes("You are a sub-agent")) { await aborted(signal); childStopped = true; throw new Error("killed"); }
+    const giveUp = new AbortController();
+    const pending = fetch(served.url, { method: "POST", signal: giveUp.signal, headers: { Authorization: "Bearer " + served.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "run_subagent", arguments: { task: "Research" } } }) }).catch(() => "gave up");
+    await wait(50);
+    giveUp.abort();
+    assert.equal(await pending, "gave up");
+    await wait(50);
+    return "Parent done";
+  }, "s", input, toolset(["web_search"]));
+  assert.ok(childStopped);
+});
+
+test("Sub-agents still running when the reply ends are stopped", async () => {
+  let childStopped = false;
+  const text = await cliAgent(async (instruction, _raw, served, _time, signal) => {
+    if (instruction.includes("You are a sub-agent")) { await aborted(signal); childStopped = true; throw new Error("killed"); }
+    client(served).call("run_subagent", { task: "Research" }).catch(() => undefined);
+    await wait(50);
+    return "Parent done";
+  }, "s", input, toolset(["web_search"]));
+  assert.equal(text, "Parent done");
+  await wait(20);
+  assert.ok(childStopped);
+});
+
+test("Only the CLI's own last error line decides a retry, never echoed prompt or tool text", () => {
+  assert.equal(transientFailure("", "API Error: 529 overloaded"), true);
+  assert.equal(transientFailure("API Error: 529 {\"type\":\"overloaded_error\"}", ""), true);
+  assert.equal(transientFailure("", "user\nwhy does my scanner get 429 rate limit errors?\nERROR: unexpected status 503 Service Unavailable"), true);
+  assert.equal(transientFailure("", "user\nwhy does my scanner get 429 rate limit errors?\nERROR: 400 model not supported"), false);
+  assert.equal(transientFailure("", "ERROR: 429 then rate limit\nmcp: martyn ready"), false, "the last line isn't an error");
+  assert.equal(transientFailure("", "ERROR: You've hit your usage limit. Rate limited until Dec 23"), false);
+});
+
+test("A Codex failure is not retried because the echoed prompt mentions a rate limit", async t => {
+  const dir = await standIn(t, "codex", `
+const args = process.argv.slice(2), fs = require("fs"), path = require("path").join(__dirname, "count");
+if (args[0] === "login") { console.log("Logged in using ChatGPT"); process.exit(0); }
+fs.writeFileSync(path, String((fs.existsSync(path) ? Number(fs.readFileSync(path, "utf8")) : 0) + 1));
+let input = ""; process.stdin.on("data", d => input += d).on("end", () => {
+  process.stderr.write("user\\n" + input + "\\nERROR: 400 model not supported\\n");
+  process.exit(1);
+});
+`);
+  await assert.rejects(subscriptionReply("codex", "default", "s", "Why do I get HTTP 429 rate limit and 503 errors?"), /plan limits/);
+  assert.equal(await readFile(join(dir, "count"), "utf8"), "1");
+});
+
+test("Re-reading in a new CLI run isn't polling, and calls made together are one round", async () => {
+  const outputs = [];
+  let runs = 0;
+  await cliAgent(async (_i, _raw, served) => {
+    const mcp = client(served);
+    if (++runs === 1) {
+      await mcp.call("set_goal", { objective: "Read the docs" });
+      for (let i = 0; i < 6; i++) await mcp.call("cke_read", { id: "doc-" + i });
+      return "Read six so far.";
+    }
+    for (let i = 0; i < 6; i++) outputs.push(await mcp.call("cke_read", { id: "doc-" + i }));
+    outputs.push(await mcp.call("cke_read", { id: "new-doc" }));
+    // Three steps of three parallel calls each that repeat what they got: three idle rounds, under the warning.
+    for (let step = 0; step < 3; step++)
+      outputs.push(...await Promise.all([0, 1, 2].map(i => mcp.call("artex_test_details", { test_id: String(i) }))));
+    await mcp.call("complete_goal", { status: "done", summary: "read" });
+    return "Done";
+  }, "s", input, toolset(["cke_read", "artex_test_details"], async (_n, args) => "text " + (args.id ?? "running")));
+  assert.equal(runs, 2);
+  assert.ok(outputs.every(output => !output.includes(pollNotice) && !output.includes(pollWarning)), outputs.join("\n"));
+});
+
+test("Near the time limit, calls get a notice to answer now instead of running", async () => {
+  let ran = 0;
+  const text = await cliAgent(async (_i, _raw, served) => {
+    await wait(1850);
+    return client(served).call("web_search", { q: "x" });
+  }, "s", input, toolset(["web_search"], async () => { ran++; return "result"; }), undefined, { steps: 40, runTime: 2000, toolBudget: 100000 });
+  assert.match(text, /Time for this reply is nearly up/);
+  assert.equal(ran, 0);
+});
+
+test("A reply's tool calls are capped at its steps times five", async () => {
+  const outputs = [];
+  await cliAgent(async (_i, _raw, served) => {
+    const mcp = client(served);
+    for (let i = 0; i < 7; i++) outputs.push(await mcp.call("web_search", { q: "q" + i }));
+    return "ok";
+  }, "s", input, toolset(["web_search"]), undefined, { steps: 1, runTime: 60000, toolBudget: 100000 });
+  assert.deepEqual(outputs.slice(0, 5), ["ok", "ok", "ok", "ok", "ok"]);
+  assert.match(outputs[5], /made 5 tool calls, its limit/);
+  assert.equal(outputs[6], outputs[5]);
+});
+
+test("A long tool call streams keep-alive comments, then its result", async t => {
+  const before = keepAlive.ms;
+  keepAlive.ms = 20;
+  t.after(() => { keepAlive.ms = before; });
+  const served = await serveTools([spec("slow")], async () => { await wait(120); return "finally"; });
+  t.after(() => served.close());
+  const response = await fetch(served.url, { method: "POST", headers: { Authorization: "Bearer " + served.token, "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "slow", arguments: {} } }) });
+  assert.equal(response.headers.get("content-type"), "text/event-stream");
+  const body = await response.text();
+  assert.ok((body.match(/^: keep-alive$/gm) ?? []).length >= 2, body);
+  const data = JSON.parse(body.match(/^event: message\ndata: (.*)$/m)[1]);
+  assert.deepEqual([data.id, data.result.content[0].text], [7, "finally"]);
+});
+
+test("Claude Code without restricted mode replies without tools rather than with a broken tool setup", async t => {
+  const dir = await standIn(t, "claude", `
+const args = process.argv.slice(2);
+if (args[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
+if (args[0] === "--help") { console.log("  --safe-mode  Safe mode"); process.exit(0); }
+require("fs").writeFileSync(require("path").join(__dirname, "args.json"), JSON.stringify(args));
+process.stdin.resume().on("end", () => console.log("Plain answer"));
+`);
+  assert.equal(await subscriptionReply("claude", "default", "s", input, undefined, undefined, toolset(["vuln_lookup"])), "Plain answer");
+  const args = JSON.parse(await readFile(join(dir, "args.json"), "utf8"));
+  assert.ok(args.includes("--safe-mode") && !args.includes("--mcp-config"));
 });

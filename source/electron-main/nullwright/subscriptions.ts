@@ -12,9 +12,19 @@ import { cliAgent, type CliInput, type CliProcess } from "./cliAgent.js";
 import { ProviderError, withRetries } from "./harness.js";
 
 /** CLI failures a later attempt can get past: rate limits, overloaded or failing servers and dropped connections. */
-const transientCli = /\b(overloaded(_error)?|rate[ _-]?limit(ed)?|too many requests|429|529|503|502|internal server error|bad gateway|service unavailable|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network error)\b/i;
+const transientCli = /\b(overloaded(_error)?|rate[ _-]?limit(ed)?|too many requests|429|529|503|502|500|504|internal server error|bad gateway|service unavailable|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network error|stream disconnected)\b/i;
 /** Plan and usage limits last hours. They are not retried. */
 const planLimit = /usage limit|plan limit|quota|billing/i;
+
+/**
+ * Whether a failed CLI run is worth another attempt, judged only by the CLI's own error: the last line it printed, when
+ * that is an error line (Claude Code's "API Error: ...", Codex's "ERROR: ..."). Codex echoes the prompt and tool output
+ * to stderr, so text from the conversation must never decide this.
+ */
+export function transientFailure(stdout: string, stderr: string) {
+  const last = (text: string) => text.trimEnd().split("\n").pop()?.trim() ?? "";
+  return [last(stdout), last(stderr)].some(line => /^(ERROR|Error)\b|API Error:/.test(line) && transientCli.test(line) && !planLimit.test(line));
+}
 
 // Use the CLI's interactive login, without inheriting API billing credentials.
 async function run(provider: Local, args: string[], input?: string, signal?: AbortSignal, catalog = false, login = false,
@@ -45,7 +55,7 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
       }, (err, stdout, stderr) => {
         if (err?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Error("The CLI output exceeded the local size limit. No complete reply was received."));
         else if (err?.killed && !signal?.aborted) reject(new Error("The CLI stopped before returning a reply. The request may have timed out."));
-        else if (err && input && !signal?.aborted && err.code !== "ENOENT" && transientCli.test(stdout + "\n" + stderr) && !planLimit.test(stdout + "\n" + stderr))
+        else if (err && input && !signal?.aborted && err.code !== "ENOENT" && transientFailure(stdout, stderr))
           reject(new ProviderError("The CLI hit a temporary provider error. Try again shortly.", true));
         else if (err) reject(new Error(err.code === "ENOENT" ? "CLI not found" : input
           ? "Request failed. Check your CLI version, sign-in and plan limits." : "Sign-in required"));
@@ -90,7 +100,7 @@ const claudeArgs = ["--print", "--safe-mode", "--no-session-persistence", "--too
 /**
  * Claude Code drops --mcp-config servers in safe mode, so a reply with tools uses restricted mode instead: no built-in
  * tools, no user, project or local settings (and so none of the user's hooks, plugins or MCP servers), no skills or
- * commands, and no CLAUDE.md or memory. CLIs without restricted mode keep the safe-mode arguments.
+ * commands, and no CLAUDE.md or memory. A CLI without restricted mode replies without tools.
  */
 const restrictedArgs = ["--print", "--restricted", "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--strict-mcp-config"];
 const restrictedEnv = { CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
@@ -100,10 +110,17 @@ function claudeRestricted() {
   const key = process.env.PATH ?? "";
   let known = restrictedSupport.get(key);
   if (!known) {
-    known = run("claude", ["--help"]).then(help => /--restricted\b/.test(help) && /--disable-slash-commands\b/.test(help), () => false);
+    // A probe that fails (a slow start, say) is asked again next time.
+    known = run("claude", ["--help"]).then(help => /--restricted\b/.test(help) && /--disable-slash-commands\b/.test(help),
+      () => { restrictedSupport.delete(key); return false; });
     restrictedSupport.set(key, known);
   }
   return known;
+}
+
+/** Whether this CLI can use Martyn's tools. Claude Code needs restricted mode; without it the reply goes ahead without tools. */
+export async function cliToolsSupported(provider: Local) {
+  return provider === "codex" || await claudeRestricted();
 }
 
 async function checkLogin(provider: Local) {
@@ -169,9 +186,8 @@ const toolWait = 15 * 60;
 function cliProcess(provider: Local, model: string, effort?: string): CliProcess {
   const selection = model === "default" ? [] : ["--model", model];
   return async (instruction, input, served, timeMs, signal) => {
-    const restricted = provider === "claude" && await claudeRestricted();
     const args = provider === "claude"
-      ? [...(restricted ? restrictedArgs : claudeArgs), ...selection, ...(effort ? ["--effort", effort] : []), "--output-format", "text", "--system-prompt", instruction,
+      ? [...restrictedArgs, ...selection, ...(effort ? ["--effort", effort] : []), "--output-format", "text", "--system-prompt", instruction,
           "--mcp-config", JSON.stringify({ mcpServers: { martyn: { type: "http", url: served.url, headers: { Authorization: "Bearer ${MARTYN_TOOLS_TOKEN}" } } } }),
           "--allowedTools", served.names.map(name => "mcp__martyn__" + name).join(",")]
       : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
@@ -187,7 +203,7 @@ function cliProcess(provider: Local, model: string, effort?: string): CliProcess
           "-c", "mcp_servers.martyn.required=true",
           "-c", "mcp_servers.martyn.tool_timeout_sec=" + toolWait, "-"];
     const text = await run(provider, args, (provider === "codex" ? instruction + "\n" : "") + input, signal, false, false,
-      { MARTYN_TOOLS_TOKEN: served.token, MCP_TOOL_TIMEOUT: String(toolWait * 1000), ...(restricted ? restrictedEnv : {}) }, true, undefined, undefined, timeMs);
+      { MARTYN_TOOLS_TOKEN: served.token, MCP_TOOL_TIMEOUT: String(toolWait * 1000), ...(provider === "claude" ? restrictedEnv : {}) }, true, undefined, undefined, timeMs);
     if (!text) throw new Error("The CLI returned no response.");
     return text;
   };
@@ -204,7 +220,7 @@ export async function subscriptionReply(provider: Local, model: string, instruct
   try { await checkLogin(provider); }
   catch { throw new Error("Check your CLI sign-in in Settings."); }
   signal?.throwIfAborted();
-  if (tools?.tools.length) {
+  if (tools?.tools.length && await cliToolsSupported(provider)) {
     const input = typeof content === "string" ? { messages: [{ role: "user", content }] } : content;
     return cliAgent(cliProcess(provider, model, effort), instruction, input, tools, signal);
   }
