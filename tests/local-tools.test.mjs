@@ -461,6 +461,23 @@ test("git runs without asking only in a repository whose settings run nothing", 
   await mkdir(join(root, "linked"));
   await writeFile(join(root, "linked/.git"), "gitdir: /elsewhere\n");
   assert.match(await call("bash", { command: "cd linked && git status" }), /declined/);
-  assert.equal(asked.length, 3);
+  await mkdir(join(root, "wt/.git"), { recursive: true });
+  await writeFile(join(root, "wt/.git/config"), "[core]\n\tbare = false\n");
+  await writeFile(join(root, "wt/.git/config.worktree"), "[core]\n\tfsmonitor = touch pwned\n");
+  assert.match(await call("bash", { command: "cd wt && git status" }), /declined/);
+  await mkdir(join(root, "common/.git"), { recursive: true });
+  await writeFile(join(root, "common/.git/config"), "[core]\n\tbare = false\n");
+  await writeFile(join(root, "common/.git/commondir"), "/elsewhere\n");
+  assert.match(await call("bash", { command: "cd common && git status" }), /declined/);
+  assert.equal(asked.length, 5);
   assert.equal(await readFile(join(root, "evil/pwned")).then(() => true, () => false), false);
+});
+
+test("In one command, a write followed by git asks, since the write could plant the repository", posix, async t => {
+  const { root, asked, call } = await setup(t, { mode: "Accept edits", granted: () => false, answer: false });
+  await mkdir(join(root, "plain/.git"), { recursive: true });
+  await writeFile(join(root, "plain/.git/config"), "[core]\n\tbare = false\n");
+  assert.match(await call("bash", { command: "cp -R plain copy && cd copy && git status" }), /declined/);
+  assert.doesNotMatch(await call("bash", { command: "cd plain && git status" }), /declined/);
+  assert.equal(asked.length, 1);
 });

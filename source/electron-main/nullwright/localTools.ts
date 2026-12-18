@@ -56,7 +56,7 @@ const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.
 const toolSecrets = [/\/\.codex\/auth\.json$/i, /\/(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i, /\/containers\/auth\.json$/i, /\/\.docker\/config\.json$/i];
 
 /** Git settings that run a program or pull in other settings. */
-const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack)\b/i;
+const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack|worktree|worktreeconfig|extensions|gpg|signature)/i;
 /** Set for commands that run without asking, so git in them can't start a monitor, pager, diff program or bare repository. */
 const quietGit: Record<string, string> = Object.fromEntries([
   ["core.fsmonitor", "false"], ["core.pager", "cat"], ["diff.external", ""], ["safe.bareRepository", "explicit"], ["core.hooksPath", "/dev/null"],
@@ -369,8 +369,13 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       const dotGit = await lstat(join(dir, ".git")).catch(() => undefined);
       if (dotGit) {
         if (!dotGit.isDirectory()) return false;
-        const config = await readFile(join(dir, ".git", "config"), "utf8").catch(() => undefined);
-        return config !== undefined && !runsPrograms.test(config);
+        const git = join(dir, ".git");
+        // A repository that points elsewhere for its settings or objects isn't checked here.
+        if (await Promise.all(["commondir", "worktrees"].map(name => lstat(join(git, name)).then(() => true, () => false))).then(found => found.some(Boolean)))
+          return false;
+        const config = await readFile(join(git, "config"), "utf8").catch(() => undefined);
+        const worktree = await readFile(join(git, "config.worktree"), "utf8").catch(() => "");
+        return config !== undefined && !runsPrograms.test(config) && !runsPrograms.test(worktree);
       }
       const bare = await Promise.all(["HEAD", "objects", "refs"].map(name => lstat(join(dir, name)).then(() => true, () => false)));
       if (bare.every(Boolean)) return false;
@@ -396,6 +401,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const asking: Segment[] = [];
     // cd changes where later paths point only in a plain && chain (pipes after it are fine). After ;, ||, & or a pipe
     // the next command can run from the old folder, so such a command doesn't count cd at all.
+    let wrote = false;
+    const gitParts: Segment[] = [];
     const followsCd = parsed.segments.every(part => part.joined === "" || part.joined === "&&" || part.joined === "|");
     for (const part of parsed.segments) {
       let ok = !part.assigns;
@@ -419,7 +426,11 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       }
       if (!ok) asking.push(part);
       else if (mode === "Plan" && !reads) asking.push(part);
+      else if (!reads) wrote = true;
+      if (ok && reads && part.words[0]?.text === "git") gitParts.push(part);
     }
+    // A command that writes, then runs git, could create the repository git reads; such git asks.
+    if (wrote) asking.push(...gitParts.filter(part => !asking.includes(part)));
     if (!asking.length) return { free: true };
     const why = mode === "Plan" ? "Plan mode runs only read-only commands." : "Commands ask first unless they only read files in this folder" +
       (mode === "Accept edits" ? ", or create, copy or move files in it" : "") + ".";
