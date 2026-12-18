@@ -33,7 +33,7 @@ Sur Mac, ouvrez l’image disque et faites glisser Martyn dans le dossier Applic
 
 **Avant l’installation**
 
-Les deux versions de Martyn 0.18.4 pour Mac sont signées avec un certificat Developer ID et notariées par Apple. Le programme d’installation Windows n’est pas signé et peut déclencher un avertissement. [Vérifiez les sommes de contrôle SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Les deux versions de Martyn 0.18.5 pour Mac sont signées avec un certificat Developer ID et notariées par Apple. Le programme d’installation Windows n’est pas signé et peut déclencher un avertissement. [Vérifiez les sommes de contrôle SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Votre premier projet
 

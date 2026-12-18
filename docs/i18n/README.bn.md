@@ -33,7 +33,7 @@ Mac-এ ডিস্ক ইমেজ খুলে Martyn-কে টেনে App
 
 **ইনস্টল করার আগে**
 
-Mac-এর জন্য Martyn 0.18.4-এর দুটি সংস্করণেই Developer ID দিয়ে স্বাক্ষর করা হয়েছে এবং Apple সেগুলো নোটারাইজ করেছে। Windows-এর ইনস্টলারে ডিজিটাল স্বাক্ষর নেই, তাই সতর্কবার্তা দেখা যেতে পারে। [ফাইলগুলোর SHA-256 চেকসাম মিলিয়ে নিন](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)।
+Mac-এর জন্য Martyn 0.18.5-এর দুটি সংস্করণেই Developer ID দিয়ে স্বাক্ষর করা হয়েছে এবং Apple সেগুলো নোটারাইজ করেছে। Windows-এর ইনস্টলারে ডিজিটাল স্বাক্ষর নেই, তাই সতর্কবার্তা দেখা যেতে পারে। [ফাইলগুলোর SHA-256 চেকসাম মিলিয়ে নিন](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)।
 
 ## আপনার প্রথম প্রজেক্ট
 
