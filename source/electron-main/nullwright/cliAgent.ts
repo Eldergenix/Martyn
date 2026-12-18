@@ -48,7 +48,8 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
   const left = () => limits.runTime - (Date.now() - started);
   const halt = () => {
     if (!turn.aborted) return;
-    throw new Error(signal?.aborted ? "Stopped." : "This reply took longer than " + Math.round(limits.runTime / 60000) + " minutes.");
+    throw new Error(signal?.aborted ? "Stopped." : "This reply took longer than " +
+      (limits.runTime >= 3600000 ? Math.round(limits.runTime / 3600000) + " hours." : Math.round(limits.runTime / 60000) + " minutes."));
   };
   const harness = [...goalTools, ...(subagents ? [subagentTool] : [])].filter(tool => !tools.tools.some(own => own.name === tool.name));
   const harnessed = new Set(harness.map(tool => tool.name));
@@ -182,7 +183,8 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
         const sent = attempt > first + 1 && log.length ? withLog(current) : current;
         return spawn(system, JSON.stringify(sent), served, Math.max(1000, left()), turn);
       }, turn).catch(error => { halt(); throw error; });
-      if (!goal.open || ended || spent > limits.toolBudget || run >= maxContinuations || left() < 2 * soft) return reply;
+      // A reply continues while its goal is open and it makes progress; only a sub-agent has a fixed number of runs.
+      if (!goal.open || ended || spent > limits.toolBudget || (!subagents && run >= maxContinuations) || left() < 2 * soft) return reply;
       // An open goal keeps the reply going. Runs that call no tool count against the no-progress cap.
       if (made) goal.idle = 0;
       else if (++goal.idle > noProgressCap) return reply;
