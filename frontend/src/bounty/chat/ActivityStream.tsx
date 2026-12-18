@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Bot, ChevronRight, FilePen, FilePlus2, FileText, FolderSearch, Globe, Link2, ListChecks, MousePointer2, SquareTerminal,
   TextSearch, TriangleAlert, Wrench, CircleCheck } from "lucide-react";
 import type { ActivityItem, ActivityKind } from "../../../../source/shared/activity";
@@ -75,13 +75,17 @@ function Diff({ item }: { item: ActivityItem }) {
   </div></div>;
 }
 
+/** Opens a source the reply found. The app's window opens no pages itself, so links go through the chat's browser. */
+export const OpenLink = createContext<((url: string) => void) | undefined>(undefined);
+
 function Sources({ item, all = false }: { item: ActivityItem; all?: boolean }) {
+  const openLink = useContext(OpenLink);
   const list = item.sources ?? [];
   if (!list.length) return null;
   const shown = all ? list : list.slice(0, 4);
   return <div className="actSources" role="list" aria-label="Sources">
-    {shown.map(source => <a role="listitem" key={source.url} href={source.url} target="_blank" rel="noreferrer noopener"
-      title={source.title + "\n" + source.url}>
+    {shown.map(source => <a role="listitem" key={source.url} href={source.url} rel="noreferrer noopener"
+      title={source.title + "\n" + source.url} onClick={event => { event.preventDefault(); openLink?.(source.url); }}>
       <span className="actFavicon" aria-hidden>{host(source.url).charAt(0).toUpperCase()}</span>
       <span>{all ? source.title : host(source.url)}</span>
     </a>)}
@@ -178,6 +182,7 @@ function Group({ group, items, now }: { group: ActivityItem[]; items: readonly A
 }
 
 function Steps({ items, all, parent, now, live }: { items: readonly ActivityItem[]; all: readonly ActivityItem[]; parent?: string; now: number; live: boolean }) {
+  // Once a reply ends, its answer text appears on its own, so the steps leave it out.
   const own = items.filter(item => item.parent === parent && !(item.final && !live));
   return <>{blocks(own).map(block => {
     if ("group" in block) return <Group key={block.group[0]!.id} group={block.group} items={all} now={now}/>;
@@ -195,11 +200,16 @@ function Steps({ items, all, parent, now, live }: { items: readonly ActivityItem
  * A reply's work as it happens: thinking, what it says between steps, each tool call with its target and result,
  * its goal and its sub-agents. A finished reply folds it into one line above the answer.
  */
-export function ActivityStream({ items, live, startedAt, endedAt }: { items: readonly ActivityItem[]; live: boolean; startedAt?: number; endedAt?: number }) {
+export function ActivityStream({ items, live, startedAt, endedAt, answered = true }: {
+  items: readonly ActivityItem[]; live: boolean; startedAt?: number; endedAt?: number;
+  /** Whether the turn kept an answer. A reply stopped after its answer began streaming keeps that text here instead. */
+  answered?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const now = useNow(live);
   const visible = items.filter(item => !(item.final && !live));
-  if (!visible.length) return null;
+  const unsaved = live || answered ? [] : items.filter(item => item.final && !item.parent && item.text?.trim());
+  if (!visible.length && !unsaved.length) return null;
   if (live) return <div className="actStream" aria-live="polite" aria-busy="true">
     <Steps items={items} all={items} now={now} live/>
   </div>;
@@ -212,5 +222,6 @@ export function ActivityStream({ items, live, startedAt, endedAt }: { items: rea
       <ChevronRight className="actChevron" aria-hidden/>
     </button>
     {open && <div className="actBody"><Steps items={items} all={items} now={now} live={false}/></div>}
+    {unsaved.map(item => <div key={item.id} className="actText"><RichText text={item.text!} streaming={false}/></div>)}
   </div>;
 }

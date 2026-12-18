@@ -196,6 +196,8 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
   activity?: ActivitySink | undefined;
   /** How long one call may run; approvals and sandbox commands need longer than lookups. */
   timeoutMs?: (name: string) => number;
+  /** Reads a file in the chat's folder without asking, to show what a write or edit changed. */
+  peek?: ((path: unknown) => Promise<string | undefined>) | undefined;
 };
 // One run of a reply gets up to 40 model steps, 5 calls at a time, 30 minutes and 1,000,000 characters
 // of tool output. A run that reaches a limit pauses instead of forcing an answer: its rounds stay saved,
@@ -452,9 +454,15 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       let args: unknown;
       try { args = JSON.parse(String(object(call.function).arguments ?? "{}") || "{}"); } catch { args = {}; }
       const id = activity.call(name, args);
+      // A write or edit shows the file's real change: an overwrite's removed lines, every replacement of replace_all.
+      const path = (name === "write_file" || name === "edit_file") && toolbox.peek ? object(args).path : undefined;
+      const before = path === undefined ? undefined : await toolbox.peek!(path);
       try {
         const output = await runCall(call);
-        activity.finish(id, name, output);
+        const after = path === undefined ? undefined : await toolbox.peek!(path);
+        // Without the file as it was, only a newly created file's change is known.
+        const known = after !== undefined && (before !== undefined || output.startsWith("Created "));
+        activity.finish(id, name, output, known ? { path: typeof path === "string" ? path : "", before: before ?? "", after } : undefined);
         return output;
       } catch (error) {
         activity.finish(id, name, "Error: " + (error instanceof Error ? error.message : "the call failed."));

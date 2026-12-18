@@ -21,8 +21,13 @@ export function useReplyActivity(id: string) {
 }
 
 /** Collects a reply's activity events. `take` returns what the turn keeps and forgets the live list. */
-export function recordActivity(id: string) {
-  lists.set(id, []);
+/**
+ * Starts recording a reply's activity. A resumed reply starts from what its earlier run showed; those steps are renamed,
+ * because the new run numbers its own from the start again.
+ */
+export function recordActivity(id: string, earlier: readonly ActivityItem[] = []) {
+  const renamed = (value: string) => "r" + value;
+  lists.set(id, earlier.map(item => ({ ...item, id: renamed(item.id), ...(item.parent && { parent: renamed(item.parent) }) })));
   return {
     receive(event: ActivityEvent) {
       const current = lists.get(id);

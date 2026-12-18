@@ -439,7 +439,7 @@ export class Providers {
           const system = extra ? [...(folder ? working : role), extra.instruction, closing(!!folder)].join("\n") : plain;
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {
-            tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs, activity: onActivity,
+            tools: extra.tools, call: extra.call, timeoutMs: extra.timeoutMs, activity: onActivity, peek: extra.peek,
             plainSystem: notes ? plain + "\nProject notes: " + JSON.stringify(notes) : plain }, onText, onCost, mode,
             extra && resumes(this.checkpoints.for(requestId, model, lines.at(-1)!.content), seen));
         }

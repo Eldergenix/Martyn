@@ -7,8 +7,11 @@ async function load(entry) {
   return import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
 }
 const { complete } = await load("source/electron-main/nullwright/catalog.ts");
-const { describeCall, lineDiff, sourcesIn, ReplyActivity } = await load("source/electron-main/nullwright/activity.ts");
-const { applyActivity, settleActivity, activityLimits } = await load("source/shared/activity.ts");
+const { describeCall, lineDiff, sourcesIn, ReplyActivity, callFailed } = await load("source/electron-main/nullwright/activity.ts");
+const { applyActivity, settleActivity, activityLimits, unmetGoal } = await load("source/shared/activity.ts");
+// The live store batches its updates per frame, which Node has no notion of.
+globalThis.requestAnimationFrame ??= callback => setTimeout(callback, 0);
+const { recordActivity } = await load("frontend/src/bounty/chat/replyActivity.ts");
 const { readStep } = await load("source/electron-main/nullwright/replyStream.ts");
 
 const route = { id: "hinoki:hinoki-offensive", provider: "hinoki", model: "hinoki-offensive", url: "https://inference.test/v1", label: "Test" };
@@ -136,4 +139,77 @@ test("A streamed step may end without [DONE], but not without a finish reason", 
     { headers: { "content-type": "text/event-stream" } }), {});
   assert.equal(ok.choices[0].message.content, "hi");
   await assert.rejects(readStep(new Response("data: " + JSON.stringify({ choices: [{ delta: { content: "hi" } }] }) + "\n\n"), {}), /complete step/);
+});
+
+test("A call's row fails when the tool says it did not do its work", () => {
+  assert.equal(callFailed("bash", "boom\n[exit code 1]"), true);
+  assert.equal(callFailed("bash", "[exit code 2]"), true);
+  assert.equal(callFailed("bash", "partial\n[the command timed out after 120 seconds]"), true);
+  assert.equal(callFailed("bash", "ok\n[exit code 0]"), false);
+  assert.equal(callFailed("edit_file", "old_string was not found in src/a.ts. Read the file and copy the text exactly."), true);
+  assert.equal(callFailed("edit_file", "Edited src/a.ts (2 replacements)."), false);
+  assert.equal(callFailed("write_file", "The user declined. Don't retry this; continue without it or ask the user."), true);
+  assert.equal(callFailed("write_file", "Created src/b.ts (3 lines)."), false);
+  assert.equal(callFailed("read_file", "The tool failed: EISDIR"), true);
+  assert.equal(callFailed("read_file", "     1\tconst a = 1;"), false);
+});
+
+test("Writes and edits show the file's real change, read before and after", async t => {
+  const files = new Map([["a.txt", "a\nb"], ["b.txt", "x\ny\nx"]]);
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let n = 0;
+  globalThis.fetch = async () => json([
+    { message: { role: "assistant", content: null, tool_calls: [call("w", "write_file", { path: "a.txt", content: "c" })] }, finish_reason: "tool_calls" },
+    { message: { role: "assistant", content: null, tool_calls: [call("e", "edit_file", { path: "b.txt", old_string: "x", new_string: "z", replace_all: true })] }, finish_reason: "tool_calls" },
+    { message: { role: "assistant", content: "Done." }, finish_reason: "stop" },
+  ][n++]);
+  const run = async (name, args) => {
+    if (name === "write_file") { files.set(args.path, args.content); return "Wrote " + args.path + " (1 lines)."; }
+    files.set(args.path, files.get(args.path).split(args.old_string).join(args.new_string));
+    return "Edited " + args.path + " (2 replacements).";
+  };
+  let items = [];
+  await complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], undefined,
+    { plainSystem: "s", tools: ["write_file", "edit_file"].map(tool), call: run, peek: async path => files.get(path),
+      activity: event => { items = applyActivity(items, event); } });
+  const [write, edit] = items.filter(i => i.type === "tool");
+  assert.deepEqual([write.diff.added, write.diff.removed], [1, 2], "an overwrite counts the lines it replaced");
+  assert.deepEqual([edit.diff.added, edit.diff.removed], [3, 3], "replace_all shows every replacement");
+  assert.deepEqual(edit.diff.lines, ["-x", "-y", "-x", "+z", "+y", "+z"]);
+});
+
+test("A diff preview stays small however long its lines are", () => {
+  const diff = lineDiff("big.txt", "", "x".repeat(2_000_000));
+  assert.equal(diff.added, 1);
+  assert.ok(diff.lines.join("").length <= activityLimits.diffChars);
+  const many = lineDiff("many.txt", "", Array.from({ length: 1000 }, () => "y".repeat(300)).join("\n"));
+  assert.equal(many.added, 1000);
+  assert.ok(many.lines.join("").length <= activityLimits.diffChars);
+  const saved = settleActivity([{ id: "a1", type: "tool", status: "done", startedAt: 1,
+    diff: { path: "old", added: 1, removed: 0, lines: ["+" + "z".repeat(50000)] } }]);
+  assert.ok(saved[0].diff.lines[0].length < 1000, "saved activity from before the cap is clipped too");
+});
+
+test("A refused set_goal leaves the open goal alone, and an unmet goal is not shown as done", () => {
+  let items = [];
+  const steps = new ReplyActivity(event => { items = applyActivity(items, event); });
+  steps.goal("set_goal", { objective: "Ship it" }, "Goal set. Keep working until it is met, then call complete_goal.");
+  steps.goal("set_goal", { objective: "" }, "Give the objective: what done looks like.");
+  steps.goal("complete_goal", { status: "done" }, "There is no open goal.");
+  assert.equal(items.length, 1);
+  assert.deepEqual([items[0].text, items[0].status], ["Ship it", "running"]);
+  const [kept] = settleActivity(items);
+  assert.deepEqual([kept.status, kept.output], ["failed", unmetGoal]);
+});
+
+test("A resumed reply keeps its earlier steps, and the new run's ids don't overwrite them", () => {
+  const earlier = [{ id: "a1", type: "tool", status: "done", title: "Read", startedAt: 1 },
+    { id: "a2", type: "agent", status: "done", startedAt: 1 }, { id: "a2.1", parent: "a2", type: "tool", status: "done", startedAt: 1 }];
+  const live = recordActivity("resumed-turn", earlier);
+  live.receive({ op: "add", item: { id: "a1", type: "tool", status: "running", title: "Ran", startedAt: 2 } });
+  live.receive({ op: "update", id: "a1", patch: { status: "done" } });
+  const items = live.take();
+  assert.deepEqual(items.map(i => [i.id, i.parent, i.title]),
+    [["ra1", undefined, "Read"], ["ra2", undefined, undefined], ["ra2.1", "ra2", undefined], ["a1", undefined, "Ran"]]);
 });

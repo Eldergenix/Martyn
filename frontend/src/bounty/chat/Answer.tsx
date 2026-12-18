@@ -11,7 +11,7 @@ import { documentEvidence, type Turn } from "./history";
 import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
 import { useReplyPreview } from "./replyPreview";
 import { useReplyActivity } from "./replyActivity";
-import { ActivityStream, activityLabel } from "./ActivityStream";
+import { ActivityStream, OpenLink, activityLabel } from "./ActivityStream";
 import { renderer } from "./markdown";
 import { ThreadTip } from "./ThreadTip";
 import { MonitorAlert } from "./MonitorAlert";
@@ -82,7 +82,8 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
   const activity = () => view({kind:"activity", turnId:turn.id});
   const date = turn.endedAt ? new Date(turn.endedAt) : undefined;
   const model = names[turn.provider] + " · " + modelLabel(turn.provider, turn.model);
-  return <article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
+  const openLink = (url: string) => view({kind:"browser", url});
+  return <OpenLink.Provider value={openLink}><article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
     {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <SkillChip name={turn.skill}/>}{turn.prompt}</div>}
     {full && <div className="speaker"><ProviderLogo provider={turn.provider} size={17}/>{names[turn.provider]}
       {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
@@ -91,7 +92,7 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     {turn.status !== "pending" && ((turn.kind && turn.kind !== "Chat") || turn.detail || full) &&
       <TurnProgress turn={turn} show={activity}/>}
     {turn.status !== "pending" && !!turn.activity?.length &&
-      <ActivityStream items={turn.activity} live={false} startedAt={turn.startedAt} endedAt={turn.endedAt}/>}
+      <ActivityStream items={turn.activity} live={false} startedAt={turn.startedAt} endedAt={turn.endedAt} answered={!!turn.response?.trim()}/>}
     {!!turn.sources?.length && <details className="trace" open={full}>
       <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} selected{turn.journal && " · " + turn.readings?.filter(r => r.reused).length + " notes reused"}</summary>
       {turn.journal && <p>{readingUsage(turn)}</p>}
@@ -137,5 +138,5 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     {turn.status === "pending" && <LiveReply turn={turn} show={activity}/>}
     {turn.detail && <div className="turnError"><TriangleAlert/><p className="failed" role="status">{turn.detail}</p>
       <button className="subtle" onClick={() => reuse(turn.prompt)}>Edit prompt</button></div>}
-  </article>;
+  </article></OpenLink.Provider>;
 }

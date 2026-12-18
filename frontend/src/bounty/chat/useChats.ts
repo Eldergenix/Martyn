@@ -211,6 +211,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       ...(review && { journal: review.journal, readings: review.readings, costs: [...costs] }),
       ...(model.endpointState === "scaledToZero" && { progress: "Waking the Hugging Face endpoint. This can take several minutes" }),
       kind: options.kind, sources: options.sources, ...(options.skill && { skill: options.skill.name }),
+      // A resumed reply keeps the steps its earlier run showed until the new run records them again.
+      ...(resume?.activity && { activity: resume.activity }),
       ...(options.kind === "Artifact" && { requiredSections: options.requiredSections ?? [] }),
     };
     const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(),
@@ -296,7 +298,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         });
         await finish(next.id, turn.id, { status: "answered", ...result, costs });
       } else {
-        steps = recordActivity(turn.id);
+        steps = recordActivity(turn.id, resume?.activity);
         const live = steps;
         await previewReply(turn.id, async write => {
           // The chat's folder, chosen in the composer's project menu, is where the agent works.

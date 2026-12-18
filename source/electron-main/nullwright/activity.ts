@@ -1,4 +1,4 @@
-import { activityLimits, clip, type ActivityDiff, type ActivityItem, type ActivitySink, type ActivitySource } from "../../shared/activity.js";
+import { activityLimits, clip, clipDiffLines, type ActivityDiff, type ActivityItem, type ActivitySink, type ActivitySource } from "../../shared/activity.js";
 
 const text = (value: unknown) => typeof value === "string" ? value : "";
 const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -32,7 +32,7 @@ export function lineDiff(path: string, before: string, after: string): ActivityD
     ...added.map(line => "+" + line),
     ...a.slice(a.length - tail, a.length - tail + 3).map(line => " " + line),
   ];
-  return { path, added: added.length, removed: removed.length, lines: lines.slice(0, activityLimits.diffLines) };
+  return { path, added: added.length, removed: removed.length, lines: clipDiffLines(lines) };
 }
 
 /** How a call appears in the chat: its kind, verb, target, arguments and, for edits, its diff. */
@@ -85,7 +85,26 @@ export function sourcesIn(output: string): ActivitySource[] {
 }
 
 // Outputs that mean the call did not do its work, whatever the tool.
-const failure = /^(The tool did not answer|The arguments were not valid JSON|You already called|This tool is not available|Error\b|Failed\b|Denied\b|The user (declined|denied))/i;
+const failure = /^(The tool did not answer|The arguments were not valid JSON|You already called|This tool is not available|Error\b|Failed\b|Denied\b|The user (declined|denied)|The tool failed|No such file|Permission denied|Stopped\.|Unknown tool|This chat is in Plan mode|This run's tool output budget)/i;
+// The chat folder's own tools say exactly what success looks like; anything else from them is a refusal or an error.
+const succeeded: Record<string, RegExp> = { write_file: /^(Wrote|Created) /, edit_file: /^Edited / };
+// A command's last line is its status: anything but exit code 0 means it did not finish cleanly.
+const commandStatus = /\[(exit code (-?\d+)|ended by [^\]]+|the command [^\]]+|could not start the shell[^\]]*)\]$/;
+
+/** Whether a call's output says it did not do its work. */
+export function callFailed(name: string, output: string) {
+  if (failure.test(output)) return true;
+  const success = succeeded[name];
+  if (success) return !success.test(output);
+  if (name === "bash") {
+    const status = commandStatus.exec(output);
+    return !!status && status[2] !== "0";
+  }
+  return false;
+}
+
+/** The change a write or edit made, read from the file before and after it. */
+export type FileChange = { path: string; before: string; after: string };
 
 /**
  * A reply's activity, sent to the chat as it happens. Item ids are this reply's own, never the model's call ids,
@@ -144,14 +163,16 @@ export class ReplyActivity {
     return this.add({ type: "tool", status: "running", ...describeCall(name, args) });
   }
 
-  finish(id: string, name: string, raw: string) {
+  /** A call ended. A write or edit that read its file before and after shows that change rather than its arguments. */
+  finish(id: string, name: string, raw: string, change?: FileChange) {
     // Untrusted output arrives fenced for the model. The chat shows it as plain text.
     const output = raw.replace(/<\/?tool_output\b[^>]*>\n?/g, "").trim();
-    const failed = failure.test(output);
+    const failed = callFailed(name, output);
     const sources = name === "web_search" ? sourcesIn(output) : [];
     this.emit({ op: "update", id, patch: {
       status: failed ? "failed" : "done", endedAt: Date.now(), output: clip(output, activityLimits.preview),
       ...(sources.length && { sources }),
+      ...(change && !failed && { diff: lineDiff(change.path, change.before, change.after) }),
     } });
   }
 
@@ -160,9 +181,11 @@ export class ReplyActivity {
     this.settle();
     const input = record(args);
     if (name === "set_goal") {
+      // A refused objective leaves the open goal as it was.
+      if (!output.startsWith("Goal set")) return;
       if (this.goalId) this.emit({ op: "update", id: this.goalId, patch: { status: "done", endedAt: Date.now() } });
-      this.goalId = this.add({ type: "goal", status: "running", text: text(input.objective) });
-    } else if (this.goalId && !failure.test(output)) {
+      this.goalId = this.add({ type: "goal", status: "running", text: text(input.objective).trim() });
+    } else if (this.goalId && output.startsWith("Goal closed")) {
       this.emit({ op: "update", id: this.goalId, patch: {
         status: input.status === "blocked" ? "failed" : "done", endedAt: Date.now(), output: clip(text(input.summary), activityLimits.preview),
       } });
