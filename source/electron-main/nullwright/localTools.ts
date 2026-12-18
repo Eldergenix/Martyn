@@ -35,7 +35,9 @@ const skipDirs = new Set([".git", "node_modules", ".hg", ".svn", "__pycache__", 
 
 /** Names that hold secrets, anywhere in a path. */
 const secretDirs = new Set([".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", "Keychains", ".gcloud"]);
-const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|keystore|jks)|\.?credentials(\.json)?|secrets?\.(json|ya?ml|toml)|auth\.json|hosts\.ya?ml)$/i;
+const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|keystore|jks)|\.?credentials(\.json)?|secrets?\.(json|ya?ml|toml))$/i;
+/** Sign-ins of the Codex and GitHub CLIs, whose names are too common to match anywhere. */
+const toolSecrets = [["/.codex/", "auth.json"], ["/.config/gh/", "hosts.yml"]];
 
 /** Templates of .env files hold no secrets. */
 const exampleEnv = /^\.env\.(example|sample|template|dist|defaults)$/i;
@@ -53,6 +55,8 @@ function cut(output: string) {
 
 export async function localTools(options: LocalOptions): Promise<AgentTools> {
   const { root, confirm, agent, tainted } = options;
+  /** Process groups this reply's commands started, ended with the reply so background jobs don't outlive it. */
+  const groups = new Set<number>();
   const home = homedir();
   const privateDirs = await Promise.all((options.privateDirs ?? []).map(dir => realpath(dir).catch(() => resolve(dir))));
   const within = (path: string, dir: string) => path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
@@ -67,7 +71,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       // A link to a file that doesn't exist yet: writing would create its target, so that is where it points.
       const info = await lstat(path).catch(() => undefined);
       if (info?.isSymbolicLink()) return real(resolve(dirname(path), await readlink(path)), depth + 1);
-      return join(await real(parent, depth + 1), basename(path));
+      return join(await real(parent, depth), basename(path));
     }
   }
 
@@ -80,7 +84,9 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   }
   function secretPath(path: string) {
     const file = basename(path);
+    const slashed = path.split(sep).join("/");
     return path.split(sep).some(name => secretDirs.has(name)) || (secretFile.test(file) && !exampleEnv.test(file)) ||
+      toolSecrets.some(([dir, name]) => file === name && slashed.includes(dir!)) ||
       privateDirs.some(dir => within(path, dir));
   }
 
@@ -242,8 +248,12 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     return new Promise<string>(resolvePromise => {
       // Its own process group, so a stop or a timeout ends what it started too.
       const child = spawn(program, [...flags, command], { cwd: root, env, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-      let output = "", ended: string | undefined, done = false;
-      const take = (chunk: Buffer) => { if (output.length < outputChars * 4) output += chunk.toString("utf8"); };
+      let output = "", ended: string | undefined, done = false, dropped = 0;
+      if (child.pid && !windows) groups.add(child.pid);
+      const take = (chunk: Buffer) => {
+        if (output.length < outputChars * 4) output += chunk.toString("utf8");
+        else dropped += chunk.length;
+      };
       child.stdout.on("data", take);
       child.stderr.on("data", take);
       const kill = (force: boolean) => {
@@ -260,7 +270,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         signal?.removeEventListener("abort", onAbort);
         // A program that left its group, such as a daemon, can hold the pipes open; the call still ends.
         child.stdout.destroy(); child.stderr.destroy();
-        resolvePromise(cut(output.trimEnd()) + (output.trim() ? "\n" : "") + "[" + status + "]");
+        const more = dropped ? "\n[Output stopped being kept after " + outputChars * 4 + " characters; " + dropped + " more bytes were not read.]" : "";
+        resolvePromise(cut(output.trimEnd()) + more + (output.trim() || more ? "\n" : "") + "[" + status + "]");
       };
       const stop = (why: string) => {
         if (ended) return;
@@ -301,7 +312,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         ignore_case: { type: "boolean" }, output_mode: { type: "string", enum: ["content", "files_with_matches"] },
       }, required: ["pattern"] } },
     { name: "bash", description: "Run a shell command in the chat's folder and return its output and exit code. " +
-      "Use it for git, builds, tests, package managers and other programs.", parameters: { type: "object", properties: {
+      "Use it for git, builds, tests, package managers and other programs. Background jobs (&) end when your reply ends.", parameters: { type: "object", properties: {
         command: { type: "string" }, timeout_ms: { type: "integer", description: "Up to 480000; 120000 by default." },
         description: { type: "string", description: "What the command does, in a few words." },
       }, required: ["command"] } },
@@ -339,7 +350,13 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           : "The tool failed: " + (error instanceof Error ? error.message : "unknown error");
       }
     },
-    close: async () => undefined,
+    async close() {
+      for (const group of groups) {
+        try { process.kill(-group, "SIGTERM"); } catch { /* already gone */ }
+        setTimeout(() => { try { process.kill(-group, "SIGKILL"); } catch { /* gone */ } }, 3000).unref();
+      }
+      groups.clear();
+    },
   };
 }
 

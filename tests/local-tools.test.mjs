@@ -295,3 +295,16 @@ test("Outside content in the conversation, or read earlier in the chat, makes co
   assert.equal(asked.length, 2);
   assert.equal(await readFile(join(project, "ran")).then(() => true, () => false), false);
 });
+
+test("Background jobs end with the reply, long new paths can be written, and cut output says so", posix, async t => {
+  const { root, call, tools } = await setup(t);
+  const pid = (await call("bash", { command: "sleep 30 & echo $!" })).split("\n")[0];
+  assert.doesNotThrow(() => process.kill(Number(pid), 0));
+  await tools.close();
+  await new Promise(done => setTimeout(done, 300));
+  assert.throws(() => process.kill(Number(pid), 0));
+  const deep = Array.from({ length: 45 }, (_, i) => "d" + i).join("/") + "/f.txt";
+  assert.match(await call("write_file", { path: deep, content: "x" }), /^Created /);
+  assert.match(await call("bash", { command: "seq 1 200000" }), /Output stopped being kept after 120000 characters; \d+ more bytes were not read\.\]\n\[exit code 0\]$/);
+  assert.match(await call("write_file", { path: "fixtures/auth.json", content: "{}" }), /^Created /);
+});

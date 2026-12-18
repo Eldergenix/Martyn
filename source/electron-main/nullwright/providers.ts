@@ -383,10 +383,11 @@ export class Providers {
         // Asked only when there are tools to give: Claude Code needs restricted mode for them.
         const folder = mode !== "journal" && scope !== undefined && this.local && await cliToolsSupported(local.provider)
           ? await this.local(scope, local.provider === "claude" ? "Claude Code" : "Codex", () => seen.tainted, false) : undefined;
-        extra = watchTaint(!(tools || chain || folder) || !await cliToolsSupported(local.provider) ? undefined : combine([tools && {
+        // The folder's tools come first, so another tool set can't take over one of their names.
+        extra = watchTaint(!(tools || chain || folder) || !await cliToolsSupported(local.provider) ? undefined : combine([folder, tools && {
           tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
           timeoutMs: () => 60000, call: tools.call, close: async () => undefined,
-        }, chain ? await blockscoutTools(task.signal) : undefined, folder]), seen);
+        }, chain ? await blockscoutTools(task.signal) : undefined]), seen);
         const instruction = extra ? [...(folder ? working : role), extra.instruction, closing(!!folder)].join("\n") : plain;
         reply = await subscriptionReply(local.provider, local.model, instruction,
           { projectNotes: notes, messages: lines }, task.signal, effort, extra, onText, value => { estimate = value; });
@@ -411,11 +412,11 @@ export class Providers {
             : this.extraTools && await this.extraTools(route.label, task.signal, () => task.abort(), requestId).catch(() => undefined);
           const folder = mode !== "journal" && scope !== undefined && this.local
             ? await this.local(scope, route.label, () => seen.tainted, !!approved?.tools.some(tool => tool.name.startsWith("sandbox_"))) : undefined;
-          extra = mode === "journal" ? undefined : watchTaint(combine([tools && {
+          extra = mode === "journal" ? undefined : watchTaint(combine([folder, tools && {
             tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
             // Gated calls include the time the user spends on the dialog.
             timeoutMs: name => gatedTools.has(name) ? 5 * 60000 : 60000, call: tools.call, close: async () => undefined,
-          }, chain ? await blockscoutTools(task.signal) : undefined, approved, folder]), seen);
+          }, chain ? await blockscoutTools(task.signal) : undefined, approved]), seen);
           const system = extra ? [...(folder ? working : role), extra.instruction, closing(!!folder)].join("\n") : plain;
           const full = notes ? system + "\nProject notes: " + JSON.stringify(notes) : system;
           reply = await complete(route, key, [{ role: "system", content: full }, ...lines], task.signal, extra && {
