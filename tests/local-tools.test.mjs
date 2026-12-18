@@ -382,7 +382,7 @@ test("Read-only commands in the folder run without asking; anything else asks", 
   const { root, outside, asked, call } = await setup(t, { mode: "Manual", granted: () => false, answer: false });
   await writeFile(join(root, "a.txt"), "foo\n"); await writeFile(join(root, ".env"), "KEY=1"); await writeFile(join(outside, "x"), "x");
   for (const command of ["ls", "pwd && ls | wc -l", "cat a.txt", "grep foo a.txt", "head -n 1 a.txt 2>&1", "find . -name '*.txt'",
-    "git status 2>/dev/null; true", "cd . && cat a.txt", "ls *.txt", "wc -l < a.txt"]) {
+    "git status 2>/dev/null; true", "cd . && cat a.txt", "ls *.txt", "wc -l < a.txt", "git log --oneline -n 3 --format=%h", "git diff --stat -- a.txt"]) {
     assert.doesNotMatch(await call("bash", { command }), /declined/, command);
   }
   assert.deepEqual(asked, []);
@@ -391,7 +391,9 @@ test("Read-only commands in the folder run without asking; anything else asks", 
     "cd .. && cat outside/x", "cat ~root/x", "ls | sh", "cat a.txt | tee b.txt", "echo $(id)", "cat <<EOF\nx\nEOF", "cat {a,b}.txt",
     "grep -ie x .env", "grep -e x .env", "git diff /dev/null " + join(outside, "x"), "git blame --contents " + join(outside, "x") + " a.txt",
     "mkdir -p d/e; cd d/e | cat ../../../outside/x", "cd d/e; cat ../../../outside/x", "cd missing || cat ../outside/x",
-    "cd d && true & cat ../outside/x"]) {
+    "cd d && true & cat ../outside/x", "mkdir -p d && cd d | cat ../../outside/x", "git diff --out=x", "git diff --no-ind /a /b",
+    "git log -- -x " + join(outside, "x"), "git log --format=x --output-directory=/tmp", "grep --rec KEY .", "diff --to-file=.. a.txt",
+    "wc --files0-from=list", "git status --unknown"]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
   assert.equal(await readFile(join(root, "a.txt"), "utf8"), "foo\n");
@@ -478,6 +480,7 @@ test("In one command, a write followed by git asks, since the write could plant 
   await mkdir(join(root, "plain/.git"), { recursive: true });
   await writeFile(join(root, "plain/.git/config"), "[core]\n\tbare = false\n");
   assert.match(await call("bash", { command: "cp -R plain copy && cd copy && git status" }), /declined/);
+  assert.match(await call("bash", { command: "cp -R plain copy2 && cd copy2 && git status > out.txt" }), /declined/);
   assert.doesNotMatch(await call("bash", { command: "cd plain && git status" }), /declined/);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 2);
 });

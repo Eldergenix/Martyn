@@ -55,6 +55,14 @@ const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.
 /** Sign-ins of CLIs whose file names are too common to match anywhere: Codex, GitHub CLI and container registries. */
 const toolSecrets = [/\/\.codex\/auth\.json$/i, /\/(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i, /\/containers\/auth\.json$/i, /\/\.docker\/config\.json$/i];
 
+/** Options of git's read-only commands that run without asking: exact names, or a name with a value. */
+const gitFlag = new RegExp("^(-[sbuzcmonepwSGLU]+\\d*|-\\d+|--(short|branch|porcelain|long|stat|numstat|shortstat|name-only|name-status|cached|staged|" +
+  "summary|patch|no-patch|oneline|graph|decorate|no-decorate|all|reverse|no-merges|merges|first-parent|abbrev-commit|no-color|" +
+  "ignore-all-space|ignore-space-change|word-diff|tags|always|dirty|others|modified|exclude-standard|show-toplevel|abbrev-ref|" +
+  "git-dir|is-inside-work-tree|verify|summary|numbered|email|follow|root|full-name)" +
+  "|--(format|pretty|since|until|after|before|author|committer|grep|date|abbrev|color|porcelain|untracked-files|max-count|skip|" +
+  "unified|word-diff|diff-filter)=[^/~]*)$");
+
 /** Git settings that run a program or pull in other settings. */
 const runsPrograms = /\b(fsmonitor|hookspath|pager|external|textconv|clean|smudge|process|command|sshcommand|gitproxy|askpass|editor|include|includeif|alias|helper|program|tool|cmd|uploadpack|receivepack|worktree|worktreeconfig|extensions|gpg|signature)/i;
 /** Set for commands that run without asking, so git in them can't start a monitor, pager, diff program or bare repository. */
@@ -315,25 +323,38 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   /** Commands that only read, run without asking when every path they read is in the folder and not a secret. */
   async function readOnly(words: Word[], cwd: string): Promise<boolean> {
     const program = words[0]!.text, args = words.slice(1);
-    const flags = args.filter(word => word.text.startsWith("-") && word.text !== "-");
-    const operands = args.filter(word => !flags.includes(word));
-    // A path inside an option, as in --file=/etc/x, isn't followed.
-    if (program !== "git" && flags.some(word => word.text.includes("/") || word.glob)) return false;
+    // After --, every word is an operand.
+    const end = args.findIndex(word => word.text === "--");
+    const flags = args.filter((word, i) => (end < 0 || i < end) && word.text.startsWith("-") && word.text !== "-" && word.text !== "--");
+    const operands = args.filter((word, i) => !flags.includes(word) && i !== end);
+    if (flags.some(word => word.glob)) return false;
+    // The value of an option such as --file=x or --to-file=.. is checked as a path.
+    const values = flags.filter(word => word.text.startsWith("--") && word.text.includes("="))
+      .map(word => ({ text: word.text.slice(word.text.indexOf("=") + 1), glob: false }));
+    if (program !== "git" && (values.some(value => !value.text) || !await readable(values.filter(value => value.text), cwd))) return false;
     const short = (letters: string) => flags.some(word => /^-[^-]/.test(word.text) && [...letters].some(c => word.text.includes(c)));
+    // Long options may be shortened, as in --rec for --recursive, so any prefix of a refused name is refused.
+    const long = (...names: string[]) => flags.some(word => {
+      const name = word.text.startsWith("--") ? word.text.slice(2).split("=")[0]! : "";
+      return !!name && names.some(refused => refused.startsWith(name));
+    });
     switch (program) {
       case "pwd": case "echo": case "true": case "whoami": case "uname": case "which":
         return true;
-      case "ls": case "du": case "stat": case "wc":
+      case "du": case "wc":
+        if (long("files0-from")) return false;
+        // falls through
+      case "ls": case "stat":
         // A bare pattern such as *.ts lists names here; one with a path could reach elsewhere.
         return !operands.some(word => word.glob && /[/~]/.test(word.text)) && await readable(operands.filter(word => !word.glob), cwd);
       case "tree":
-        return !short("o") && !flags.some(word => word.text.startsWith("--output")) && readable(operands, cwd);
+        return !short("o") && !long("output", "fromfile") && readable(operands, cwd);
       case "file":
-        return !short("mfC") && !flags.some(word => /^--(magic-file|files-from|compile)/.test(word.text)) && readable(operands, cwd);
+        return !short("mfC") && !long("magic-file", "files-from", "compile") && readable(operands, cwd);
       case "cat": case "head": case "tail": case "diff": case "cmp":
         return readable(operands, cwd);
       case "grep": case "egrep": case "fgrep": {
-        if (short("rRdfD") || flags.some(word => /^--(recursive|dereference-recursive|directories|devices|file)/.test(word.text))) return false;
+        if (short("rRdfD") || long("recursive", "dereference-recursive", "directories", "devices", "file", "exclude-from")) return false;
         // The pattern may come from -e, so every operand is checked as a path; a pattern that looks like one asks.
         return readable(operands, cwd);
       }
@@ -346,10 +367,19 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       case "git": {
         if (!await plainRepository(cwd)) return false;
         const sub = args[0]?.text, rest = args.slice(1);
-        if (rest.some(word => /^--(output|no-index|ext-diff|textconv|exec|contents)/.test(word.text) || word.glob)) return false;
-        // Outside a repository, git diff compares any two files, so every operand must be a path in the folder.
-        if (["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"].includes(sub ?? ""))
-          return readable(rest.filter(word => !word.text.startsWith("-")), cwd);
+        if (["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"].includes(sub ?? "")) {
+          // Only known read-only options; everything else, including after --, is a path in the folder. Outside a
+          // repository git diff compares any two files, so that matters.
+          let ended = false;
+          const paths: Word[] = [];
+          for (const word of rest) {
+            if (word.glob) return false;
+            if (ended || !word.text.startsWith("-")) paths.push(word);
+            else if (word.text === "--") ended = true;
+            else if (!gitFlag.test(word.text)) return false;
+          }
+          return readable(paths, cwd);
+        }
         const listing: Record<string, string[]> = { branch: ["-a", "-r", "-v", "-vv", "--list", "--all", "--remotes", "--show-current"],
           tag: ["-l", "--list"], remote: ["-v"] };
         return !!sub && sub in listing && rest.every(word => listing[sub]!.includes(word.text));
@@ -404,13 +434,17 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     let wrote = false;
     const gitParts: Segment[] = [];
     const followsCd = parsed.segments.every(part => part.joined === "" || part.joined === "&&" || part.joined === "|");
+    const segments = parsed.segments;
     for (const part of parsed.segments) {
       let ok = !part.assigns;
       let reads = ok;
       if (ok && part.words.length) {
         const program = part.words[0]!.text;
         if (program === "cd") {
-          const target = followsCd && part.joined !== "|" && part.words.length === 2 ? await argPlace(part.words[1]!, cwd) : undefined;
+          // A cd inside a pipeline runs apart, so it moves nothing; it counts only when && follows.
+          const nextJoin = segments[segments.indexOf(part) + 1]?.joined;
+          const target = followsCd && part.joined !== "|" && (nextJoin === undefined || nextJoin === "&&") && part.words.length === 2
+            ? await argPlace(part.words[1]!, cwd) : undefined;
           ok = reads = !!target?.inside && !target.secret;
           if (target && ok) cwd = target.path;
         } else {
@@ -427,7 +461,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       if (!ok) asking.push(part);
       else if (mode === "Plan" && !reads) asking.push(part);
       else if (!reads) wrote = true;
-      if (ok && reads && part.words[0]?.text === "git") gitParts.push(part);
+      // Any git that would run without asking, redirects or not.
+      if (ok && part.words[0]?.text === "git") gitParts.push(part);
     }
     // A command that writes, then runs git, could create the repository git reads; such git asks.
     if (wrote) asking.push(...gitParts.filter(part => !asking.includes(part)));
