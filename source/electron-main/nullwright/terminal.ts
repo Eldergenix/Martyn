@@ -16,7 +16,7 @@ const maxWrite = 64 * 1024;
 // The boot script reports the shell's terminal device first, so resizes can reach it later.
 const ttyMark = /\x1b\]777;nullwright-tty;([^\x07]*)\x07/;
 // Keys that belong to this app, not to the user's shell.
-const privateEnv = /^(HINOKI_API_KEY|NOTHOLY_API_KEY|ELECTRON_.*|NODE_OPTIONS|VITE_.*|npm_.*)$/;
+export const privateEnv = /^(HINOKI_API_KEY|NOTHOLY_API_KEY|ELECTRON_.*|NODE_OPTIONS|VITE_.*|npm_.*)$/;
 
 type Session = { child: ChildProcess; tty?: string | undefined; head: string; out: string; timer?: NodeJS.Timeout | undefined };
 
@@ -24,7 +24,7 @@ function size(value: unknown, fallback: number) {
   return typeof value === "number" && Number.isInteger(value) && value >= 2 && value <= 500 ? value : fallback;
 }
 
-function shellPath() {
+export function shellPath() {
   const fallback = process.platform === "darwin" ? "/bin/zsh" : "/bin/bash";
   const chosen = process.env.SHELL;
   return chosen && isAbsolute(chosen) && existsSync(chosen) ? chosen : existsSync(fallback) ? fallback : "/bin/sh";

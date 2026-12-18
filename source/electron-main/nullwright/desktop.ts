@@ -16,6 +16,7 @@ import { literature } from "./literature.js";
 import { renderChart } from "./ChartCard.js";
 import { createDictation } from "./dictation.js";
 import { chatFolders } from "./chatFolder.js";
+import { localTools } from "./localTools.js";
 import { findSkill } from "./skillSearch.js";
 import { sponsoredModels } from "./sponsored.js";
 import { benchmarkRanks, benchmarkDetails } from "./benchmarks.js";
@@ -311,6 +312,16 @@ export function startNullwright(dist: string) {
       const value = (outcome && typeof outcome === "object" ? outcome : {}) as Record<string, unknown>;
       return security.endedRun(text(id), { ok: value.ok === true, detail: text(value.detail, 500) });
     });
+    const folders = chatFolders(app.getPath("userData"), async () => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return;
+      const result = await dialog.showOpenDialog(owner, {
+        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
+        message: "Agents in this chat can read and edit files and run commands in this folder without asking. " +
+          "Anything outside it asks first.",
+      });
+      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
+    });
     const store = new Providers(app.getPath("userData"), safeStorage,
       // Unpackaged builds only. Release builds never read developer keys.
       app.isPackaged ? {} : {
@@ -326,6 +337,11 @@ export function startNullwright(dist: string) {
         // Created below; a chat cannot start before the window, so it exists by then.
         await artexAgentTools(artex),
       ]), {
+        // Files and a shell in the chat's own folder.
+        async localTools(scope, agent, tainted, sandboxes) {
+          const root = await folders.path(scope);
+          return root ? localTools({ root, confirm: confirmAgent, agent, tainted, sandboxes, privateDirs: [app.getPath("userData")] }) : undefined;
+        },
         // NotHoly's port scan, file analysis and skill run ask before every call.
         confirm: confirmAgent,
         async pickFile() {
@@ -407,15 +423,6 @@ export function startNullwright(dist: string) {
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
     handle("cancelDictation", dictation.cancel);
-    const folders = chatFolders(app.getPath("userData"), async () => {
-      const owner = win;
-      if (!owner || owner.isDestroyed()) return;
-      const result = await dialog.showOpenDialog(owner, {
-        title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
-        message: "Browse local branches and attach selected text files. Your checkout stays unchanged.",
-      });
-      if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
-    });
     handle("chatFolder", folders.folder);
     handle("branchFiles", folders.files);
     handle("branchCommits", folders.commits);
@@ -489,7 +496,7 @@ export function startNullwright(dist: string) {
     handle("refresh", store.refresh.bind(store));
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal") => {
+    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string) => {
       const owner = win;
       const emit = (name: string, value: unknown) => {
         if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
@@ -497,7 +504,7 @@ export function startNullwright(dist: string) {
       };
       return store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
-        meter === true ? entry => emit("replyCost", entry) : undefined, mode);
+        meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope);
     });
     handle("stop", store.stop.bind(store));
     handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));

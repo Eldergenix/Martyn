@@ -146,7 +146,9 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   disconnect(provider: Account): Promise<Connection>;
   refresh(provider: Account | Local): Promise<Connection>;
   chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string, onText?: (delta: string) => void,
-    onCost?: import("./sessionCost.js").RecordCost, mode?: "journal"): Promise<string>;
+    onCost?: import("./sessionCost.js").RecordCost, mode?: "journal",
+    /** The chat's project or thread ("project-<id>" or "thread-<id>"): its folder is where the agent works. */
+    scope?: string): Promise<string>;
   cancelChat(requestId: string): Promise<void>;
   /** Tool rounds saved by a failed or stopped reply on this model, which a resume can reuse. */
   toolProgress(requestId: string, model: string): Promise<number>;

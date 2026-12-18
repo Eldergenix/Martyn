@@ -184,6 +184,8 @@ const readOnly: ReadonlySet<string> = new Set([
   "artex_tests", "artex_findings", "artex_test_details", "artex_report",
   "security_list_targets", "security_list_findings", "security_get_finding", "security_list_files", "security_read_file", "security_search",
   "monitor_list",
+  // Reads in the chat's folder. Outside it they still ask the user.
+  "read_file", "glob", "grep",
 ]);
 export const subagentMayUse = (name: string) => readOnly.has(name) || name.startsWith("blockscout_");
 

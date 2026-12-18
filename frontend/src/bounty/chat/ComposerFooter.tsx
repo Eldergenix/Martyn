@@ -272,6 +272,8 @@ export function ComposerFooter({ chats, bridge, model, request, reports, openFin
           {project && <button role="menuitem" onClick={() => { close(); editProject(); }}><Pencil/>{t("chat.editMemory")}</button>}
           <hr/><h3>{project ? "Project folder" : "Conversation folder"}</h3>
           {folder && <p dir="auto">{folder.path}</p>}
+          <p>{folder ? "Agents can read and edit files and run commands here without asking. Anything outside it asks first."
+            : "Choose a folder to let agents work in it: read and edit files and run commands, like a coding agent."}</p>
           <button role="menuitem" onClick={() => { close(); refresh("choose"); }}><FolderOpen/>Choose a folder…</button>
           {folder && <button role="menuitem" onClick={() => { close(); refresh("forget"); }}><Unlink/>Unlink folder</button>}
         </>}

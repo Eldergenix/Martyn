@@ -95,6 +95,12 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
   }
   return {
     folder,
+    /** The folder a chat's agents work in, or undefined when none is chosen or it moved. */
+    async path(scope: string): Promise<string | undefined> {
+      const saved = await load(scope).catch(() => undefined);
+      if (!saved) return;
+      return await realpath(saved.path).catch(() => null) === saved.path ? saved.path : undefined;
+    },
     async commits(source: BranchSource): Promise<Commit[]> {
       const cwd = await branchFolder(source);
       const log = await git(cwd, ["log", "-10", "--no-ext-diff", "--no-textconv", "--no-show-signature",
