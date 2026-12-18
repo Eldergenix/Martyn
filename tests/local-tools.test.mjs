@@ -394,7 +394,7 @@ test("Read-only commands in the folder run without asking; anything else asks", 
     "mkdir -p d/e; cd d/e | cat ../../../outside/x", "cd d/e; cat ../../../outside/x", "cd missing || cat ../outside/x",
     "cd d && true & cat ../outside/x", "mkdir -p d && cd d | cat ../../outside/x", "git diff --out=x", "git diff --no-ind /a /b",
     "git log -- -x " + join(outside, "x"), "git log --format=x --output-directory=/tmp", "grep --rec KEY .", "diff --to-file=.. a.txt",
-    "wc --files0-from=list", "git status --unknown", "cd -- && cat outside/x", "cd -P && touch PWNED2", "cd missing || cat ../outside/x", "git show HEAD:.env", "file -M../outside/x a.txt", "find -- " + outside + " -maxdepth 1", "git log -S -- --output=/tmp/x", "git log -n --output=x", "git blame -S " + join(outside, "x") + " a.txt", "git log -U " + join(outside, "x"), "grep -e -- --file=x a.txt",
+    "wc --files0-from=list", "git status --unknown", "cd -- && cat outside/x", "cd -P && touch PWNED2", "cd missing || cat ../outside/x", "git show HEAD:.env", "file -M../outside/x a.txt", "find -- " + outside + " -maxdepth 1", "find -X " + outside + " -maxdepth 1", "find -sX " + outside, "find -Q x", "git log -S -- --output=/tmp/x", "git log -n --output=x", "git blame -S " + join(outside, "x") + " a.txt", "git log -U " + join(outside, "x"), "grep -e -- --file=x a.txt",
     "cat -- -n", "git log -O" + join(outside, "x"), "head -c5 -- " + join(outside, "x")]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
@@ -526,6 +526,9 @@ test("In a real repository: git diff works, committed secrets ask, and an always
   await git("rm", "-q", "--cached", ".env"); await git("commit", "-qm", "drop");
   for (const command of ["git log -u -1 HEAD~1", "git log --word-diff -1 HEAD~1", "git show --stat -p HEAD~1", "git diff --cached HEAD~2"])
     assert.match(await call("bash", { command }), /declined/, command);
+  // Reachable only through ORIG_HEAD or the reflog.
+  await writeFile(join(root, "id_rsa"), "KEY"); await git("add", "-f", "id_rsa"); await git("commit", "-qm", "key"); await git("reset", "-q", "--hard", "HEAD~1");
+  for (const command of ["git show ORIG_HEAD", "git diff HEAD ORIG_HEAD", "git show HEAD@{1}"]) assert.match(await call("bash", { command }), /declined/, command);
   // A granted rule runs as the user would, and the write it makes doesn't make it ask.
   asked.length = 0;
   assert.match(await call("bash", { command: "git commit -qam y" }), /declined/);
@@ -533,4 +536,16 @@ test("In a real repository: git diff works, committed secrets ask, and an always
   rules.add(asked.at(-1).scope.id);
   assert.doesNotMatch(await call("bash", { command: "git commit -qam y" }), /declined/);
   assert.equal(asked.length, 1);
+});
+
+test("A repository above the folder doesn't show its other files without asking", posix, async t => {
+  const { base, root, asked, call } = await setup(t, { mode: "Manual", granted: () => false, answer: false });
+  const git = (...args) => new Promise((done, fail) => execFile("git", args, { cwd: base }, error => error ? fail(error) : done()));
+  await writeFile(join(base, "outside.txt"), "OUT"); await writeFile(join(root, "a.txt"), "in");
+  await git("init", "-q"); await git("config", "user.email", "t@example.com"); await git("config", "user.name", "T");
+  await git("add", "."); await git("commit", "-qm", "all");
+  for (const command of ["git show HEAD:outside.txt", "git log -p -1", "git log -L 1,1:../outside.txt", "git show"])
+    assert.match(await call("bash", { command }), /declined/, command);
+  assert.doesNotMatch(await call("bash", { command: "git status --short" }), /declined/);
+  assert.equal(asked.length, 4);
 });

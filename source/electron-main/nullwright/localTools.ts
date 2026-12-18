@@ -74,6 +74,9 @@ const readFlags: Record<string, RegExp> = {
 };
 readFlags.egrep = readFlags.fgrep = readFlags.grep!;
 
+/** find's tests and read-only actions; anything else first, with no start path, asks. */
+const findPrimary = /^-(name|iname|path|ipath|wholename|iwholename|regex|iregex|type|maxdepth|mindepth|size|empty|newer|mtime|mmin|atime|amin|ctime|cmin|perm|user|group|uid|gid|links|depth|prune|print|print0|ls|not|and|or|a|o|true|false|quit|readable|writable|executable|nouser|nogroup)$/;
+
 /** Flags of the file commands that Accept edits mode runs without asking. */
 // macOS cp -r is the old form that follows links; -R copies links as links.
 const fileFlags: Record<string, RegExp> = { cp: /^-[pRfnvP]+$/, mv: /^-[fnv]+$/, mkdir: /^-[pv]+$/, touch: /^-c$/ };
@@ -396,14 +399,15 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         // Leading options come before the start paths; those that follow links or read paths from a file are refused.
         let start = 0;
         // Read letter by letter, so -xL counts as -x -L.
-        while (start < args.length && /^-[PLHExdsf]+$/.test(args[start]!.text)) start++;
+        while (start < args.length && /^-[PLHEXxdsf]+$/.test(args[start]!.text)) start++;
         if (args.slice(0, start).some(word => /[LHf]/.test(word.text))) return false;
         // -- ends the options; the start paths follow it.
         if (args[start]?.text === "--") start++;
         const rest = args.slice(start);
         const firstExpression = rest.findIndex(word => /^[-!(]/.test(word.text));
         const paths = firstExpression < 0 ? rest : rest.slice(0, firstExpression);
-        if (/^-(L|H|f)/.test(rest[firstExpression]?.text ?? "") && paths.length === 0) return false;
+        // With no start path, the first word must be a real test or action, not an option find would read as one.
+        if (paths.length === 0 && firstExpression === 0 && !findPrimary.test(rest[0]!.text)) return false;
         const acts = /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|follow)$/;
         return !rest.some(word => acts.test(word.text)) && readable(paths.length ? paths : [{ text: ".", glob: false }], cwd);
       }
@@ -427,6 +431,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
             else if (/^-[A-Za-z]*[nSGLU]$/.test(word.text)) value = true;
           }
           if (value) return false;
+          // Pseudo-refs and reflog entries reach commits that the history scan below doesn't walk.
+          if (rest.some(word => /(ORIG|FETCH|MERGE|CHERRY_PICK|REVERT|REBASE|BISECT)_HEAD|AUTO_MERGE|@\{/.test(word.text))) return false;
           // rev:path names a file in history; a secret there asks like one on disk.
           for (const word of paths) {
             const colon = word.text.indexOf(":");
@@ -435,13 +441,15 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
           const plainPaths = paths.filter(word => !word.text.includes(":"));
           // Commands that print file contents ask when the repository tracks a secret file.
           // Contents are printed unless the command only summarises, with no option that adds a patch.
-          const patch = rest.some(word => /^-[a-zA-Z]*[pucmU]|^--(patch|unified|word-diff|cc|combined)/.test(word.text));
+          const patch = rest.some(word => /^-[a-zA-Z]*[pucmUL]|^--(patch|unified|word-diff|cc|combined)/.test(word.text));
           const summary = rest.some(word => /^--(stat|numstat|shortstat|name-only|name-status)$/.test(word.text));
           const prints = ["show", "diff", "log"].includes(sub!) && (patch || (sub !== "log" && !summary));
           // A plain git diff compares the work tree with the index: tracked files only. Anything else can reach history.
           const fromHistory = sub !== "diff" || rest.some(word => /^--(cached|staged)$/.test(word.text)) ||
             !(await Promise.all(paths.map(async word => !!(await stat(resolve(cwd, word.text)).catch(() => undefined))))).every(Boolean);
           if (prints && await tracksSecret(cwd, fromHistory)) return false;
+          // A repository above the folder holds files outside it too, so printing from it asks.
+          if ((prints || paths.some(word => word.text.includes(":"))) && await repositoryAbove(cwd)) return false;
           return readable(plainPaths, cwd);
         }
         const listing: Record<string, string[]> = { branch: ["-a", "-r", "-v", "-vv", "--list", "--all", "--remotes", "--show-current"],
@@ -479,8 +487,24 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
 
   /** Whether the repository at `cwd` tracks a file with a secret's name, such as .env: now, or with `history`, in any commit. */
   async function tracksSecret(cwd: string, history: boolean) {
-    const list = history ? ["log", "--all", "--name-only", "--format=", "-z", "--no-renames"] : ["ls-files", "-z", "--full-name", ":/"];
-    const files = await new Promise<string | undefined>(done => {
+    const list = history ? ["log", "--all", "--reflog", "--name-only", "--format=", "-z", "--no-renames"] : ["ls-files", "-z", "--full-name", ":/"];
+    const files = await gitOutput(cwd, list);
+    // Unknown counts as yes, so the command asks.
+    return files === undefined || files.split("\0").some(file => file && secretPath(join(root, file)));
+  }
+
+  /** Whether the repository at `cwd` starts above the folder. Unknown counts as yes. */
+  async function repositoryAbove(cwd: string) {
+    const top = (await gitOutput(cwd, ["rev-parse", "--show-toplevel"]))?.trim();
+    if (top === undefined) return true;
+    if (!top) return false;
+    const real = await realpath(top).catch(() => undefined);
+    return !real || (real !== root && !real.startsWith(root + sep));
+  }
+
+  /** git's output in `cwd`, "" outside a repository, or undefined when it fails, is too long or takes too long. */
+  function gitOutput(cwd: string, list: string[]) {
+    return new Promise<string | undefined>(done => {
       const child = spawn("git", list, { cwd, env: { ...process.env, ...quietGit }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "", problem = "";
       child.stderr.setEncoding("utf8").on("data", (chunk: string) => { problem += chunk.slice(0, 1000); });
@@ -491,8 +515,6 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       // Outside a repository there is no history to show.
       child.once("close", code => { clearTimeout(timer); done(code === 0 ? out : /not a git repository/i.test(problem) ? "" : undefined); });
     });
-    // Unknown counts as yes, so the command asks.
-    return files === undefined || files.split("\0").some(file => file && secretPath(join(root, file)));
   }
 
   /** In Accept edits mode, these file commands are free like edits, inside the folder. */
