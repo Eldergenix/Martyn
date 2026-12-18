@@ -16,7 +16,7 @@ import { literature } from "./literature.js";
 import { renderChart } from "./ChartCard.js";
 import { createDictation } from "./dictation.js";
 import { chatFolders } from "./chatFolder.js";
-import { localTools } from "./localTools.js";
+import { localTools, type Mode, type Session } from "./localTools.js";
 import { findSkill } from "./skillSearch.js";
 import { sponsoredModels } from "./sponsored.js";
 import { benchmarkRanks, benchmarkDetails } from "./benchmarks.js";
@@ -131,6 +131,7 @@ export function startNullwright(dist: string) {
       try { await updates.install(version); return true; } catch { return false; }
     });
     const grants = new ApprovalGrants(app.getPath("userData"));
+    const folderSessions = new Map<string, Session>();
     const confirmAgent = serialized(gatedConfirm(grants, async (approval, offerAlways) => {
       const owner = win;
       if (!owner || owner.isDestroyed()) return "deny";
@@ -138,14 +139,14 @@ export function startNullwright(dist: string) {
         ? "\n\nAlways allow skips this question for “" + approval.scope.title + "” in every chat, for every model. " +
           "You can revoke it in Settings → Permissions."
         : "";
-      const buttons = offerAlways ? ["Don't allow", "Always allow", approval.label] : ["Don't allow", approval.label];
+      const buttons = ["Don't allow", ...offerAlways ? ["Always allow"] : [], ...approval.session ? [approval.session.label] : [], approval.label];
       const result = await dialog.showMessageBox(owner, {
         type: "warning", message: approval.message, detail: approval.detail + always,
         buttons, defaultId: 0, cancelId: 0, noLink: true,
       });
       if (owner !== win || owner.isDestroyed()) return "deny";
       const chosen = buttons[result.response];
-      return chosen === "Always allow" ? "always" : result.response > 0 ? "once" : "deny";
+      return chosen === "Always allow" ? "always" : approval.session && chosen === approval.session.label ? "session" : result.response > 0 ? "once" : "deny";
     }));
     handle("approvalGrants", () => grants.list());
     handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
@@ -317,8 +318,8 @@ export function startNullwright(dist: string) {
       if (!owner || owner.isDestroyed()) return;
       const result = await dialog.showOpenDialog(owner, {
         title: "Choose a folder", properties: ["openDirectory"], buttonLabel: "Choose folder",
-        message: "Agents in this chat can read and edit files and run commands in this folder without asking. " +
-          "Anything outside it asks first.",
+        message: "Agents in this chat can read files in this folder without asking. Edits and commands ask first, " +
+          "as set by the chat's mode. Anything outside it always asks.",
       });
       if (!result.canceled && owner === win && !owner.isDestroyed()) return result.filePaths[0];
     });
@@ -338,9 +339,14 @@ export function startNullwright(dist: string) {
         await artexAgentTools(artex),
       ]), {
         // Files and a shell in the chat's own folder.
-        async localTools(scope, agent, tainted, sandboxes) {
+        async localTools(scope, agent, tainted, sandboxes, mode) {
           const root = await folders.path(scope);
-          return root ? localTools({ root, confirm: confirmAgent, agent, tainted, sandboxes, privateDirs: [app.getPath("userData")] }) : undefined;
+          if (!root) return;
+          // "Allow edits this session" lasts for the folder until Martyn quits.
+          let session = folderSessions.get(root);
+          if (!session) folderSessions.set(root, session = { edits: false });
+          return localTools({ root, confirm: confirmAgent, agent, tainted, sandboxes, mode, session, privateDirs: [app.getPath("userData")],
+            granted: id => grants.allows({ message: "", detail: "", label: "", scope: { id, title: "" } }) });
         },
         // NotHoly's port scan, file analysis and skill run ask before every call.
         confirm: confirmAgent,
@@ -496,7 +502,7 @@ export function startNullwright(dist: string) {
     handle("refresh", store.refresh.bind(store));
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string) => {
+    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode) => {
       const owner = win;
       const emit = (name: string, value: unknown) => {
         if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
@@ -504,7 +510,7 @@ export function startNullwright(dist: string) {
       };
       return store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
-        meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope);
+        meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope, permission);
     });
     handle("stop", store.stop.bind(store));
     handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));

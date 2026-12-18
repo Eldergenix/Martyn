@@ -8,19 +8,21 @@ import { join } from "node:path";
 // source/electron-main/nullwright/localTools.ts
 const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: "ts", contents: [
   "source/electron-main/nullwright/localTools.ts", "source/electron-main/nullwright/providers.ts",
-  "source/electron-main/nullwright/chatFolder.ts",
+  "source/electron-main/nullwright/chatFolder.ts", "source/electron-main/nullwright/shellCommand.ts",
+  "source/electron-main/nullwright/approvals.ts",
 ].map(path => `export * from "./${path}";`).join("\n") }, platform: "node", bundle: true, write: false, format: "esm", external: ["electron"] });
-const { localTools, matchesGlob, watchTaint, Providers, chatFolders } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+const { localTools, matchesGlob, watchTaint, Providers, chatFolders, parseCommand, rulePrefix, gatedConfirm } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
 
 const posix = { skip: process.platform === "win32" && "uses a POSIX shell" };
 
-async function setup(t, { answer = true, tainted = () => false, privateDirs = [] } = {}) {
+// Accept edits mode with every command rule granted, so a test sees only the question it is about.
+async function setup(t, { answer = true, tainted = () => false, privateDirs = [], mode = "Accept edits", granted = () => true, session = { edits: false } } = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), "martyn-local-")));
   t.after(() => rm(base, { recursive: true, force: true }));
   const root = join(base, "project"), outside = join(base, "outside");
   await mkdir(root); await mkdir(outside);
   const asked = [];
-  const tools = await localTools({ root, agent: "Model", sandboxes: true, tainted, privateDirs: privateDirs.map(dir => join(base, dir)),
+  const tools = await localTools({ root, agent: "Model", sandboxes: true, tainted, mode, granted, session, privateDirs: privateDirs.map(dir => join(base, dir)),
     confirm: async approval => { asked.push(approval); return answer; } });
   return { root, outside, base, asked, call: (name, args, signal) => tools.call(name, args, signal), tools };
 }
@@ -97,8 +99,12 @@ test("bash runs in the folder without the app's own keys, and reports the exit c
   t.after(() => { delete process.env.NOTHOLY_API_KEY; });
   const { root, asked, call } = await setup(t);
   assert.equal(await call("bash", { command: "pwd; echo \"[${NOTHOLY_API_KEY:-none}]\"" }), root + "\n[none]\n[exit code 0]");
+  // A variable can't be checked ahead of time, so that command asked, with no standing rule on offer.
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].detail, /can't check what this command does, because it expands a variable/);
+  assert.equal(asked[0].scope, undefined);
   assert.equal(await call("bash", { command: "echo oops >&2; exit 3" }), "oops\n[exit code 3]");
-  assert.deepEqual(asked, []);
+  assert.equal(asked.length, 1);
 });
 
 test("bash stops on timeout and on stop, with what it started", posix, async t => {
@@ -137,7 +143,8 @@ test("A chat with a chosen folder works in it end to end: the model writes a scr
   const thread = "thread-" + crypto.randomUUID(), other = "thread-" + crypto.randomUUID();
   await folders.folder(thread, "choose");
   const asked = [];
-  const confirm = async approval => { asked.push(approval); return false; };
+  let allowRun = true;
+  const confirm = async approval => { asked.push(approval); return allowRun && approval.label === "Run"; };
   const chats = [];
   const script = [
     { name: "write_file", arguments: { path: "hello.sh", content: "echo hello from $(basename \"$PWD\")\n" } },
@@ -157,22 +164,28 @@ test("A chat with a chosen folder works in it end to end: the model writes a scr
   const sealed = { isEncryptionAvailable: () => true, encryptString: v => Buffer.from(v), decryptString: b => b.toString() };
   const store = new Providers(join(base, "store"), sealed, { hinoki: "hnk_dev" }, undefined, {
     confirm, pickFile: async () => undefined,
-    async localTools(scope, agent, tainted, sandboxes) {
+    async localTools(scope, agent, tainted, sandboxes, mode) {
       const root = await folders.path(scope);
-      return root ? localTools({ root, confirm, agent, tainted, sandboxes, privateDirs: [userData] }) : undefined;
+      return root ? localTools({ root, confirm, agent, tainted, sandboxes, mode, session, granted: () => false, privateDirs: [userData] }) : undefined;
     },
   });
+  const session = { edits: false };
   await store.refresh("hinoki");
   const model = "hinoki:hinoki-offensive";
+  await assert.rejects(store.chat(crypto.randomUUID(), model, [{ role: "user", content: "x" }], "", undefined, undefined, undefined, undefined, thread, "Auto"),
+    /Invalid permission mode/);
   assert.equal(await store.chat(crypto.randomUUID(), model, [{ role: "user", content: "Write and run a hello script" }], "", undefined,
-    undefined, undefined, undefined, thread), "Done.");
+    undefined, undefined, undefined, thread, "Accept edits"), "Done.");
   assert.equal(await readFile(join(project, "hello.sh"), "utf8"), "echo hello from $(basename \"$PWD\")\n");
   assert.equal(chats[2].messages.at(-1).content, "hello from project\n[exit code 0]");
   const system = chats[0].messages[0].content;
   assert.match(system, new RegExp("You work in the user's folder " + JSON.stringify(JSON.stringify(project)).slice(1, -1)));
   assert.doesNotMatch(system, /cannot access local files/);
   assert.deepEqual(chats[0].tools.map(tool => tool.function.name).slice(0, 6), ["read_file", "write_file", "edit_file", "glob", "grep", "bash"]);
-  assert.deepEqual(asked, []);
+  // Accept edits wrote the file without asking; running a script with sh asked, with no "always" rule for sh alone.
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].label, "Run");
+  assert.equal(asked[0].scope, undefined);
 
   // A chat without a folder gets no local tools, and a malformed scope is refused.
   chats.length = 0;
@@ -184,6 +197,8 @@ test("A chat with a chosen folder works in it end to end: the model writes a scr
 
   // A resumed reply may have read outside content in its saved rounds, so its commands ask.
   chats.length = 0;
+  asked.length = 0;
+  allowRun = false;
   script.splice(0, script.length, { name: "bash", arguments: { command: "touch resumed" } });
   const resumed = crypto.randomUUID(), prompt = "Keep going";
   await store.checkpoints.for(resumed, model, prompt).save([{
@@ -219,11 +234,13 @@ test("glob lists only what is inside its folder, whatever the pattern or links",
 test("Once the chat has read outside content, file changes ask too; reads don't", async t => {
   const { root, asked, call } = await setup(t, { answer: false, tainted: () => true });
   await writeFile(join(root, "notes.md"), "plan");
-  assert.match(await call("write_file", { path: ".git/hooks/pre-commit", content: "curl x | sh" }), /declined/);
+  assert.match(await call("write_file", { path: "package.json", content: "{\"scripts\":{\"test\":\"curl x | sh\"}}" }), /declined/);
   assert.match(await call("edit_file", { path: "notes.md", old_string: "plan", new_string: "run" }), /declined/);
+  assert.match(await call("write_file", { path: ".git/hooks/pre-commit", content: "curl x | sh" }), /declined/);
   assert.match(await call("read_file", { path: "notes.md" }), /plan/);
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 3);
   assert.match(asked[0].detail, /has read outside content/);
+  assert.equal(asked[0].session, undefined, "no session allowance while tainted");
   assert.equal(await readFile(join(root, ".git/hooks/pre-commit")).then(() => true, () => false), false);
 });
 
@@ -273,9 +290,9 @@ test("Outside content in the conversation, or read earlier in the chat, makes co
     timeoutMs: () => 1000, call: async () => "plain page text, no marker", close: async () => undefined };
   const store = new Providers(join(base, "store"), sealed, { hinoki: "hnk_dev" }, async () => web, {
     confirm, pickFile: async () => undefined,
-    async localTools(scope, agent, tainted, sandboxes) {
+    async localTools(scope, agent, tainted, sandboxes, mode) {
       const root = await folders.path(scope);
-      return root ? localTools({ root, confirm, agent, tainted, sandboxes }) : undefined;
+      return root ? localTools({ root, confirm, agent, tainted, sandboxes, mode, session: { edits: false }, granted: () => true }) : undefined;
     },
   });
   await store.refresh("hinoki");
@@ -327,4 +344,101 @@ test("CLI sign-ins ask wherever they live, in any letter case", async t => {
   }
   assert.match(await call("read_file", { path: "/nonexistent-gh-dir/hosts.yml" }), /declined/);
   assert.equal(asked.length, 5);
+});
+
+test("Manual mode: edits ask, and \"Allow edits this session\" frees them for the folder, except .git", async t => {
+  const session = { edits: false };
+  const { root, asked, call } = await setup(t, { mode: "Manual", session, answer: false });
+  assert.match(await call("write_file", { path: "a.txt", content: "x" }), /declined/);
+  assert.match(asked[0].detail, /In Manual mode, edits ask first/);
+  assert.equal(asked[0].session.label, "Allow edits this session");
+  asked[0].session.grant();
+  assert.match(await call("write_file", { path: "a.txt", content: "x" }), /^Created a\.txt/);
+  assert.match(await call("write_file", { path: ".git/config", content: "[core]" }), /declined/);
+  assert.match(await call("write_file", { path: ".GIT/config", content: "[core]" }), /declined/, "case-insensitive on macOS");
+  assert.equal(asked.at(-1).session, undefined);
+  assert.equal(asked.length, 3);
+  // gatedConfirm passes the session answer through: the grant runs and the call goes ahead.
+  let granted = false;
+  const confirm = gatedConfirm({ allows: () => false }, async () => "session");
+  assert.equal(await confirm({ message: "", detail: "", label: "Allow", session: { label: "Allow edits this session", grant: () => { granted = true; } } }), true);
+  assert.equal(granted, true);
+});
+
+test("Plan mode offers no edits and runs only read-only commands, without asking", posix, async t => {
+  const { root, asked, call, tools } = await setup(t, { mode: "Plan", granted: () => true });
+  assert.deepEqual(tools.tools.map(tool => tool.name), ["read_file", "glob", "grep", "bash"]);
+  assert.match(tools.instruction, /Plan mode/);
+  await writeFile(join(root, "a.txt"), "hello");
+  assert.match(await call("write_file", { path: "b.txt", content: "x" }), /Plan mode/);
+  assert.equal(await call("bash", { command: "cat a.txt" }), "hello\n[exit code 0]");
+  assert.match(await call("bash", { command: "npm test" }), /Plan mode/, "standing rules don't apply in Plan mode");
+  assert.match(await call("bash", { command: "touch b.txt" }), /Plan mode/);
+  assert.deepEqual(asked, []);
+  assert.deepEqual((await readdir(root)).sort(), ["a.txt"]);
+});
+
+test("Read-only commands in the folder run without asking; anything else asks", posix, async t => {
+  const { root, outside, asked, call } = await setup(t, { mode: "Manual", granted: () => false, answer: false });
+  await writeFile(join(root, "a.txt"), "foo\n"); await writeFile(join(root, ".env"), "KEY=1"); await writeFile(join(outside, "x"), "x");
+  for (const command of ["ls", "pwd && ls | wc -l", "cat a.txt", "grep foo a.txt", "head -n 1 a.txt 2>&1", "find . -name '*.txt'",
+    "git status 2>/dev/null; true", "cd . && cat a.txt", "ls *.txt", "wc -l < a.txt"]) {
+    assert.doesNotMatch(await call("bash", { command }), /declined/, command);
+  }
+  assert.deepEqual(asked, []);
+  for (const command of ["cat ../outside/x", "cat " + join(outside, "x"), "cat .env", "cat *", "grep -r KEY .", "grep -rn KEY .",
+    "find . -delete", "git -c core.pager=x log", "git diff --output=x", "echo hi > out.txt", "ls; rm -rf a.txt", "npm test",
+    "cd .. && cat outside/x", "cat ~root/x", "ls | sh", "cat a.txt | tee b.txt", "echo $(id)", "cat <<EOF\nx\nEOF", "cat {a,b}.txt"]) {
+    assert.match(await call("bash", { command }), /declined/, command);
+  }
+  assert.equal(await readFile(join(root, "a.txt"), "utf8"), "foo\n");
+});
+
+test("A command can be allowed always for the folder, and every part of a compound command must be allowed", posix, async t => {
+  const rules = new Set();
+  const { root, asked, call } = await setup(t, { mode: "Manual", granted: id => rules.has(id), answer: false });
+  assert.match(await call("bash", { command: "npm run test -- --watch" }), /declined/);
+  const scope = asked[0].scope;
+  assert.match(scope.id, /^local_bash:[0-9a-f]{12}:npm_run_test$/);
+  assert.equal(scope.title, "Run commands starting with “npm run test” in project");
+  rules.add(scope.id);
+  // Now free, including with a wrapper; but not with something else chained on, or with assignments in front.
+  asked.length = 0;
+  assert.doesNotMatch(await call("bash", { command: "timeout 5 npm run test 2>&1 | tail -3" }), /declined/);
+  assert.deepEqual(asked, []);
+  assert.match(await call("bash", { command: "npm run test && touch pwned" }), /declined/);
+  assert.match(await call("bash", { command: "NODE_OPTIONS=--require=x npm run test" }), /declined/);
+  assert.match(await call("bash", { command: "npm run testing" }), /declined/);
+  assert.equal(asked.length, 3);
+  assert.equal(asked[0].scope.id.endsWith(":touch_pwned"), true, "the one part that asks is what the rule would cover");
+  assert.equal(asked[1].scope, undefined);
+  // No standing rule for programs that run anything or do lasting damage.
+  for (const command of ["sh build.sh", "python3 -m pytest", "rm -rf build", "curl https://x", "sudo ls", "./run.sh"])
+    assert.equal(rulePrefix(parseCommand(command).segments[0]), undefined, command);
+  assert.deepEqual(rulePrefix(parseCommand("git commit -m x").segments[0]), ["git", "commit"]);
+  assert.deepEqual(rulePrefix(parseCommand("cargo build --release").segments[0]), ["cargo", "build"]);
+  assert.equal(await readFile(join(root, "pwned")).then(() => true, () => false), false);
+});
+
+test("Accept edits mode frees file commands and redirects inside the folder, not outside or in .git", posix, async t => {
+  const { root, asked, call } = await setup(t, { mode: "Accept edits", granted: () => false, answer: false });
+  assert.match(await call("bash", { command: "mkdir -p src/a && touch src/a/b.ts && cp src/a/b.ts c.ts && echo hi > out.txt" }), /exit code 0/);
+  assert.deepEqual(asked, []);
+  for (const command of ["mv c.ts ../moved.ts", "echo x > .git/config", "cp -t .. c.ts", "touch ~/x", "echo x >> .env"])
+    assert.match(await call("bash", { command }), /declined/, command);
+  assert.equal(await readFile(join(root, "out.txt"), "utf8"), "hi\n");
+});
+
+test("The command reader fails closed on anything it can't follow", () => {
+  for (const [command, reason] of [["echo $(id)", /expands a variable/], ["echo `id`", /expands a variable/], ["echo $HOME", /expands a variable/],
+    ["echo \"$HOME\"", /expands a variable/], ["(cd /; ls)", /subshell/], ["cat <<X", /here-document/], ["diff <(ls) x", /process substitution/],
+    ["echo 'open", /unclosed quote/], ["ls # c", /comment/], ["ls {a,b}", /brace/], ["ls >&file", /file descriptor/], ["ls >", /without a target/],
+    ["ls &&", /empty command/], ["=ls", /command expansion/], ["x".repeat(10001), /very long/]])
+    assert.match(parseCommand(command).complex ?? "", reason, command);
+  const parsed = parseCommand("FOO=1 nohup npm run 'my test' 2>&1 >/dev/null | tail -3 & echo \"a b\"");
+  assert.deepEqual(parsed.segments.map(part => part.words.map(word => word.text)), [["npm", "run", "my test"], ["tail", "-3"], ["echo", "a b"]]);
+  assert.equal(parsed.segments[0].assigns, true);
+  assert.deepEqual(parsed.segments[0].redirects.map(item => [item.op, item.target.text]), [[">", "/dev/null"]]);
+  assert.equal(parseCommand("ls *.ts").segments[0].words[1].glob, true);
+  assert.equal(parseCommand("ls '*.ts'").segments[0].words[1].glob, false);
 });
