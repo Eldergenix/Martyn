@@ -334,8 +334,8 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         return readable(operands, cwd);
       case "grep": case "egrep": case "fgrep": {
         if (short("rRdfD") || flags.some(word => /^--(recursive|dereference-recursive|directories|devices|file)/.test(word.text))) return false;
-        const pattern = flags.some(word => word.text === "-e" || word.text.startsWith("--regexp")) ? 0 : 1;
-        return readable(operands.slice(pattern), cwd);
+        // The pattern may come from -e, so every operand is checked as a path; a pattern that looks like one asks.
+        return readable(operands, cwd);
       }
       case "find": {
         const firstExpression = args.findIndex(word => /^[-!(]/.test(word.text));
@@ -346,8 +346,10 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
       case "git": {
         if (!await plainRepository(cwd)) return false;
         const sub = args[0]?.text, rest = args.slice(1);
-        if (rest.some(word => /^--(output|no-index|ext-diff|textconv|exec)/.test(word.text) || word.glob)) return false;
-        if (["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"].includes(sub ?? "")) return true;
+        if (rest.some(word => /^--(output|no-index|ext-diff|textconv|exec|contents)/.test(word.text) || word.glob)) return false;
+        // Outside a repository, git diff compares any two files, so every operand must be a path in the folder.
+        if (["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"].includes(sub ?? ""))
+          return readable(rest.filter(word => !word.text.startsWith("-")), cwd);
         const listing: Record<string, string[]> = { branch: ["-a", "-r", "-v", "-vv", "--list", "--all", "--remotes", "--show-current"],
           tag: ["-l", "--list"], remote: ["-v"] };
         return !!sub && sub in listing && rest.every(word => listing[sub]!.includes(word.text));
@@ -392,13 +394,16 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if ("complex" in parsed) return { free: false, plan: false, why: "Martyn can't check what this command does, because it " + parsed.complex + "." };
     let cwd = root;
     const asking: Segment[] = [];
+    // cd changes where later paths point only in a plain && chain (pipes after it are fine). After ;, ||, & or a pipe
+    // the next command can run from the old folder, so such a command doesn't count cd at all.
+    const followsCd = parsed.segments.every(part => part.joined === "" || part.joined === "&&" || part.joined === "|");
     for (const part of parsed.segments) {
       let ok = !part.assigns;
       let reads = ok;
       if (ok && part.words.length) {
         const program = part.words[0]!.text;
         if (program === "cd") {
-          const target = part.words.length === 2 ? await argPlace(part.words[1]!, cwd) : undefined;
+          const target = followsCd && part.joined !== "|" && part.words.length === 2 ? await argPlace(part.words[1]!, cwd) : undefined;
           ok = reads = !!target?.inside && !target.secret;
           if (target && ok) cwd = target.path;
         } else {

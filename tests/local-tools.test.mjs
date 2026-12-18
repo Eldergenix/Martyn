@@ -388,7 +388,10 @@ test("Read-only commands in the folder run without asking; anything else asks", 
   assert.deepEqual(asked, []);
   for (const command of ["cat ../outside/x", "cat " + join(outside, "x"), "cat .env", "cat *", "grep -r KEY .", "grep -rn KEY .",
     "find . -delete", "git -c core.pager=x log", "git diff --output=x", "echo hi > out.txt", "ls; rm -rf a.txt", "npm test",
-    "cd .. && cat outside/x", "cat ~root/x", "ls | sh", "cat a.txt | tee b.txt", "echo $(id)", "cat <<EOF\nx\nEOF", "cat {a,b}.txt"]) {
+    "cd .. && cat outside/x", "cat ~root/x", "ls | sh", "cat a.txt | tee b.txt", "echo $(id)", "cat <<EOF\nx\nEOF", "cat {a,b}.txt",
+    "grep -ie x .env", "grep -e x .env", "git diff /dev/null " + join(outside, "x"), "git blame --contents " + join(outside, "x") + " a.txt",
+    "mkdir -p d/e; cd d/e | cat ../../../outside/x", "cd d/e; cat ../../../outside/x", "cd missing || cat ../outside/x",
+    "cd d && true & cat ../outside/x"]) {
     assert.match(await call("bash", { command }), /declined/, command);
   }
   assert.equal(await readFile(join(root, "a.txt"), "utf8"), "foo\n");

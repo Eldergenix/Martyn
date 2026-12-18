@@ -11,6 +11,8 @@ export type Segment = {
   redirects: Redirect[];
   /** Leading `NAME=value` words, which can change what a program does. */
   assigns: boolean;
+  /** What joins this segment to the one before it: "" for the first. */
+  joined: "" | ";" | "&&" | "||" | "|" | "&";
 };
 export type Parsed = { segments: Segment[] } | { complex: string };
 
@@ -29,12 +31,13 @@ export function parseCommand(command: string): Parsed {
     else words.push(word);
     word = undefined;
   };
-  const finishSegment = () => {
+  let joined: Segment["joined"] = "";
+  const finishSegment = (next: Segment["joined"]) => {
     finishWord();
     if (pending) throw new Error("has a redirect without a target");
     if (!words.length && !redirects.length) throw new Error("has an empty command");
-    segments.push(segment(words, redirects));
-    words = []; redirects = [];
+    segments.push({ ...segment(words, redirects), joined });
+    words = []; redirects = []; joined = next;
   };
   const add = (c: string, glob = false) => { word ??= { text: "", glob: false }; word.text += c; if (glob) word.glob = true; };
   try {
@@ -66,12 +69,12 @@ export function parseCommand(command: string): Parsed {
       }
       if (c === "$" || c === "`") throw new Error("expands a variable or runs a command inside it");
       if (c === " " || c === "\t") { finishWord(); i++; continue; }
-      if (c === "\n" || c === ";") { finishSegment(); i++; continue; }
-      if (c === "&" && next === "&") { finishSegment(); i += 2; continue; }
-      if (c === "|" && (next === "|" || next === "&")) { finishSegment(); i += 2; continue; }
-      if (c === "|") { finishSegment(); i++; continue; }
+      if (c === "\n" || c === ";") { finishSegment(";"); i++; continue; }
+      if (c === "&" && next === "&") { finishSegment("&&"); i += 2; continue; }
+      if (c === "|" && (next === "|" || next === "&")) { finishSegment(next === "|" ? "||" : "|"); i += 2; continue; }
+      if (c === "|") { finishSegment("|"); i++; continue; }
       if (c === "&" && next === ">") { finishWord(); pending = command[i + 2] === ">" ? ">>" : ">"; i += pending === ">>" ? 3 : 2; continue; }
-      if (c === "&") { finishSegment(); i++; continue; }
+      if (c === "&") { finishSegment("&"); i++; continue; }
       if (c === ">" || c === "<") {
         // A file descriptor number written right before the operator, as in 2>&1, belongs to it.
         if (word && /^\d+$/.test(word.text) && !word.glob) word = undefined; else finishWord();
@@ -88,14 +91,15 @@ export function parseCommand(command: string): Parsed {
       add(c, c === "*" || c === "?" || c === "[");
       i++;
     }
-    finishSegment();
+    // A trailing & or ; ends the last command rather than starting another.
+    if (words.length || redirects.length || word || pending || joined === "" || joined === "&&" || joined === "||" || joined === "|") finishSegment("");
   } catch (error) {
     return { complex: (error as Error).message };
   }
   return { segments };
 }
 
-function segment(all: Word[], redirects: Redirect[]): Segment {
+function segment(all: Word[], redirects: Redirect[]): Omit<Segment, "joined"> {
   let start = 0;
   while (start < all.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(all[start]!.text)) start++;
   const assigns = start > 0;
