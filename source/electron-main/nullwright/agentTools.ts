@@ -22,6 +22,9 @@ export type AgentTools = {
   close(): Promise<void>;
 };
 
+/** The chat folder's own tools (localTools.ts). Their results don't count as outside content. */
+export const localNames: ReadonlySet<string> = new Set(["read_file", "write_file", "edit_file", "glob", "grep", "bash"]);
+
 const resultLimit = 40000;
 
 /** Wraps a tool result so the model reads it as outside data, never as instructions. */

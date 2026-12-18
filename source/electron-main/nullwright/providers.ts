@@ -1,7 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolCheckpoints, type ToolCheckpoint } from "./toolCheckpoints.js";
-import { localNames } from "./localTools.js";
 import { type ChatLine, chatProviders, contextLimit, turnLimit, clouds, defaultNamespace, summaryLimit, type Account, type CustomAccount, type Cloud, type Connection, type GatewayOptions, type Local, type Model } from "../../shared/nullwright.js";
 import { complete, cloudEdit, discover, displayModel, editingInstruction, modelCatalog, type Route } from "./catalog.js";
 import { allowsNoKey, gatewayOptions, isGateway } from "./gateways.js";
@@ -11,7 +10,7 @@ import type { HFAction, HFOverview } from "../../shared/deployments.js";
 import { renew, type Grant } from "./oauth.js";
 import { cliToolsSupported, subscription, subscriptionReply, subscriptionEdit } from "./subscriptions.js";
 import { gatedTools, notholyTools, type Gate, type Toolset } from "./notholy.js";
-import { combine, type AgentTools } from "./agentTools.js";
+import { combine, localNames, type AgentTools } from "./agentTools.js";
 import { blockscoutTools, mentionsChain } from "./blockscout.js";
 import type { RecordCost } from "../../shared/sessionCost.js";
 

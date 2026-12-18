@@ -3,6 +3,7 @@ import { glob, lstat, mkdir, readFile, readdir, readlink, realpath, stat, writeF
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { AgentTools, Confirm } from "./agentTools.js";
+export { localNames } from "./agentTools.js";
 import type { ToolSpec } from "./notholy.js";
 import { privateEnv, shellPath } from "./terminal.js";
 
@@ -25,7 +26,6 @@ export type LocalOptions = {
   privateDirs?: string[];
 };
 
-export const localNames = new Set(["read_file", "write_file", "edit_file", "glob", "grep", "bash"]);
 
 const readLines = 2000, lineChars = 2000, fileBytes = 10 * 1024 * 1024, writeChars = 2_000_000;
 const listLimit = 200, grepLimit = 200, grepFileBytes = 2 * 1024 * 1024, walkLimit = 20000;
