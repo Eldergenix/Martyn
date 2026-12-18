@@ -36,8 +36,8 @@ const skipDirs = new Set([".git", "node_modules", ".hg", ".svn", "__pycache__", 
 /** Names that hold secrets, anywhere in a path. */
 const secretDirs = new Set([".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", "Keychains", ".gcloud"]);
 const secretFile = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|keystore|jks)|\.?credentials(\.json)?|secrets?\.(json|ya?ml|toml))$/i;
-/** Sign-ins of the Codex and GitHub CLIs, whose names are too common to match anywhere. */
-const toolSecrets = [["/.codex/", "auth.json"], ["/.config/gh/", "hosts.yml"]];
+/** Sign-ins of CLIs whose file names are too common to match anywhere: Codex, GitHub CLI and container registries. */
+const toolSecrets = [/\/\.codex\/auth\.json$/i, /\/(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i, /\/containers\/auth\.json$/i, /\/\.docker\/config\.json$/i];
 
 /** Templates of .env files hold no secrets. */
 const exampleEnv = /^\.env\.(example|sample|template|dist|defaults)$/i;
@@ -58,6 +58,10 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   /** Process groups this reply's commands started, ended with the reply so background jobs don't outlive it. */
   const groups = new Set<number>();
   const home = homedir();
+  // The same sign-ins where their environment variables move them.
+  const env = process.env;
+  const cliSecrets = [env.CODEX_HOME && join(env.CODEX_HOME, "auth.json"), env.GH_CONFIG_DIR && join(env.GH_CONFIG_DIR, "hosts.yml"),
+    env.XDG_CONFIG_HOME && join(env.XDG_CONFIG_HOME, "gh", "hosts.yml")].filter((item): item is string => !!item);
   const privateDirs = await Promise.all((options.privateDirs ?? []).map(dir => realpath(dir).catch(() => resolve(dir))));
   const within = (path: string, dir: string) => path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
 
@@ -86,7 +90,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     const file = basename(path);
     const slashed = path.split(sep).join("/");
     return path.split(sep).some(name => secretDirs.has(name)) || (secretFile.test(file) && !exampleEnv.test(file)) ||
-      toolSecrets.some(([dir, name]) => file === name && slashed.includes(dir!)) ||
+      toolSecrets.some(pattern => pattern.test(slashed)) || cliSecrets.some(secret => secret.toLowerCase() === path.toLowerCase()) ||
       privateDirs.some(dir => within(path, dir));
   }
 

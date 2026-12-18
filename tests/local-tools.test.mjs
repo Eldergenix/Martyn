@@ -308,3 +308,16 @@ test("Background jobs end with the reply, long new paths can be written, and cut
   assert.match(await call("bash", { command: "seq 1 200000" }), /Output stopped being kept after 120000 characters; \d+ more bytes were not read\.\]\n\[exit code 0\]$/);
   assert.match(await call("write_file", { path: "fixtures/auth.json", content: "{}" }), /^Created /);
 });
+
+test("CLI sign-ins ask wherever they live, in any letter case", async t => {
+  process.env.GH_CONFIG_DIR = "/nonexistent-gh-dir";
+  t.after(() => { delete process.env.GH_CONFIG_DIR; });
+  const { root, asked, call } = await setup(t, { answer: false });
+  for (const name of [".codex/AUTH.json", ".config/gh/hosts.yml", "AppData/GitHub CLI/hosts.yaml", "containers/auth.json"]) {
+    await mkdir(join(root, name, ".."), { recursive: true });
+    await writeFile(join(root, name), "token");
+    assert.match(await call("read_file", { path: name }), /declined/, name);
+  }
+  assert.match(await call("read_file", { path: "/nonexistent-gh-dir/hosts.yml" }), /declined/);
+  assert.equal(asked.length, 5);
+});
