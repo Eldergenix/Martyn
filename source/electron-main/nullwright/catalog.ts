@@ -7,7 +7,7 @@ import type { Toolset } from "./notholy.js";
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply } from "./replyStream.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
-import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
+import { maxRounds, type SavedRound, type ToolCheckpoint } from "./toolCheckpoints.js";
 import { Goal, PollBreaker, ProviderError, callKey, maxRepeats, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
   noProgressCap, retryAfter, semaphore, subagentInstruction, subagentLimits, subagentMayUse, subagentPolicy, subagentReport,
   subagentTask, subagentTool, transientStatuses, withRetries, type CallResult, type Limits } from "./harness.js";
@@ -191,10 +191,12 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
   timeoutMs?: (name: string) => number;
 };
 // One run of a reply gets up to 40 model steps, 5 calls at a time, 30 minutes and 1,000,000 characters
-// of tool output. A run that reaches a limit pauses instead of forcing an answer: its rounds stay saved,
-// and Resume continues the same reply with a fresh allowance. The model ends a reply by answering
-// without a tool call, the way a coding agent does.
+// of tool output. A run that reaches a limit continues on its own from its saved rounds with a fresh
+// allowance, the way Resume would, so a reply keeps working until the model answers without a tool call,
+// as a coding agent does. Only once the reply has run as many rounds as one checkpoint keeps does it pause.
 export const maxSteps = 40, toolBudget = 1_000_000, runTime = 30 * 60000;
+/** A run that reached a limit with its rounds saved, so it can continue. */
+class Paused extends Error {}
 const parallelCalls = 5;
 // Tool output older than the latest round is trimmed once the transcript holds this much of
 // it. Trimming happens only when the limit is crossed, so the prompt prefix stays the same,
@@ -238,8 +240,18 @@ export async function complete(route: Route, key: string, messages: {role: strin
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
-  return agentLoop({ route, key, model, wake, usage, signal, toolbox, onCost, limits: { steps: maxSteps, runTime, toolBudget },
-    subagents: true }, messages, checkpoint);
+  const context: LoopContext = { route, key, model, wake, usage, signal, toolbox, onCost, limits: { steps: maxSteps, runTime, toolBudget },
+    subagents: true };
+  if (!checkpoint) return agentLoop(context, messages);
+  // Each run continues from the rounds the last one saved; tools that already ran are replayed, not run again.
+  for (let runs = 1; ; runs++) {
+    try { return await agentLoop(context, messages, checkpoint); }
+    catch (error) {
+      if (!(error instanceof Paused) || signal?.aborted) throw error;
+      if (runs * maxSteps >= maxRounds) throw new Error("This reply has run " + maxRounds + " tool rounds without finishing, " +
+        "the most it runs on its own. Resume to let it finish with what it has.");
+    }
+  }
 }
 
 type LoopContext = {
@@ -287,8 +299,14 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     }
     for (const tool of round.tools) kept += String(tool.content).length;
   }
+  // A long reply's replayed rounds are trimmed the same way before its first step, keeping the latest whole.
+  if (kept > contextBudget && done.length > 1) {
+    let latest = conversation.length;
+    while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
+    if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
+  }
   // A run that reaches a limit pauses. Its saved rounds are what Resume continues from.
-  const paused = (why: string) => new Error(why + " Paused after " + done.length + " tool " +
+  const paused = (why: string) => new Paused(why + " Paused after " + done.length + " tool " +
     (done.length === 1 ? "round" : "rounds") + ". Resume to keep going from where it stopped.");
   const halt = () => {
     if (!turn.aborted) return;

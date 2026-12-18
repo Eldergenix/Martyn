@@ -184,7 +184,7 @@ test("A long task keeps its tools past the old 12-step limit and ends when the m
   assert.ok(requests.every(body => Array.isArray(body.tools)), "every step offers tools");
 });
 
-test("A run that reaches its step limit pauses, then Resume continues with a fresh allowance", async t => {
+test("A reply keeps going past a run's step limit on its own, replaying its saved rounds", async t => {
   const dir = await folder(t);
   const store = new ToolCheckpoints(dir);
   const id = "00000000-0000-4000-8000-000000000004";
@@ -194,25 +194,53 @@ test("A run that reaches its step limit pauses, then Resume continues with a fre
   const messages = [{ role: "system", content: "s" }, { role: "user", content: "Check everything" }];
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
-  let n = 0;
-  globalThis.fetch = async () => reply(step(n++));
-  await assert.rejects(complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Check everything")),
-    new RegExp("used its " + maxSteps + " steps\\. Paused after " + maxSteps + " tool rounds\\. Resume"));
-  assert.equal(runs, maxSteps);
-  assert.equal(await store.count(id, route.id), maxSteps, "every round is kept for Resume");
-
-  // Resume replays the saved rounds without running them, and the run gets new steps.
   const sent = [];
   globalThis.fetch = async (_url, init) => {
     const body = JSON.parse(init.body);
     sent.push(body);
-    return reply(sent.length <= 3 ? step(1000 + sent.length) : answer("Finished"));
+    return reply(sent.length <= maxSteps * 2 + 5 ? step(sent.length) : answer("Finished"));
   };
   const text = await complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Check everything"));
   assert.equal(text, "Finished");
-  assert.equal(runs, maxSteps + 3);
-  assert.equal(sent[0].messages.filter(m => m.role === "tool").length, maxSteps, "the saved rounds are replayed");
+  assert.equal(runs, maxSteps * 2 + 5, "every tool ran once: continuing replays saved rounds without running them again");
+  assert.equal(sent[maxSteps].messages.filter(m => m.role === "tool").length, maxSteps, "the second run starts from the first run's rounds");
+  assert.ok(sent.every(body => Array.isArray(body.tools)), "no run is forced to answer early");
   assert.equal(await store.count(id, route.id), 0);
+});
+
+test("A reply that never finishes pauses once it has run as many rounds as a checkpoint keeps", async t => {
+  const dir = await folder(t);
+  const store = new ToolCheckpoints(dir);
+  const id = "00000000-0000-4000-8000-000000000007";
+  const tools = [{ name: "artex_tests", description: "t", parameters: { type: "object", properties: {} } }];
+  let runs = 0;
+  const toolbox = { plainSystem: "s", tools, call: async () => { runs++; return "ok"; } };
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let n = 0;
+  globalThis.fetch = async () => reply(step(n++));
+  await assert.rejects(complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], undefined, toolbox,
+    undefined, undefined, undefined, store.for(id, route.id, "u")), /has run 400 tool rounds without finishing.*Resume/);
+  assert.equal(runs, 400);
+  assert.equal(await store.count(id, route.id), 400, "every round is kept for Resume");
+});
+
+test("Stop ends a reply between runs instead of continuing it", async t => {
+  const dir = await folder(t);
+  const store = new ToolCheckpoints(dir);
+  const id = "00000000-0000-4000-8000-000000000008";
+  const tools = [{ name: "artex_tests", description: "t", parameters: { type: "object", properties: {} } }];
+  const stop = new AbortController();
+  let runs = 0;
+  // The last call of the first run presses Stop.
+  const toolbox = { plainSystem: "s", tools, call: async () => { if (++runs === maxSteps) stop.abort(); return "ok"; } };
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let n = 0;
+  globalThis.fetch = async (_url, init) => { init?.signal?.throwIfAborted(); return reply(step(n++)); };
+  await assert.rejects(complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], stop.signal, toolbox,
+    undefined, undefined, undefined, store.for(id, route.id, "u")));
+  assert.equal(runs, maxSteps);
 });
 
 test("Without a checkpoint the last step offers no tools, so the model answers with what it has", async t => {
@@ -223,7 +251,7 @@ test("Without a checkpoint the last step offers no tools, so the model answers w
   assert.ok(!requests.at(-1).tools);
 });
 
-test("A run that uses its tool output budget pauses after that round", async t => {
+test("A run that uses its tool output budget continues in a fresh run", async t => {
   const dir = await folder(t);
   const store = new ToolCheckpoints(dir);
   const id = "00000000-0000-4000-8000-000000000005";
@@ -232,10 +260,11 @@ test("A run that uses its tool output budget pauses after that round", async t =
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   let n = 0;
-  globalThis.fetch = async () => reply(step(n++, "artex_report"));
-  await assert.rejects(complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], undefined, toolbox,
-    undefined, undefined, undefined, store.for(id, route.id, "u")), /tool output budget\. Paused after 2 tool rounds/);
-  assert.equal(n, 2);
+  globalThis.fetch = async () => reply(n++ < 3 ? step(n, "artex_report") : answer("Done after the budget"));
+  const text = await complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], undefined, toolbox,
+    undefined, undefined, undefined, store.for(id, route.id, "u"));
+  assert.equal(text, "Done after the budget");
+  assert.equal(n, 4, "the run paused after two large rounds and the next run continued");
 });
 
 test("A checkpoint too large to save removes the older one, so Resume never replays a partial run", async t => {
