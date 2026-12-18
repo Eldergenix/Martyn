@@ -36,7 +36,7 @@ type Verdict = ReturnType<PollBreaker["round"]>;
  * long after its last call finishes, so a call sent with the others but arriving after a quick one finished still joins it.
  */
 export const roundWindow = { ms: 40 };
-type Round = { breaker: PollBreaker; results: CallResult[]; open: number; timer?: NodeJS.Timeout; done: Promise<Verdict>; settle: (verdict: Verdict) => void };
+type Round = { attempt: number; breaker: PollBreaker; results: CallResult[]; open: number; timer?: NodeJS.Timeout; done: Promise<Verdict>; settle: (verdict: Verdict) => void };
 
 export async function cliAgent(spawn: CliProcess, instruction: string, input: CliInput, tools: AgentTools, signal?: AbortSignal,
                                limits: Limits = { steps: maxSteps, runTime, toolBudget }, subagents = true): Promise<string> {
@@ -55,7 +55,7 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
   const goal = new Goal(), slot = semaphore(subagentPolicy.concurrent), maxCalls = limits.steps * callsPerStep;
   // Per CLI run: a new process starts with a fresh context, so it may fetch again what an earlier run fetched.
   let breaker = new PollBreaker(), repeats = new Map<string, number>(), round: Round | undefined;
-  let spent = 0, spawned = 0, made = 0, total = 0;
+  let spent = 0, spawned = 0, made = 0, total = 0, attempt = 0;
   let ended: string | undefined;
   const log: { tool: string; arguments: unknown; result: string }[] = [];
 
@@ -63,7 +63,7 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
     if (!round) {
       let settle!: (verdict: Verdict) => void;
       const done = new Promise<Verdict>(resolve => { settle = resolve; });
-      round = { breaker, results: [], open: 0, done, settle };
+      round = { attempt, breaker, results: [], open: 0, done, settle };
     }
     round.open++;
     clearTimeout(round.timer);
@@ -151,7 +151,11 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
     if (!step) return output;
     const verdict = await leave(step, { name, key, output, blocked });
     if (verdict === "warn") output += "\n" + pollWarning;
-    if (verdict === "end") { ended = pollNotice; output += "\n" + pollNotice; }
+    if (verdict === "end") {
+      // A call left over from a failed attempt mustn't end tool use for its retry.
+      if (step.attempt === attempt) ended = pollNotice;
+      output += "\n" + pollNotice;
+    }
     return output;
   };
 
@@ -162,6 +166,7 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
     for (let run = 0; ; run++) {
       const reply = await withRetries(() => {
         // Each attempt is a new CLI process with a fresh context.
+        attempt++;
         breaker = new PollBreaker();
         repeats = new Map();
         round = undefined;
