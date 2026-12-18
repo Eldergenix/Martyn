@@ -1,3 +1,4 @@
+import { ReplyActivity } from "./activity.js";
 import { untrusted, type AgentTools } from "./agentTools.js";
 import { maxSteps, runTime, toolBudget } from "./catalog.js";
 import {
@@ -39,7 +40,8 @@ export const roundWindow = { ms: 40 };
 type Round = { attempt: number; breaker: PollBreaker; results: CallResult[]; open: number; timer?: NodeJS.Timeout; done: Promise<Verdict>; settle: (verdict: Verdict) => void };
 
 export async function cliAgent(spawn: CliProcess, instruction: string, input: CliInput, tools: AgentTools, signal?: AbortSignal,
-                               limits: Limits = { steps: maxSteps, runTime, toolBudget }, subagents = true): Promise<string> {
+                               limits: Limits = { steps: maxSteps, runTime, toolBudget }, subagents = true,
+                               activity: ReplyActivity | undefined = tools.activity && new ReplyActivity(tools.activity)): Promise<string> {
   const started = Date.now(), deadline = AbortSignal.timeout(limits.runTime);
   const turn = signal ? AbortSignal.any([signal, deadline]) : deadline;
   // Ends everything this reply started, sub-agents included, once it returns or fails.
@@ -92,6 +94,8 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
     const timeLeft = () => Math.min(subagentLimits.runTime, left() - 2 * soft);
     if (timeLeft() < 2 * 60000) return tooLate;
     const names = new Set(own.map(tool => tool.name));
+    const shown = activity?.agent(task);
+    const end = (report: string | undefined, failed: boolean) => { if (shown) activity!.endAgent(shown.id, report, failed); };
     const child: AgentTools = { ...tools, tools: own, close: async () => undefined, call: (name, callArgs, callSignal) => names.has(name)
       ? tools.call(name, callArgs, callSignal) : Promise.resolve("This tool is not available to a sub-agent.") };
     try {
@@ -102,12 +106,14 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
         if (spawned >= subagentPolicy.perReply) return Promise.resolve(null);
         spawned++;
         return cliAgent(spawn, [instruction, subagentInstruction].join("\n"), { messages: [{ role: "user", content: subagentTask(task) }] },
-          child, stop, { ...subagentLimits, runTime: time }, false);
+          child, stop, { ...subagentLimits, runTime: time }, false, shown?.steps);
       });
+      end(report ?? undefined, stop.aborted || typeof report !== "string");
       if (stop.aborted) return "The sub-agent was stopped.";
       if (report === null) return "This reply already ran " + subagentPolicy.perReply + " sub-agents. Finish with what you have.";
       return report === undefined ? tooLate : subagentReport(report);
     } catch (error) {
+      end(error instanceof Error ? error.message : undefined, true);
       halt();
       if (stop.aborted) return "The sub-agent was stopped.";
       return "The sub-agent stopped without a report: " + (error instanceof Error ? error.message : "unknown error") +
@@ -135,6 +141,8 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
     const blocked = seen > maxRepeats;
     const harnessCall = harnessed.has(name);
     const step = harnessCall || harnessNames.has(name) ? undefined : join();
+    // Each call gets a row in the chat while it runs; goals and sub-agents have their own.
+    const row = harnessCall ? undefined : activity?.call(name, args);
     let output: string;
     try {
       if (blocked) output = "You already called " + name + " with these arguments " + maxRepeats + " times. Use those results, change the arguments, or answer the user.";
@@ -150,6 +158,8 @@ export async function cliAgent(spawn: CliProcess, instruction: string, input: Cl
       output = "The tool failed: " + (error instanceof Error ? error.message : "unknown error");
     }
     spent += output.length;
+    if (row) activity!.finish(row, name, output);
+    else if (harnessCall && name !== subagentTool.name && !blocked) activity?.goal(name, args, output);
     if (!blocked && (!harnessCall || name === subagentTool.name)) remember(name, args, output);
     if (!step) return output;
     const verdict = await leave(step, { name, key, output, blocked });

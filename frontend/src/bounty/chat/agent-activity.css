@@ -1,0 +1,88 @@
+/* A reply's steps: quiet one-line rows in the activity face, each opening to its details. Martyn's own palette. */
+.nw .actStream { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 14px; min-width: 0; }
+.nw .actStream[data-done] { margin-block: 0 10px; }
+.nw .actBody { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--activity-line); }
+
+.nw .actRow { min-width: 0; animation: actEnter .18s ease-out both; }
+.nw .actLine, .nw .actSummary {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-width: 0; min-height: 28px;
+  padding: 3px 6px; margin: 0 -6px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--activity-muted); text-align: start;
+  font: 400 14px/20px var(--activity-face); cursor: pointer;
+}
+.nw .actLine:disabled { cursor: default; opacity: 1; }
+.nw .actLine:not(:disabled):hover, .nw .actSummary:hover { background: var(--hover); color: var(--fg); }
+.nw .actLine:focus-visible, .nw .actSummary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nw .actLine > svg:first-child, .nw .actSummary > svg:first-child { flex: none; width: 15px; height: 15px; stroke-width: 1.75; }
+.nw .actTitle { flex: none; color: var(--activity-text); font-weight: 500; white-space: nowrap; }
+.nw .actTarget { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--activity-muted); }
+.nw .actTarget[data-code] { font: 12.5px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.nw .actMeta { display: flex; gap: 8px; flex: none; margin-inline-start: auto; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.nw .actMeta time { color: var(--activity-muted); }
+.nw .actChevron { flex: none; width: 13px; height: 13px; opacity: .7; transition: transform .15s ease; }
+.nw [data-open] > .actLine > .actChevron, .nw .actSummary[aria-expanded=true] > .actChevron { transform: rotate(90deg); }
+.nw .actRow[data-status=failed] .actTitle, .nw .actFailed { color: light-dark(#ba4239, #ff8585); }
+
+/* Running: a small ring, and a sweep across the verb. */
+.nw .actSpin {
+  flex: none; width: 13px; height: 13px; margin: 1px; border-radius: 50%;
+  border: 1.6px solid color-mix(in srgb, var(--activity-muted) 30%, transparent); border-top-color: var(--activity-text);
+  animation: actSpin .8s linear infinite;
+}
+.nw .actRow[data-status=running] .actTitle, .nw .actTitle[data-shimmer] {
+  background: linear-gradient(90deg, var(--activity-muted) 0%, var(--fg) 45%, var(--activity-muted) 90%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: actShimmer 1.8s linear infinite;
+}
+
+.nw .actDetail { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px 23px; min-width: 0; }
+/* Input and result cards: transparent, with a faint flat edge. */
+.nw .actCode {
+  position: relative; padding-top: 22px; border: 1px solid light-dark(#ebebeb, #222222); border-radius: 9px;
+  background: transparent; color: var(--fg);
+}
+.nw .actCode > pre {
+  margin: 0; padding: 0 10px 8px; max-height: min(36vh, 300px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 12px/18px ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; user-select: text;
+}
+.nw .actCode::before {
+  content: attr(data-label); position: absolute; top: 4px; left: 10px; color: var(--activity-muted);
+  font: 500 10.5px/14px var(--activity-face); letter-spacing: .02em; text-transform: uppercase;
+}
+.nw .actDiff { margin: 0; }
+.nw .actThought {
+  margin: 2px 0 8px 2px; padding-inline-start: 12px; border-inline-start: 2px solid var(--activity-line);
+  color: var(--activity-muted); font: italic 400 13.5px/21px var(--activity-face); white-space: pre-wrap; user-select: text;
+  max-height: 40vh; overflow: auto;
+}
+.nw .actText { margin: 6px 0; }
+.nw .actNote { margin: 0 0 4px 23px; color: var(--activity-muted); font: 400 13.5px/20px var(--activity-face); }
+.nw .actNested { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px 7px; padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--activity-line); }
+.nw .actRow[data-type=agent] > .actDetail { margin-inline-start: 7px; }
+.nw .actReport { padding: 8px 12px; border: 1px solid var(--activity-line); border-radius: 10px; font-size: 14px; }
+
+/* Sources found by a web search: small chips under the row. */
+.nw .actSources { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px 23px; }
+.nw .actSources a, .nw .actMore {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 220px; min-height: 24px; padding: 2px 9px 2px 3px;
+  border: 1px solid var(--line); border-radius: 999px; color: var(--activity-text); text-decoration: none;
+  font: 400 12.5px/18px var(--activity-face);
+}
+.nw .actSources a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw .actSources a:hover { background: var(--hover); color: var(--fg); }
+.nw .actMore { padding-inline: 9px; color: var(--activity-muted); }
+.nw .actFavicon {
+  display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--hover); color: var(--activity-muted); font: 600 10px/1 var(--activity-face);
+}
+
+@keyframes actSpin { to { transform: rotate(1turn); } }
+@keyframes actShimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes actEnter { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .nw .actRow { animation: none; }
+  .nw .actSpin { animation-duration: 2.4s; }
+  .nw .actRow[data-status=running] .actTitle, .nw .actTitle[data-shimmer] { animation: none; background: none; color: var(--activity-text); }
+  .nw .actChevron { transition: none; }
+}

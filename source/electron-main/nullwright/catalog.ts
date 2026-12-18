@@ -5,7 +5,9 @@ import { obliterationRepo } from "../../shared/nullwright.js";
 import type { Toolset } from "./notholy.js";
 
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
-import { readReply } from "./replyStream.js";
+import { readReply, readStep } from "./replyStream.js";
+import { ReplyActivity } from "./activity.js";
+import type { ActivitySink } from "../../shared/activity.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
 import { Goal, PollBreaker, ProviderError, callKey, maxRepeats, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
@@ -25,14 +27,15 @@ export type Route = Model & { url: string; model: string; managed?: boolean };
 class CredentialError extends Error {}
 
 async function request(url: string, key?: string, body?: object, signal?: AbortSignal, wake = false,
-                       onText?: (delta: string) => void): Promise<Record<string, unknown>> {
+                       onText?: (delta: string) => void,
+                       step?: { text: (delta: string) => void; thinking: (delta: string) => void }): Promise<Record<string, unknown>> {
   const timeout = AbortSignal.timeout(wake ? 615000 : body ? 90000 : 15000);
   let response: Response;
   try {
     response = await fetch(url, {
       headers: {
         ...(wake && { "X-Scale-Up-Timeout": "600" }),
-        ...(key && { Authorization: "Bearer " + key }), Accept: onText ? "text/event-stream, application/json" : "application/json", "Content-Type": "application/json",
+        ...(key && { Authorization: "Bearer " + key }), Accept: onText || step ? "text/event-stream, application/json" : "application/json", "Content-Type": "application/json",
         ...(url.startsWith("https://api.cloudflare.com/client/v4/accounts/") && { "cf-aig-gateway-id": "default" }),
       },
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
@@ -50,6 +53,8 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
       : status === 503 ? "Endpoint unavailable. It may still be starting." : "Provider returned HTTP " + status + ".",
     transientStatuses.has(status), wait);
   }
+  if (step && response.headers.get("content-type")?.includes("text/event-stream"))
+    return { ...await readStep(response, step), streamed: true };
   if (onText && response.headers.get("content-type")?.includes("text/event-stream")) {
     let usage: unknown;
     const content = await readReply(response, onText, value => { usage = value; });
@@ -187,6 +192,8 @@ export async function cloudEdit(route: Route, key: string, summary: string) {
 /** Tools a model may call during one reply, and the system prompt to use if the provider refuses tools. */
 export type Toolbox = Pick<Toolset, "tools" | "call"> & {
   plainSystem: string;
+  /** Receives the reply's activity: thinking, text between calls, each call and its result, goals and sub-agents. */
+  activity?: ActivitySink | undefined;
   /** How long one call may run; approvals and sandbox commands need longer than lookups. */
   timeoutMs?: (name: string) => number;
 };
@@ -239,7 +246,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
   }
 
   return agentLoop({ route, key, model, wake, usage, signal, toolbox, onCost, limits: { steps: maxSteps, runTime, toolBudget },
-    subagents: true }, messages, checkpoint);
+    subagents: true, activity: toolbox.activity && new ReplyActivity(toolbox.activity) }, messages, checkpoint);
 }
 
 type LoopContext = {
@@ -247,11 +254,16 @@ type LoopContext = {
   toolbox: Toolbox; onCost: RecordCost | undefined; limits: Limits;
   /** Replies may start sub-agents; sub-agents may not. */
   subagents: boolean;
+  /** Where this run's steps are shown; a sub-agent's appear under its own row. */
+  activity?: ReplyActivity | undefined;
 };
 
 /** One run of the tool loop: a reply, or a sub-agent working inside one. */
 async function agentLoop(ctx: LoopContext, messages: {role: string; content: string}[], checkpoint?: ToolCheckpoint): Promise<string> {
-  const { route, key, model, wake, usage, signal, toolbox, onCost, limits } = ctx;
+  const { route, key, model, wake, usage, signal, toolbox, onCost, limits, activity } = ctx;
+  // Providers known to stream well stream each step, so thinking and text appear as they are written.
+  const live = activity && (route.url === api.openrouter || route.url === api.huggingface)
+    ? { text: (delta: string) => activity.text(delta), thinking: (delta: string) => activity.thinking(delta) } : undefined;
   const started = Date.now(), deadline = AbortSignal.timeout(limits.runTime);
   // Close to the deadline the run stops at a step boundary instead of being cut off mid-call.
   const soft = Math.min(60000, limits.runTime / 10);
@@ -313,6 +325,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     const timeLeft = () => Math.min(subagentLimits.runTime, left() - 2 * soft);
     if (timeLeft() < 2 * 60000) return tooLate;
     spawned++;
+    const shown = activity?.agent(task);
     const names = new Set(own.map(tool => tool.name));
     const child: Toolbox = { ...toolbox, tools: own, call: (name, callArgs, callSignal) => names.has(name)
       ? toolbox.call(name, callArgs, callSignal) : Promise.resolve("This tool is not available to a sub-agent.") };
@@ -320,12 +333,15 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       const report = await slot(() => {
         const time = timeLeft();
         if (time < 2 * 60000) return Promise.resolve(undefined);
-        return agentLoop({ ...ctx, signal: turn, toolbox: child, limits: { ...subagentLimits, runTime: time }, subagents: false },
+        return agentLoop({ ...ctx, signal: turn, toolbox: child, limits: { ...subagentLimits, runTime: time }, subagents: false,
+          activity: shown?.steps },
           [{ role: "system", content: [system, subagentInstruction].filter(Boolean).join("\n") }, { role: "user", content: subagentTask(task) }]);
       });
+      if (shown) activity!.endAgent(shown.id, report, report === undefined);
       if (report === undefined) return tooLate;
       return subagentReport(report);
     } catch (error) {
+      if (shown) activity!.endAgent(shown.id, error instanceof Error ? error.message : undefined, true);
       halt();
       return "The sub-agent stopped without a report: " + (error instanceof Error ? error.message : "unknown error") +
         " Do this part yourself or give it a narrower task.";
@@ -347,7 +363,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     try {
       // Rate limits, overloaded servers and dropped connections are retried with backoff before the run fails.
       result = await withRetries(() => request(route.url + "/chat/completions", key,
-        { model, stream: false, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake), turn);
+        { model, stream: !!live, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake, undefined, live), turn);
       onCost?.(meteredCost(route, object(result.usage)));
     } catch (error) {
       // Some models and gateways reject function tools. A reply answers without them; a sub-agent's report would
@@ -363,7 +379,19 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     const message = object(choice.message);
     const calls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).map(object)
       .filter(call => typeof call.id === "string" && call.id.length <= 200 && typeof object(call.function).name === "string");
-    if (!offer || !calls.length) {
+    const answering = !offer || !calls.length;
+    if (activity) {
+      // A streamed step was shown as it arrived. Otherwise its thinking, and its text unless it is the answer, appear now.
+      if (result.streamed !== true) {
+        const thought = message.reasoning ?? message.reasoning_content;
+        if (typeof thought === "string") activity.thinking(thought);
+        const continues = answering && offer && goal.open && goal.idle < noProgressCap;
+        if (typeof message.content === "string" && (!answering || continues)) activity.text(message.content);
+        activity.settle();
+      } else if (answering && !(offer && goal.open && goal.idle < noProgressCap)) activity.answered();
+      else activity.settle();
+    }
+    if (answering) {
       // An open goal keeps the reply going: the model stopped without a tool call, so it is asked for the next step.
       // After a few such turns in a row the reply ends anyway.
       if (offer && goal.open && goal.idle < noProgressCap) {
@@ -404,7 +432,12 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       keys.set(call, { key, blocked: seen > maxRepeats });
       if (seen > maxRepeats) return "You already called " + name + " with these arguments " + maxRepeats +
         " times in this reply. Use those results, change the arguments, or answer the user.";
-      if (harnessed.has(name)) return name === subagentTool.name ? runSubagent(args) : goal.call(name, args);
+      if (harnessed.has(name)) {
+        if (name === subagentTool.name) return runSubagent(args);
+        const output = goal.call(name, args);
+        activity?.goal(name, args, output);
+        return output;
+      }
       const limit = toolbox.timeoutMs?.(name) ?? 60000;
       const perCall = AbortSignal.any([turn, AbortSignal.timeout(limit)]);
       return toolbox.call(name, args, perCall).catch(() => {
@@ -412,12 +445,28 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
         return "The tool did not answer within " + Math.round(limit / 1000) + " seconds.";
       });
     };
+    // Each call gets a row in the chat while it runs, except goals and sub-agents, which have their own.
+    const shown = async (call: Record<string, unknown>) => {
+      const name = String(object(call.function).name);
+      if (!activity || harnessed.has(name)) return runCall(call);
+      let args: unknown;
+      try { args = JSON.parse(String(object(call.function).arguments ?? "{}") || "{}"); } catch { args = {}; }
+      const id = activity.call(name, args);
+      try {
+        const output = await runCall(call);
+        activity.finish(id, name, output);
+        return output;
+      } catch (error) {
+        activity.finish(id, name, "Error: " + (error instanceof Error ? error.message : "the call failed."));
+        throw error;
+      }
+    };
     let next = 0, finished: (string | undefined)[] = [];
     try {
       for (; next < calls.length; next += parallelCalls) {
         const batch = calls.slice(next, next + parallelCalls);
         finished = new Array(batch.length);
-        const outputs = await Promise.all(batch.map((call, n) => runCall(call).then(output => (finished[n] = output))));
+        const outputs = await Promise.all(batch.map((call, n) => shown(call).then(output => (finished[n] = output))));
         halt();
         batch.forEach((call, n) => {
           spent += outputs[n]!.length;

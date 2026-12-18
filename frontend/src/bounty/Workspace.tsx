@@ -352,7 +352,6 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><SquarePen/>{t("nav.newChat")}</button>
           <button aria-current={page === "findings" ? "page" : undefined} onClick={() => navigate("findings")}><ShieldCheck/>{t("nav.findings")}</button>
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>
-          <button aria-pressed={panel === "tasks"} onClick={() => toggle("tasks")}><ListChecks/>{t("nav.tasks")}</button>
           <button aria-current={page === "vault" ? "page" : undefined} onClick={() => navigate("vault")}><Network/>{t("nav.vault")}</button>
           <button aria-current={page === "artex" ? "page" : undefined} onClick={() => navigate("artex")}><Crosshair/>{t("nav.artex")}</button>
           <button aria-current={page === "history" && !historyProject ? "page" : undefined} onClick={() => history()}><History/>{t("nav.history")}</button>

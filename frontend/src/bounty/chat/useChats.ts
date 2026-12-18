@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { forgetThreadPanels } from "../usePanelTabs";
+import { recordActivity } from "./replyActivity";
 import { previewReply } from "./replyPreview";
 import { chatProviders, summaryLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
 import { runSwarm } from "./swarm";
@@ -232,6 +233,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       if (!resume && !wake && sentRevision === revisions.current.get(chatId) && localStorage.getItem(draftTextKey(chatId)) === draft)
         localStorage.removeItem(draftTextKey(chatId));
     } catch { setIssue("Couldn’t clear the saved draft. It may reappear when you reopen the chat."); }
+    // The reply's steps, shown while it runs and kept with the turn.
+    let steps: ReturnType<typeof recordActivity> | undefined;
     try {
       if (stopping.current.has(turn.id)) throw new Error("Stopped before delivery.");
       if (proofreading) {
@@ -293,18 +296,22 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         });
         await finish(next.id, turn.id, { status: "answered", ...result, costs });
       } else {
+        steps = recordActivity(turn.id);
+        const live = steps;
         await previewReply(turn.id, async write => {
           // The chat's folder, chosen in the composer's project menu, is where the agent works.
           const scope = next.projectId ? "project-" + next.projectId : "thread-" + next.id;
           const response = await bridge.chat(turn.id, model.id, lines, notes, effort, write, recordCost,
-            options.kind === "Research" ? "journal" : undefined, scope, options.permission, next.id);
-          await finish(next.id, turn.id, { status: "answered", response, costs });
+            options.kind === "Research" ? "journal" : undefined, scope, options.permission, next.id, live.receive);
+          const activity = live.take();
+          await finish(next.id, turn.id, { status: "answered", response, costs, ...(activity && { activity }) });
           return response;
         });
       }
     } catch (err) {
+      const activity = steps?.take(true);
       await finish(next.id, turn.id, { status: stopping.current.has(turn.id) ? "stopped" : "failed", detail: message(err),
-        costs: [...costs, { kind: "unknown" }] });
+        costs: [...costs, { kind: "unknown" }], ...(activity && { activity }) });
     } finally { swarms.current.delete(turn.id); stopping.current.delete(turn.id); }
   }
   function stop(turn: Turn) {

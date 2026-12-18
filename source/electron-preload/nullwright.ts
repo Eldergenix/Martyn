@@ -74,19 +74,24 @@ export function exposeNullwright() {
     sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
     disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
     refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
-    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread) => {
+    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread, onActivity) => {
       const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
         if (requestId === id) onText?.(delta);
       };
       const record = (_event: Electron.IpcRendererEvent, id: string, cost: import("../shared/sessionCost.js").CostEntry) => {
         if (requestId === id) onCost?.(cost);
       };
+      const step = (_event: Electron.IpcRendererEvent, id: string, event: import("../shared/activity.js").ActivityEvent) => {
+        if (requestId === id) onActivity?.(event);
+      };
       if (onText) ipcRenderer.on("nullwright:replyText", receive);
+      if (onActivity) ipcRenderer.on("nullwright:replyActivity", step);
       if (onCost) ipcRenderer.on("nullwright:replyCost", record);
-      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission, thread); }
+      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission, thread, !!onActivity); }
       finally {
         if (onText) ipcRenderer.removeListener("nullwright:replyText", receive);
         if (onCost) ipcRenderer.removeListener("nullwright:replyCost", record);
+        if (onActivity) ipcRenderer.removeListener("nullwright:replyActivity", step);
       }
     },
     cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),

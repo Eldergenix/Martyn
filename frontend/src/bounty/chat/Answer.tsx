@@ -9,6 +9,8 @@ import type { Panel } from "../Workspace";
 import { documentEvidence, type Turn } from "./history";
 import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
 import { useReplyPreview } from "./replyPreview";
+import { useReplyActivity } from "./replyActivity";
+import { ActivityStream, activityLabel } from "./ActivityStream";
 import { renderer } from "./markdown";
 import { ThreadTip } from "./ThreadTip";
 import { MonitorAlert } from "./MonitorAlert";
@@ -45,9 +47,13 @@ function Thumbnail({ title, content, date, research, open }: {
 
 function LiveReply({ turn, show }: { turn: Turn; show: () => void }) {
   const text = useReplyPreview(turn.id);
+  const steps = useReplyActivity(turn.id);
+  // The orb's line says what the reply is doing now: the running step, or writing once text streams.
+  const doing = text ? (turn.kind === "Artifact" ? "Writing document" : "Writing response") : activityLabel(steps);
   return <>
+    <ActivityStream items={steps} live/>
     {text && <div aria-busy="true" className="liveReply"><RichText text={text} streaming/></div>}
-    <TurnProgress turn={text ? { ...turn, progress: turn.kind === "Artifact" ? "Writing document" : "Writing response" } : turn} show={show}/>
+    <TurnProgress turn={doing ? { ...turn, progress: doing } : turn} show={show}/>
   </>;
 }
 
@@ -83,6 +89,8 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
     </div>}
     {turn.status !== "pending" && ((turn.kind && turn.kind !== "Chat") || turn.detail || full) &&
       <TurnProgress turn={turn} show={activity}/>}
+    {turn.status !== "pending" && !!turn.activity?.length &&
+      <ActivityStream items={turn.activity} live={false} startedAt={turn.startedAt} endedAt={turn.endedAt}/>}
     {!!turn.sources?.length && <details className="trace" open={full}>
       <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} selected{turn.journal && " · " + turn.readings?.filter(r => r.reused).length + " notes reused"}</summary>
       {turn.journal && <p>{readingUsage(turn)}</p>}

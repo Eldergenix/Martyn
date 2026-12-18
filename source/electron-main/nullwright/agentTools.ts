@@ -1,3 +1,4 @@
+import type { ActivitySink } from "../../shared/activity.js";
 import { randomBytes } from "node:crypto";
 import type { ToolSpec } from "./notholy.js";
 
@@ -24,6 +25,8 @@ export type AgentTools = {
   call(name: string, args: unknown, signal?: AbortSignal): Promise<string>;
   /** Releases everything the reply started. Never throws. */
   close(): Promise<void>;
+  /** Receives the reply's activity: each call and its result, goals and sub-agents. */
+  activity?: ActivitySink | undefined;
 };
 
 /** The chat folder's own tools (localTools.ts). Their results don't count as outside content. */

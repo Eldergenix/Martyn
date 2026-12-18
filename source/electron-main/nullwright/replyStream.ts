@@ -69,3 +69,75 @@ export async function readReply(response: Response, emit: (text: string) => void
     await reader.cancel().catch(() => undefined);
   }
 }
+
+/**
+ * Reads one streamed step of the tool loop: text and reasoning are passed on as they arrive, and tool calls are
+ * assembled from their pieces. Returns the step in the shape of a non-streamed reply, so the loop treats both alike.
+ */
+export async function readStep(response: Response, on: { text?: (delta: string) => void; thinking?: (delta: string) => void },
+                               onUsage?: (usage: unknown) => void): Promise<Record<string, unknown>> {
+  const fail = () => new Error("The reply stream ended without a complete step.");
+  if (!response.body) throw fail();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let content = "", reasoning = "", pending = "", size = 0, finish: string | undefined, usage: unknown;
+  const calls: { id: string; name: string; arguments: string }[] = [];
+  const lines: string[] = [];
+  const event = (payload: string) => {
+    let data;
+    try { data = JSON.parse(payload); } catch { throw fail(); }
+    if (data?.usage) { usage = data.usage; onUsage?.(data.usage); }
+    const choice = data?.choices?.[0];
+    if (data?.error || choice?.error) throw fail();
+    const delta = choice?.delta ?? {};
+    const thought = typeof delta.reasoning === "string" ? delta.reasoning : typeof delta.reasoning_content === "string" ? delta.reasoning_content : "";
+    if (thought) { reasoning += thought; on.thinking?.(thought); }
+    if (typeof delta.content === "string" && delta.content) { content += delta.content; on.text?.(delta.content); }
+    if (Array.isArray(delta.tool_calls)) for (const part of delta.tool_calls) {
+      const index = Number.isInteger(part?.index) ? part.index : calls.length;
+      if (index < 0 || index > 64) throw fail();
+      const call = calls[index] ??= { id: "", name: "", arguments: "" };
+      if (typeof part?.id === "string") call.id = part.id;
+      if (typeof part?.function?.name === "string") call.name += part.function.name;
+      if (typeof part?.function?.arguments === "string") call.arguments += part.function.arguments;
+    }
+    if (typeof choice?.finish_reason === "string") finish = choice.finish_reason;
+  };
+  const result = () => ({
+    choices: [{ finish_reason: finish, message: { role: "assistant", content: content || null,
+      ...(reasoning && { reasoning }),
+      ...(calls.length && { tool_calls: calls.filter(Boolean).map(call => ({ id: call.id, type: "function",
+        function: { name: call.name, arguments: call.arguments || "{}" } })) }) } }],
+    usage,
+  });
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 8 * 1024 * 1024) throw fail();
+      const chunks = value.split("\n");
+      const tail = chunks.pop()!;
+      for (const chunk of chunks) {
+        const line = (pending + chunk).replace(/\r$/, "");
+        pending = "";
+        if (line) { lines.push(line); continue; }
+        const payload = lines.filter(s => s.startsWith("data:")).map(s => s.slice(5).trim()).join("\n");
+        lines.length = 0;
+        if (!payload) continue;
+        if (payload === "[DONE]") {
+          if (!finish) throw fail();
+          return result();
+        }
+        event(payload);
+      }
+      pending += tail;
+    }
+    // A stream may end without [DONE] once its last event, with a finish reason, has arrived.
+    const last = (pending + "\n" + lines.join("\n")).split("\n").filter(s => s.startsWith("data:")).map(s => s.slice(5).trim()).join("\n");
+    if (last && last !== "[DONE]") event(last);
+    if (!finish) throw fail();
+    return result();
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}

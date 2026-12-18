@@ -154,7 +154,9 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
     /** The chat's permission mode: Manual asks before edits, Accept edits doesn't, Plan only reads. */
     permission?: "Manual" | "Accept edits" | "Plan",
     /** The conversation's id, which keeps what its replies have read when it moves to another project. */
-    thread?: string): Promise<string>;
+    thread?: string,
+    /** Receives the reply's activity as it happens: thinking, text between tool calls, each call, goals and sub-agents. */
+    onActivity?: (event: import("./activity.js").ActivityEvent) => void): Promise<string>;
   cancelChat(requestId: string): Promise<void>;
   /** Tool rounds saved by a failed or stopped reply on this model, which a resume can reuse. */
   toolProgress(requestId: string, model: string): Promise<number>;
