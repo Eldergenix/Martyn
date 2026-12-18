@@ -338,7 +338,8 @@ export class Providers {
       if (local) {
         // The CLI gets the same lookups as a cloud reply, served by Martyn, plus goals, retries and sub-agents (cliAgent).
         let estimate: number | undefined;
-        extra = !await cliToolsSupported(local.provider) ? undefined : combine([tools && {
+        // Asked only when there are tools to give: Claude Code needs restricted mode for them.
+        extra = !(tools || chain) || !await cliToolsSupported(local.provider) ? undefined : combine([tools && {
           tools: tools.tools, instruction: notholyInstruction(tools.tools.map(tool => tool.name)),
           timeoutMs: () => 60000, call: tools.call, close: async () => undefined,
         }, chain ? await blockscoutTools(task.signal) : undefined]);
