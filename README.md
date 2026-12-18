@@ -31,7 +31,7 @@ Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one E
 
 Open the disk image and drag Martyn into Applications on macOS. Run the installer on Windows.
 On Linux, install the Debian package or mark the AppImage executable and open it.
-Both Mac builds of Martyn 0.18.4 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
+Both Mac builds of Martyn 0.18.5 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning.
 
 When a newer stable release is available, click the download arrow beside **Settings**. Martyn verifies the installer and opens the Mac disk image or shows the file in your Windows or Linux file manager. Right-click the arrow to get a reminder in one hour.
 

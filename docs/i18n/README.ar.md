@@ -35,7 +35,7 @@
 
 **قبل التثبيت**
 
-يحمل إصدارا Martyn 0.18.4 لأجهزة Mac توقيع Developer ID وقد وثّقتهما Apple. برنامج تثبيت Windows غير موقّع وقد يظهر تحذير عند تشغيله. [تحقّق من قيم SHA-256 للملفات](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+يحمل إصدارا Martyn 0.18.5 لأجهزة Mac توقيع Developer ID وقد وثّقتهما Apple. برنامج تثبيت Windows غير موقّع وقد يظهر تحذير عند تشغيله. [تحقّق من قيم SHA-256 للملفات](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## مشروعك الأول
 
