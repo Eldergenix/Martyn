@@ -11,6 +11,9 @@ import { message } from "./reports";
 import { supportsLogin, useProviderLogin } from "./models/useProviderLogin";
 import { Deployments } from "./models/Deployments";
 import { ModelLibrary, includeForChat } from "./models/ModelLibrary";
+import { LocalModels } from "./models/LocalModels";
+import { useChatSettings } from "./chat/chatSettings";
+import type { ChatSettings as ChatSettingsValue } from "../../../source/shared/chatSettings";
 import { Extensions } from "./extensions/Extensions";
 import { Monitors } from "./Monitors";
 
@@ -55,7 +58,7 @@ export function Settings(props: Props) {
         section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
         section === "monitors" ? <Monitors bridge={props.bridge}/> :
         section === "voice" ? <VoiceSettings bridge={props.bridge}/> :
-        section === "chat" ? <ChatSettings/> :
+        section === "chat" ? <ChatSettings bridge={props.bridge}/> :
         section === "skills" || section === "plugins" || section === "connectors"
           ? <Extensions key={section} section={section} bridge={props.bridge} attach={props.attach}/> :
         section === "language" ? <LanguageSettings/> :
@@ -75,9 +78,10 @@ export function Settings(props: Props) {
             <header><h2>{section === "Subscriptions" ? t("providers.subscriptions") : t("providers.accounts")}</h2><p>{section === "Subscriptions"
               ? t("providers.subscriptionsHint")
               : t("providers.accountsHint")}</p></header>
-            {providers.filter(c => (c.provider === "claude" || c.provider === "codex") === (section === "Subscriptions")).map(c =>
+            {providers.filter(c => c.provider !== "local" && (c.provider === "claude" || c.provider === "codex") === (section === "Subscriptions")).map(c =>
               <ProviderRow key={c.account ?? (c.provider === "custom" && !c.connected ? "add-custom" : c.provider)} info={c} bridge={props.bridge} update={props.update}/>)}
           </div>)}
+        <LocalModels bridge={props.bridge} info={props.connections.find(c => c.provider === "local")} update={props.update}/>
       </>}
     </div></div></section>
   </div>;
@@ -235,8 +239,11 @@ function PermissionSettings({ bridge }: { bridge: NullwrightBridge }) {
   </>;
 }
 
-function ChatSettings() {
+function ChatSettings({ bridge }: { bridge: NullwrightBridge }) {
   const { t } = useI18n();
+  const [prefs, setPrefs] = useChatSettings(bridge);
+  const [failed, setFailed] = useState("");
+  const change = (next: Partial<ChatSettingsValue>) => { setFailed(""); setPrefs(next).catch(err => setFailed(message(err))); };
   const [detail, setDetail] = useState(() => localStorage.getItem("detail") === "full");
   const [suggestions, setSuggestions] = useState(() => localStorage.getItem("suggestions") !== "off");
   return <>
@@ -252,6 +259,20 @@ function ChatSettings() {
           setSuggestions(e.target.checked); localStorage.setItem("suggestions", e.target.checked ? "on" : "off");
         }}/>
       </label>
+    </div>
+    <div className="group"><header><h2>Requests</h2>
+      <p>What leaves Martyn when a model replies. Martyn enforces these, not just this window.</p></header>
+      <label className="row"><div className="grow"><strong>Preview requests before they're sent</strong>
+        <p>Shows each reply's first request to an API or local model: the destination, system prompt, messages, tools and extra fields.
+          Nothing is sent until you choose Send. Claude Code and Codex build their own requests, so they aren't shown.</p></div>
+        <input type="checkbox" disabled={!prefs} checked={!!prefs?.previewRequests} onChange={e => change({ previewRequests: e.target.checked })}/>
+      </label>
+      <label className="row"><div className="grow"><strong>Private mode</strong>
+        <p>Replies, councils, swarms and proofreading use only models on this computer. Web lookups, sandboxes, on-chain data and
+          other cloud tools are off, and replies can edit files in the chat's folder but not run commands. Also beside the model name.</p></div>
+        <input type="checkbox" disabled={!prefs} checked={!!prefs?.privateMode} onChange={e => change({ privateMode: e.target.checked })}/>
+      </label>
+      {failed && <p role="alert">{failed}</p>}
     </div>
     <div className="group"><header><h2>{t("chatSettings.localContext")}</h2>
       <p>{t("chatSettings.localContextHint")}</p>

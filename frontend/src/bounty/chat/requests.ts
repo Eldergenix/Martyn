@@ -12,6 +12,8 @@ export type RequestOptions = {
   council: Model[];
   swarm?: import("./swarm").SwarmOptions;
   skill?: Skill;
+  /** Clean Slate for this chat. Kept on the chat once sent. */
+  cleanSlate?: boolean;
 };
 
 export function requestText(prompt: string, options: RequestOptions) {

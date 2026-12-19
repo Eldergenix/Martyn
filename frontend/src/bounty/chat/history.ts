@@ -30,6 +30,8 @@ export type Thread = {
   parentId?: string;
   pr?: PullRequest | null;
   fullActivity?: boolean;
+  /** Clean Slate: replies get no project memory, only this chat's own messages. */
+  cleanSlate?: boolean;
   // Local annotations never become part of the transcript sent to a provider.
   findingNotes?: { id: string; turnId: string; text: string }[];
   findingEdits?: Record<string, FindingState>;

@@ -31,6 +31,7 @@ import { currentModel } from "./models/selection";
 import type { ConnectModel } from "./ModelPicker";
 import { SidePanel } from "./SidePanel";
 import { ThreadTip } from "./chat/ThreadTip";
+import { ChatSwitches } from "./chat/ChatSwitches";
 import { HomeBackdrop } from "./chat/HomeBackdrop";
 import { ActionMenu, PanelLauncher, PanelPage, PanelChanges, PanelChat, ShareButton } from "./PanelTools";
 import { TabState } from "./TabState";
@@ -41,6 +42,7 @@ import { Editor, stageIcon } from "./Editor";
 import { draft, hasWork, importReport, markdown, message, stages, type Report, type Stage } from "./reports";
 import { useI18n, type MessageKey } from "./i18n";
 import { useMonitorWakes } from "./chat/useMonitorWakes";
+import { RequestPreviewDialog } from "./chat/RequestPreview";
 
 export type { Panel } from "./usePanelTabs";
 type Filter = "All reports" | Stage;
@@ -58,6 +60,8 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   useEffect(() => { if (bridge.dictationAvailable) initializeVoice(); }, [bridge]);
   const [historyProject, setHistoryProject] = useState("");
   const [newChatId, setNewChatId] = useState(0);
+  // Clean Slate for the chat being written before its first message; a sent chat keeps its own.
+  const [draftSlate, setDraftSlate] = useState(false);
   const [editing, setEditing] = useState<Editing>();
   const dock = usePanelTabs(chats.currentId, bridge);
   const { tabs: panels, selected: selectedPanel } = dock;
@@ -120,7 +124,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     if (paired && narrowSidebar) dock.patch({ hidden: true });
   }
   function chat(thread?: Thread, group = "") {
-    if (!thread) setNewChatId(id => id + 1);
+    if (!thread) { setNewChatId(id => id + 1); setDraftSlate(false); }
     chats.open(thread, group); navigate("chat");
   }
   function history(group = "") { setHistoryProject(group); navigate("history"); }
@@ -201,6 +205,11 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       return old.map(c => c.provider === next.provider && c.account === next.account ? next : c);
     });
   }
+  // A local model starts loading as soon as it is picked, so it is ready by the time a message is sent.
+  // A failure shows here, and sending a message tries again.
+  function startLocal(id: string) {
+    if (id.startsWith("local:")) bridge.startLocalModel(id).catch(err => setError(message(err)));
+  }
   const connectModel: ConnectModel = async ({ provider, modelId }, key) => {
     if (loading) throw new Error("Wait for the model list to load, then try again.");
     const id = provider + ":" + modelId;
@@ -228,7 +237,8 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       if (checking || document.hidden || Date.now() - lastCheck < 5000) return;
       lastCheck = Date.now();
       checking = true;
-      const automatic = latest.current.filter(c => !(deploymentPage.current && c.provider === "huggingface") && c.connected && !c.gateway?.modelIds?.length &&
+      // Local models are looked for even when none were found before, so a newly installed one shows up on its own.
+      const automatic = latest.current.filter(c => c.provider === "local" || !(deploymentPage.current && c.provider === "huggingface") && c.connected && !c.gateway?.modelIds?.length &&
         ["vercel", "openrouter", "litellm", "nvidia", "huggingface", "custom"].includes(c.provider));
       await Promise.allSettled([
         bridge.sponsoredModels().catch(() => []).then(rows => { if (!disposed) setShared(rows); }),
@@ -370,9 +380,10 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     {chats.issue && <div role="alert" className="toast">{chats.issue}</div>}
     {error && <div role="alert" className="toast">{error}<button className="icon" onClick={() => setError("")}><X/></button></div>}
     {unsaved && <div role="alert" className="toast">{t("reports.storageFull")}</div>}
+    <RequestPreviewDialog bridge={bridge}/>
     {settings && <Settings section={settings} choose={id => {
       if (chats.thread) chats.update(chats.thread.id, { modelId: id });
-      setChatSelection(id); localStorage.setItem("chatModel", id); navigate("chat");
+      setChatSelection(id); localStorage.setItem("chatModel", id); startLocal(id); navigate("chat");
     }} attach={attach} step={setSettings} bridge={bridge} theme={theme} changeTheme={setTheme} back={() => setSettings(undefined)}
       loading={loading} connections={connections} sponsored={sponsored} update={updateConnection}/>}
     <div className={"layout" + (collapsed ? " collapsed" : "")} hidden={!!settings}>
@@ -424,6 +435,9 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           })}</div>}
           {!!tabs.length && <button title={t("bar.newReportTab")} className="icon" onClick={() => create()}><Plus/></button>}
           <div className="barTitle" ref={setBarSlot}/>
+          <ChatSwitches bridge={bridge} hasLocal={models.some(m => m.provider === "local")} fail={setError}
+            slate={page === "chat" ? { on: chats.thread ? chats.thread.cleanSlate ?? false : draftSlate,
+              toggle: () => chats.thread ? chats.update(chats.thread.id, { cleanSlate: !(chats.thread.cleanSlate ?? false) }) : setDraftSlate(on => !on) } : undefined}/>
           <div className="workspaceActions" role="group" aria-label="Workspace actions">
             <ShareButton bridge={bridge} report={active} thread={page === "chat" ? chats.thread : undefined} draft={page === "chat" ? chats.draft : ""}/>
             <ActionMenu label="Workspace tools" icon={
@@ -448,17 +462,17 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         </div>
         {!settings && <main key={page + (page === "reports" ? (current || filter) + detailId : page === "history" ? historyProject : "")}>
           {page === "chat" && dark && <HomeBackdrop fresh={chats.ready && !chats.thread}/>}
-          {page === "chat" ? <Conversation bridge={bridge} connectModel={connectModel} key={chats.thread?.id || "new" + newChatId} chats={chats} models={models} loading={loading}
+          {page === "chat" ? <Conversation bridge={bridge} connectModel={connectModel} key={chats.thread?.id || "new" + newChatId} chats={chats} models={models} loading={loading} draftSlate={draftSlate}
             reports={saved} openFinding={(turnId, title) => dock.view({ kind: "reports", turnId, title })}
             selection={selectedModel}
-            select={id => { setChatSelection(id); localStorage.setItem("chatModel", id); }}
+            select={id => { setChatSelection(id); localStorage.setItem("chatModel", id); startLocal(id); }}
             settings={setSettings} view={view} vault={() => navigate("vault")} edit={setEditing} newChat={() => chat(undefined, chats.projectId)}
             report={summary => { create({ ...draft(), projectId: chats.projectId, threadId: chats.currentId, title: chats.thread?.title || "", summary }); view({kind:"reports"}); }}/> :
           page === "vault" ? <Vault bridge={bridge} attach={attach}/> :
           page === "artex" ? <Artex bridge={bridge} attach={attach}/> :
           page === "findings" ? <Findings bridge={bridge} models={models} selection={selectedModel} openChat={openChat} attach={attach}/> :
           page === "history" ? <ChatHistory chats={chats} project={contextProject} open={chat} create={() => chat(undefined, historyProject)} edit={setEditing}/> :
-          active ? <Editor connectModel={connectModel} projects={chats.projects} report={active} bridge={bridge} selection={selection} select={id => { setSelection(id); localStorage.setItem("model", id); }}
+          active ? <Editor connectModel={connectModel} projects={chats.projects} report={active} bridge={bridge} selection={selection} select={id => { setSelection(id); localStorage.setItem("model", id); startLocal(id); }}
             models={models} settings={setSettings} update={changes => setReports(old =>
               old.map(r => r.id === current ? { ...r, ...changes, updated: Date.now() } : r))}/> :
           <div className="scroll"><div className="library">

@@ -126,7 +126,7 @@ export function ModelLibrary({ connections, bridge, sponsored, update, deploy, c
   }
 
   async function activate(model: Model, connection: Connection | undefined, key?: string) {
-    if (pending || model.provider === "codex" || model.provider === "claude") return;
+    if (pending || model.provider === "codex" || model.provider === "claude" || model.provider === "local") return;
     setPending(true);
     setKeyError("");
     try {

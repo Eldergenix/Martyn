@@ -13,6 +13,7 @@ import custom from "./brand/custom.svg";
 import hinoki from "./brand/hinoki.svg";
 import huggingface from "./brand/huggingface.svg";
 import litellm from "./brand/litellm.svg";
+import local from "./brand/local.svg";
 import lysios from "./brand/lysios.svg";
 import notholy from "./brand/notholy.svg";
 import nvidia from "./brand/nvidia.svg";
@@ -22,7 +23,7 @@ import "./provider-logo.css";
 import "./active-icons.css";
 
 const logos = new Map(Object.entries({
-  abliteration, claude, cloudflare, codex: openai, custom, hinoki, huggingface, litellm, lysios, notholy, nvidia, openrouter, vercel,
+  abliteration, claude, cloudflare, codex: openai, custom, hinoki, huggingface, litellm, local, lysios, notholy, nvidia, openrouter, vercel,
   baseten, daytona, deepinfra, e2b, modal,
 } satisfies Record<Provider | "hinoki" | SandboxProvider, string>));
 

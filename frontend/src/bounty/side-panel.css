@@ -228,7 +228,8 @@ html[data-theme=dark] .nw.nwWindow .artifactPanel { background: #181818; --surfa
 
 /* Window header: the sidebar toggle beside the window controls, back and forward at the sidebar's edge, the open
    chat's title with its menu chevron at the start of the strip, and compact panel buttons at its end. */
-.nw.darwin aside > .tools { padding-inline-start: 50px; }
+/* Clear the window buttons (placed at x 15 by desktop.ts): the toggle starts at 86px, as it does with the sidebar closed. */
+.nw.darwin aside > .tools { padding-inline-start: 78px; }
 .nw aside > .tools { gap: 0; margin-inline-end: -6px; }
 .nw .tools > .travel { width: 28px; height: 28px; -webkit-app-region: no-drag; }
 .nw .tools > .travel svg { width: 17px; height: 17px; stroke-width: 1.6; }

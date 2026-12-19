@@ -136,3 +136,9 @@ html:not([data-theme=dark]) .nw .homeBackdrop { display: none; }
 @media (forced-colors: active), (prefers-contrast: more) {
   .nw .homeBackdrop { visibility: hidden; }
 }
+/* Clean Slate and Private mode, just left of the model name. On, they take the accent color. */
+.nw .chatSwitches { display: flex; align-items: center; flex: none; gap: 4px; margin-inline-end: 6px; -webkit-app-region: no-drag; }
+.nw .chatSwitches .threadTip { -webkit-app-region: no-drag; }
+.nw .headerSwitch { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding-inline: 9px; border-radius: 14px; flex-shrink: 0; font-size: 12.5px; white-space: nowrap; }
+.nw .headerSwitch svg { width: 14px; height: 14px; }
+.nw .headerSwitch[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
