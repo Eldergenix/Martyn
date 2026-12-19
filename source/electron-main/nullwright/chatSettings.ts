@@ -14,18 +14,20 @@ export class ChatSettingsStore {
   private writing: Promise<unknown> = Promise.resolve();
   constructor(private readonly folder: string) { this.value = load(join(folder, fileName)); }
   get(): ChatSettings { return { ...this.value }; }
+  /** Changes take effect only once saved, one at a time, so a failed write never leaves Martyn on settings the window doesn't show. */
   async set(change: unknown): Promise<ChatSettings> {
-    const next = { ...this.value, ...valid(change) };
-    this.value = next;
-    const body = JSON.stringify({ version: 1, ...next }, null, 2);
+    const patch = valid(change);
     const path = join(this.folder, fileName);
-    this.writing = this.writing.catch(() => undefined).then(async () => {
+    const saving = this.writing.catch(() => undefined).then(async () => {
+      const next = { ...this.value, ...patch };
       await mkdir(this.folder, { recursive: true });
-      await writeFile(path + ".tmp", body, { mode: 0o600 });
+      await writeFile(path + ".tmp", JSON.stringify({ version: 1, ...next }, null, 2), { mode: 0o600 });
       await rename(path + ".tmp", path);
+      this.value = next;
+      return this.get();
     });
-    await this.writing;
-    return this.get();
+    this.writing = saving;
+    return saving;
   }
 }
 
@@ -46,7 +48,12 @@ function valid(change: unknown): Partial<ChatSettings> {
 
 function load(path: string): ChatSettings {
   let text: string;
-  try { text = readFileSync(path, "utf8"); } catch { return { ...defaultChatSettings }; }
+  try { text = readFileSync(path, "utf8"); }
+  catch (err) {
+    // Only a missing file means the defaults. One that can't be read gets the same protection as a damaged one.
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { ...defaultChatSettings };
+    return { ...defaultChatSettings, privateMode: true, previewRequests: true };
+  }
   try {
     const { version: _version, ...rest } = JSON.parse(text) as Record<string, unknown>;
     return { ...defaultChatSettings, ...valid(rest) };

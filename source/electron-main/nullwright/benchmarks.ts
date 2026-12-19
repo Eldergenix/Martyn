@@ -201,7 +201,8 @@ async function fetchLocalBenchmarks(id: string): Promise<LocalBenchmarks> {
   });
   const results = rows(data.benchmarks).flatMap(b => {
     if (!text(b.name) || !text(b.formatted)) return [];
-    const source = object(b.source), url = text(source.url);
+    // The whole address is checked: a cut-down one could still parse and open somewhere else.
+    const source = object(b.source), url = typeof source.url === "string" ? source.url.trim() : "";
     const safe = /^https:\/\/[^\s/?#]+\.[^\s/?#]+[^\s]*$/.test(url) && URL.canParse(url) && url.length <= 180;
     if (safe) localSources.add(url);
     return [{ name: text(b.name), category: text(b.categoryLabel), value: text(b.formatted), verification: text(b.verificationLabel),

@@ -370,12 +370,19 @@ export function startNullwright(dist: string) {
             previews.delete(preview.id);
             signal.removeEventListener("abort", stopped);
             owner.removeListener("closed", closed);
+            if (!owner.isDestroyed()) {
+              owner.webContents.removeListener("did-navigate", closed);
+              owner.webContents.removeListener("render-process-gone", closed);
+            }
             if (!owner.isDestroyed()) owner.webContents.send("nullwright:requestPreviewDone", preview.id);
             resolve(send);
           };
           const stopped = () => done(false), closed = () => done(false);
           signal.addEventListener("abort", stopped, { once: true });
           owner.once("closed", closed);
+          // A reloaded or crashed page has lost its dialog, so nobody could answer it.
+          owner.webContents.once("did-navigate", closed);
+          owner.webContents.once("render-process-gone", closed);
           previews.set(preview.id, done);
           owner.webContents.send("nullwright:requestPreview", preview);
         }),

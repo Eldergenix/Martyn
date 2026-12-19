@@ -126,3 +126,22 @@ test("request preview shows the exact request, and nothing is sent until the use
   await assert.rejects(ask(headless, "local:ollama:gpt-oss:20b"), /no window to show the request/);
   assert.equal(none.length, 0);
 });
+
+test("a setting that can't be saved doesn't take effect, and an unreadable file turns protection on", async t => {
+  const dir = await folder(t);
+  // Starts from the defaults, then a file where the profile folder should be makes every write fail.
+  const store = new ChatSettingsStore(join(dir, "profile"));
+  await writeFile(join(dir, "profile"), "not a folder");
+  await assert.rejects(store.set({ privateMode: true }));
+  assert.equal(store.get().privateMode, false);
+  // A settings file that exists but can't be read as a file.
+  await mkdir(join(dir, "odd", "chat-settings.json"), { recursive: true });
+  assert.deepEqual(new ChatSettingsStore(join(dir, "odd")).get(), { privateMode: true, previewRequests: true, localEffort: "default" });
+});
+
+test("a server that rejects the request without its optional fields too isn't asked again", async t => {
+  const { store, bodies } = await setup(t, () => Response.json({ error: "bad request" }, { status: 400 }));
+  await store.chatSettings.set({ localEffort: "high" });
+  await assert.rejects(ask(store, "local:ollama:gpt-oss:20b"), /HTTP 400/);
+  assert.deepEqual(bodies.map(body => body.reasoning_effort), ["high", undefined]);
+});

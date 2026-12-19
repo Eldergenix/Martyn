@@ -60,8 +60,9 @@ export function LocalModels({ bridge, info, update }: Props) {
   }
   return <div className="group localModels">
     <header><h2>Local</h2><p>Models on this computer from Muse Inference, Ollama, LM Studio, llama.cpp or MLX, which Martyn starts
-      when you pick one, and from vLLM or Jan while they run. They appear in the model picker on their own. Nothing leaves this
-      computer, and there is no usage bill.</p></header>
+      when you pick one, and from vLLM or Jan while they run. They appear in the model picker on their own. The models run
+      on this computer, so their replies have no usage bill. Cloud tools such as web lookups still go online, and some are billed,
+      unless Private mode is on.</p></header>
     <section className="provider">
       <div className="row">
         <ProviderLogo provider="local"/>
@@ -122,7 +123,7 @@ export function LocalModels({ bridge, info, update }: Props) {
               </div>
               <small>{entry.bestFor}</small>
               <small className="localFacts">{makerNames[entry.maker]} · {entry.size} · {entry.memory} · {entry.speed}</small>
-              {fit && !fit.ok && !present && <small className="localWarn">{fit.reason}</small>}
+              {fit && !present && (!fit.ok ? <small className="localWarn">{fit.reason}</small> : fit.note && <small>{fit.note}</small>)}
             </div>
             {present ? <span className="hfStatus" data-state="running">Installed</span> : <>
               <button type="button" className="secondary" disabled={!fit?.ok} onClick={() => get(entry)}
@@ -179,7 +180,7 @@ function LocalModelDialog({ entry, bridge, data, system, place, ranked, installe
         <div><small>Speed</small><b>{entry.speed}</b></div>
         <div><small>This computer</small><b>{installed ? "Installed" : !fit ? "Checking…" : fit.ok ? "Can run it" : "Can't run it"}</b></div>
       </div>
-      {fit && !fit.ok && !installed && <p className="localWarn">{fit.reason}</p>}
+      {fit && !installed && (!fit.ok ? <p className="localWarn">{fit.reason}</p> : fit.note && <p>{fit.note}</p>)}
       <h2>Download</h2>
       <div className="rankResult">
         <div>{link(repoPage(entry), entry.repo)}<p>Official weights on Hugging Face · {link(entry.license.url, entry.license.name)}</p></div>

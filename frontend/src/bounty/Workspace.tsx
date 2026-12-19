@@ -436,7 +436,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           {!!tabs.length && <button title={t("bar.newReportTab")} className="icon" onClick={() => create()}><Plus/></button>}
           <div className="barTitle" ref={setBarSlot}/>
           <ChatSwitches bridge={bridge} hasLocal={models.some(m => m.provider === "local")} fail={setError}
-            slate={page === "chat" ? { on: chats.thread?.cleanSlate ?? draftSlate,
+            slate={page === "chat" ? { on: chats.thread ? chats.thread.cleanSlate ?? false : draftSlate,
               toggle: () => chats.thread ? chats.update(chats.thread.id, { cleanSlate: !(chats.thread.cleanSlate ?? false) }) : setDraftSlate(on => !on) } : undefined}/>
           <div className="workspaceActions" role="group" aria-label="Workspace actions">
             <ShareButton bridge={bridge} report={active} thread={page === "chat" ? chats.thread : undefined} draft={page === "chat" ? chats.draft : ""}/>

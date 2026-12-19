@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 import { build } from "esbuild";
@@ -185,6 +185,9 @@ test("installed model names match their catalog entry", () => {
   assert.equal(catalogEntry("lmstudio-community/gemma-4-26b-a4b-it")?.id, "gemma-4-26b-a4b-it");
   assert.equal(catalogEntry("qwen3.5:4b")?.id, "qwen3.5-4b");
   assert.equal(catalogEntry("llama3:8b"), undefined);
+  // A namespace that happens to contain a catalog name doesn't count.
+  assert.equal(catalogEntry("gpt-oss-20b/llama3:8b"), undefined);
+  assert.equal(catalogEntry("mlx-community/gemma-4-26b-a4b-it-4bit")?.id, "gemma-4-26b-a4b-it");
 });
 
 const shared = await load("source/shared/localModels.ts");
@@ -200,10 +203,16 @@ test("Get is offered only when the weights and headroom fit this computer", () =
   assert.equal(shared.canRun(entry("phi-4-reasoning-plus"), mac(16)).ok, true);
   assert.equal(shared.canRun(entry("gpt-oss-20b"), mac(16)).ok, false);
   assert.deepEqual(shared.canRun(entry("qwen3.5-4b"), mac(8.59)), { ok: true });
-  assert.deepEqual(shared.canRun(entry("gpt-oss-20b"), mac(36, 10)), { ok: false, reason: "Needs 14 GB of free disk space. 10 GB is free." });
+  // Models may download to another disk, so a full home disk warns but doesn't block Get.
+  assert.deepEqual(shared.canRun(entry("gpt-oss-20b"), mac(36, 10)),
+    { ok: true, note: "Needs about 14 GB where the model downloads. Your home folder's disk has 10 GB free." });
   // Glimmer's ExecuTorch builds need Metal on Apple silicon or CUDA on Linux.
   assert.equal(shared.canRun(entry("muse-glimmer-1.5-30b"), { ...mac(64), arch: "x64" }).ok, false);
-  assert.equal(shared.canRun(entry("muse-glimmer-1.5-30b"), { memoryGB: 64, platform: "linux", arch: "x64" }).ok, true);
+  assert.equal(shared.canRun(entry("muse-glimmer-1.5-30b"), { memoryGB: 64, platform: "linux", arch: "x64", cuda: true }).ok, true);
+  assert.equal(shared.canRun(entry("muse-glimmer-1.5-30b"), { memoryGB: 64, platform: "linux", arch: "x64", cuda: false }).ok, false);
+  assert.equal(shared.canRun(entry("muse-glimmer-1.5-30b"), { memoryGB: 64, platform: "linux", arch: "x64" }).ok, false);
+  // Other models don't need CUDA.
+  assert.equal(shared.canRun(entry("qwen4-35b-a3b"), { memoryGB: 64, platform: "linux", arch: "x64" }).ok, true);
   assert.ok(shared.localCatalog.every(item => /^[\w.-]+\/[\w.-]+$/.test(item.repo) && item.license.url.startsWith("https://")));
 });
 
@@ -307,7 +316,7 @@ test("llama.cpp starts with the model's file and template, and Martyn's own serv
       return Response.json({ data: [{ id: state.serving }] });
     },
     spawn: (command, args) => {
-      state.spawned.push([command.split("/").at(-1), ...args]);
+      state.spawned.push([basename(command), ...args]);
       const child = fakeChild();
       state.serving = args[args.indexOf("--alias") + 1];
       const kill = child.kill;
@@ -331,7 +340,7 @@ test("MLX starts on its own port without downloading, and vLLM and Jan are never
   const servers = runningServers(up), spawned = [];
   const local = new LocalModels({ home: root, env, run: async () => "[]",
     fetch: async url => up.mlx && String(url) === "http://127.0.0.1:8081/v1/models" ? Response.json({ data: [] }) : servers(url),
-    spawn: (command, args, options) => { spawned.push([command.split("/").at(-1), ...args, options.env.HF_HUB_OFFLINE]); up.mlx = true; return fakeChild(); } });
+    spawn: (command, args, options) => { spawned.push([basename(command), ...args, options.env.HF_HUB_OFFLINE]); up.mlx = true; return fakeChild(); } });
   await local.detect();
   await local.ensure(local.route("local:mlx:mlx-community/gemma-4-26b-a4b-it-4bit"));
   assert.deepEqual(spawned, [["mlx_lm.server", "--host", "127.0.0.1", "--port", "8081", "1"]]);
@@ -380,4 +389,57 @@ test("Ollama cloud models aren't offered as local models, whether listed by the 
       { name: "gpt-oss:20b", size: 13 }, { name: "gpt-oss:120b-cloud" }, { name: "deepseek-v3.1:671b", remote_host: "https://ollama.com:443", remote_model: "deepseek-v3.1:671b" },
     ] }) : Promise.reject(new TypeError("fetch failed")) });
   assert.deepEqual((await serving.detect()).routes.map(route => route.id).filter(id => id.startsWith("local:ollama:")), ["local:ollama:gpt-oss:20b"]);
+});
+
+test("a second model on the same runtime waits for the first to start, then replaces it", async t => {
+  const { root, env } = await runtimesHome(t);
+  const state = { serving: undefined, spawned: [] };
+  const local = new LocalModels({ home: root, env, run: async () => "[]",
+    fetch: async url => {
+      if (String(url) !== "http://127.0.0.1:8080/v1/models" || !state.serving) throw new TypeError("fetch failed");
+      return Response.json({ data: [{ id: state.serving }] });
+    },
+    spawn: (command, args) => {
+      state.spawned.push(args[args.indexOf("--alias") + 1]);
+      const child = fakeChild(), alias = args[args.indexOf("--alias") + 1];
+      // Loading takes a moment; a stopped server never comes up.
+      setTimeout(() => { if (child.exitCode === null) state.serving = alias; }, 30);
+      const kill = child.kill;
+      child.kill = () => { if (state.serving === alias) state.serving = undefined; return kill(); };
+      return child;
+    } });
+  await local.detect();
+  const first = local.ensure(local.route("local:llamacpp:Qwen4-35B-A3B-Q4_K_M"));
+  const second = local.ensure(local.route("local:llamacpp:big-00001-of-00002"));
+  await first;
+  await second;
+  // The second request returns only once its own model serves, not when the first one does.
+  assert.equal(state.serving, "big-00001-of-00002");
+  assert.deepEqual(state.spawned, ["Qwen4-35B-A3B-Q4_K_M", "big-00001-of-00002"]);
+  local.stopStarted();
+});
+
+test("Test model tells a dropped connection from a timeout", async t => {
+  const { root } = await home(t);
+  const server = museServer({ loading: 0, running: true });
+  const fetch = async (url, options) => String(url).endsWith("/chat/completions") ? Promise.reject(new TypeError("fetch failed")) : server.fetch(url, options);
+  const local = new LocalModels({ home: root, env: { PATH: "" }, fetch, spawn: server.spawn, run: async () => "[]" });
+  await local.detect();
+  const result = await local.test(local.route("local:muse:glimmer_1_5"));
+  assert.equal(result.detail, "Lost the connection to Muse Inference while it answered.");
+  // Stopping before the reply is a Stop, not a failed check.
+  const stop = new AbortController();
+  stop.abort();
+  await assert.rejects(local.test(local.route("local:muse:glimmer_1_5"), stop.signal), /Stopped\./);
+});
+
+test("a benchmark source address longer than the limit is left out, not cut short", async t => {
+  const long = "https://example.org/" + "a".repeat(200);
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    lastUpdated: "2026-12-19", model: { slug: "gemma-4-26b-a4b" }, categories: [],
+    benchmarks: [{ name: "Long", categoryLabel: "Coding", formatted: "1%", source: { label: "Long", url: long } }],
+  }));
+  const data = await bench.localBenchmarks("gemma-4-26b-a4b-it");
+  assert.equal(data.results[0].source, undefined);
+  assert.equal(bench.localLink(long.slice(0, 180)), false);
 });

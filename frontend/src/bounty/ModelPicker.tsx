@@ -20,6 +20,8 @@ type Props = {
   chat?: boolean; worker?: boolean;
   /** Council mode: the selected model chairs, and the user picks up to three more members. */
   council?: boolean;
+  /** Every model installed, hidden ones included, so a hidden local model still counts as installed. Defaults to `models`. */
+  inventory?: Model[];
   /** Private mode: only models on this computer, with no shortcuts to cloud providers or featured cloud models. */
   localOnly?: boolean;
 };
@@ -103,7 +105,7 @@ function KeyForm({ target, connect, cancel, done }: {
   </form>;
 }
 
-export function ModelPicker({ model, models, select, settings, chat, worker, connectModel, council, localOnly }: Props) {
+export function ModelPicker({ model, models, select, settings, chat, worker, connectModel, council, localOnly, inventory }: Props) {
   const [sub, setSub] = useState<Submenu>();
   const [query, setQuery] = useState("");
   const [keyTarget, setKeyTarget] = useState<Shortcut>();
@@ -170,7 +172,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
     matchesModel(entry, query) || (route && matchesModel(route, query))) : [];
   const missingMatches = searching ? missing.filter(s => matchesModel({ ...s, id: "" }, query)) : [];
   // Local models the user added from the catalog but hasn't installed yet. Choosing one opens Settings to install it.
-  const wantedLocal = sub !== "more" || worker ? [] : localCatalog.filter(entry => addedLocal.includes(entry.id) && !installedAs(entry, models) &&
+  const wantedLocal = sub !== "more" || worker ? [] : localCatalog.filter(entry => addedLocal.includes(entry.id) && !installedAs(entry, inventory ?? models) &&
     (!searching || matchesModel({ id: "", provider: "local", label: entry.name }, query)));
   const target = sub === "effort" ? effortButton.current : sub === "agent" ? agentButton.current : sub === "council" ? councilButton.current : more.current;
   const councilRows = sub === "council" ? councilOptions.filter(m => m.id !== model?.id && matchesModel(m, query))

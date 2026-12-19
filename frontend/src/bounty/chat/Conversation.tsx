@@ -70,7 +70,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   // Private mode offers only models on this computer. The main process refuses any other.
   const options = visibleModels(models, selectedId).filter(m => !privateMode || m.provider === "local");
   // Clean Slate belongs to the chat; a new chat keeps the choice until its first message.
-  const cleanSlate = thread?.cleanSlate ?? draftSlate;
+  // A sent chat keeps its own choice (off when it was never set); the draft's applies only before the first message.
+  const cleanSlate = thread ? thread.cleanSlate ?? false : draftSlate;
   const model = options.find(m => m.id === selectedId);
   const proofreading = !!model && !chatProviders.includes(model.provider);
   const limit = proofreading ? summaryLimit : turnLimit;
@@ -311,7 +312,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
         <button className="secondary" onClick={() => chats.update(thread.id,{archived:false})}>{t("chat.restore")}</button>
         <button className="primary" onClick={newChat}>{t("nav.newChat")}</button></div> :
       <>
-        {review && model && <Review key={review.resumeId ?? chats.currentId} turns={thread?.turns ?? []} options={review} bridge={bridge} manageModels={() => settings("models")} draft={draft} model={model} models={options.filter(m => chatProviders.includes(m.provider))} notes={project?.notes ?? ""}
+        {review && model && <Review key={review.resumeId ?? chats.currentId} turns={thread?.turns ?? []} options={review} bridge={bridge} manageModels={() => settings("models")} draft={draft} model={model} models={options.filter(m => chatProviders.includes(m.provider))} notes={cleanSlate ? "" : project?.notes ?? ""}
           cancel={() => { setReview(undefined); focus(); }} submit={request=>{ setReview(undefined); void deliver(request); }}/>}
         <div className="chatBox" inert={!!review && !!model}>
           <input ref={attachment} hidden type="file" multiple accept=".txt,.md,.markdown" onChange={e=>{void attach(Array.from(e.target.files || [])); e.target.value="";}}/>
@@ -410,7 +411,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
               !model ? loading ? <small>{t("chat.loadingModels")}</small> : <button className="subtle" onClick={openModels}>{options.length ? t("chat.selectModel") : t("chat.connectProvider")}</button> :
               model.source === "sponsored" ? <small>{t("chat.sharedVia", { provider: names[model.provider] })}</small> :
               project?.notes && !cleanSlate ? <small>{t("chat.memoryShared", { provider: names[model.provider] })}</small> : null}
-            <ModelPicker chat localOnly={privateMode} council={mode === "Council"} connectModel={connectModel} model={model} models={options} settings={settings}
+            <ModelPicker chat inventory={models} localOnly={privateMode} council={mode === "Council"} connectModel={connectModel} model={model} models={options} settings={settings}
               select={id => {
                 if (thread) chats.update(thread.id, { modelId: id });
                 setNotice(""); select(id); focus();

@@ -29,7 +29,7 @@ export type Route = Model & {
   /** Extra request fields, such as a local runtime's reasoning effort. A server that rejects them gets the request once more without them. */
   fields?: Record<string, unknown>;
   /** Shows a reply's first request before it's sent. Throws when the user doesn't send it. */
-  review?: (preview: Omit<RequestPreview, "id">) => Promise<void>;
+  review?: (preview: Omit<RequestPreview, "id">, signal?: AbortSignal) => Promise<void>;
 };
 /** Marks which of a request's fields are optional. JSON leaves symbol keys out, so the marker is never sent. */
 const optional = Symbol("optional fields");
@@ -39,8 +39,9 @@ function withFields(route: Route, body: Record<string, unknown>) {
 /** A request as the preview shows it: the system prompt, the conversation and the tools offered. */
 function previewOf(route: Route, model: string, messages: object[], tools: object[]): Omit<RequestPreview, "id"> {
   const lines = messages.map(line => {
-    const { role, content } = line as { role?: unknown; content?: unknown };
-    return { role: String(role), content: typeof content === "string" ? content : JSON.stringify(line) };
+    const { role, content, ...rest } = line as { role?: unknown; content?: unknown };
+    // Plain text reads as text. A message with tool calls or other fields shows all of it, as it is sent.
+    return { role: String(role), content: typeof content === "string" && !Object.keys(rest).length ? content : JSON.stringify(line, null, 2) };
   });
   const system = lines[0]?.role === "system" ? lines.shift()!.content : "";
   return {
@@ -78,8 +79,10 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
     // A local server that rejects an optional field, such as a reasoning effort its model doesn't take, gets the request once without it.
     const dropped = body && (body as { [optional]?: string[] })[optional];
     if (dropped?.length && (response.status === 400 || response.status === 422)) {
-      const plain: Record<string, unknown> = { ...body };
+      const plain: Record<string | symbol, unknown> = { ...body };
       for (const key of dropped) delete plain[key];
+      // Spreading copies the marker too. Without it, a second rejection is reported instead of retried again.
+      delete plain[optional];
       return request(url, key, plain, signal, wake, onText, step);
     }
     const status = response.status, wait = retryAfter(response.headers.get("retry-after"));
@@ -277,7 +280,7 @@ export async function complete(route: Route, key: string, messages: {role: strin
   if (!toolbox) {
     const preview = route.url === api.openrouter || route.url === api.huggingface ? onText : undefined;
     // Only awaited when preview is on, so an ordinary request starts in the same tick as before.
-    if (route.review) await route.review(previewOf(route, model, messages, []));
+    if (route.review) await route.review(previewOf(route, model, messages, []), signal);
     const result = await withRetries(() => request(route.url + "/chat/completions", key, withFields(route, { model, stream: !!preview, messages, ...usage }),
       signal, wake, preview), signal ?? new AbortController().signal);
     onCost?.((mode === "journal" ? meteredCost : responseCost)(route, object(result.usage)));
@@ -409,7 +412,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     let result: Record<string, unknown>;
     try {
       // Rate limits, overloaded servers and dropped connections are retried with backoff before the run fails.
-      if (!reviewed) { reviewed = true; await route.review!(previewOf(route, model, conversation, offer ? tools : [])); }
+      if (!reviewed) { reviewed = true; await route.review!(previewOf(route, model, conversation, offer ? tools : []), turn); }
       result = await withRetries(() => request(route.url + "/chat/completions", key,
         withFields(route, { model, stream: !!live, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }), turn, wake, undefined, live), turn);
       onCost?.(meteredCost(route, object(result.usage)));

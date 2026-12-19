@@ -53,7 +53,17 @@ function searchPath(env: Environment) {
   return [...new Set(paths)];
 }
 function binary(env: Environment, name: string, extra: string[] = []) {
-  return [...searchPath(env).map(dir => join(dir, name)), ...extra].find(file);
+  // Windows installers put `ollama.exe` and the like on PATH.
+  const names = process.platform === "win32" ? [name + ".exe", name] : [name];
+  return [...searchPath(env).flatMap(dir => names.map(item => join(dir, item))), ...extra].find(file);
+}
+/** Rejects with "Stopped." when the signal fires first. The work itself carries on for anyone else waiting on it. */
+function abortable<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  return Promise.race([work, new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(new Error("Stopped."));
+    signal.addEventListener("abort", () => reject(new Error("Stopped.")), { once: true });
+  })]);
 }
 
 /** Muse Inference installs into its own folder, such as ~/Applications/Muse Glimmer 1.5, with a launcher in ~/.local/bin. */
@@ -202,7 +212,8 @@ export function routeOf(item: Installed): Route {
 export class LocalModels {
   private readonly env: Environment;
   private routes: Route[] = [];
-  private readonly starting = new Map<LocalRuntime, Promise<void>>();
+  /** The model each runtime is starting. A request for another model on the same runtime waits, then switches. */
+  private readonly starting = new Map<LocalRuntime, { model: string; done: Promise<void> }>();
   /** Runtimes Martyn started, which it stops when it quits so a 20 GB model doesn't stay in memory. */
   private readonly started = new Map<LocalRuntime, ChildProcess>();
   constructor(env: Partial<Environment> = {}) { this.env = { ...defaults(), ...env }; }
@@ -281,23 +292,27 @@ export class LocalModels {
   async ensure(route: Route, signal?: AbortSignal, onStatus?: (text: string) => void) {
     const runtime = route.id.split(":")[1] as LocalRuntime;
     if (!(runtime in urls)) throw new Error("Select an available local model.");
-    try {
-      if (await this.ready(runtime, route.model)) return;
-    } catch (err) {
-      // Martyn's own server is running another model: replace it. One the user started is theirs to stop.
-      if (!this.started.has(runtime)) throw err;
-      await this.replace(runtime);
+    for (;;) {
+      let job = this.starting.get(runtime);
+      // Another model is starting on this runtime: let it finish, then check again and switch.
+      if (job && job.model !== route.model) { await abortable(job.done.catch(() => undefined), signal); continue; }
+      if (!job) {
+        try {
+          if (await this.ready(runtime, route.model)) return;
+        } catch (err) {
+          // Martyn's own server is running another model: replace it. One the user started is theirs to stop.
+          if (!this.started.has(runtime)) throw err;
+          await this.replace(runtime);
+        }
+        // Someone else began a start while this one checked.
+        if (this.starting.has(runtime)) continue;
+        const done = this.start(runtime, route.model).finally(() => { if (this.starting.get(runtime) === job) this.starting.delete(runtime); });
+        job = { model: route.model, done };
+        this.starting.set(runtime, job);
+      }
+      onStatus?.("Starting " + route.label + " on this computer…");
+      return abortable(job.done, signal);
     }
-    let pending = this.starting.get(runtime);
-    if (!pending) {
-      pending = this.start(runtime, route.model).finally(() => this.starting.delete(runtime));
-      this.starting.set(runtime, pending);
-    }
-    onStatus?.("Starting " + route.label + " on this computer…");
-    await (signal ? Promise.race([pending, new Promise<never>((_, reject) => {
-      if (signal.aborted) reject(new Error("Stopped."));
-      signal.addEventListener("abort", () => reject(new Error("Stopped.")), { once: true });
-    })]) : pending);
   }
 
   /** Whether something already answers on the runtime's port, such as a server the user started that is still loading. */
@@ -310,7 +325,7 @@ export class LocalModels {
 
   /** Stops the server Martyn started for a runtime and waits for its port to free. */
   private async replace(runtime: LocalRuntime) {
-    this.stop(runtime);
+    await this.stop(runtime);
     for (let tries = 0; tries < 20 && await this.answers(runtime); tries++) await new Promise(resolve => setTimeout(resolve, 500));
   }
 
@@ -324,7 +339,8 @@ export class LocalModels {
     }
     if (!await this.answers(runtime)) {
       // One local model at a time: two large models at once would crowd the computer's memory.
-      for (const other of [...this.started.keys()]) if (other !== runtime) this.stop(other);
+      // Waits for them to exit, so the new model doesn't load while the old one still holds its memory.
+      await Promise.all([...this.started.keys()].filter(other => other !== runtime).map(other => this.stop(other)));
       const launched = child = this.launch(runtime, model);
       if (persistent) this.started.set(runtime, launched);
       launched.stderr?.setEncoding("utf8").on("data", (text: string) => { tail = (tail + text).slice(-2000); });
@@ -340,14 +356,21 @@ export class LocalModels {
       if (await this.ready(runtime, model)) return;
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
-    if (child) this.stop(runtime);
+    if (child) void this.stop(runtime);
     throw new Error(name + " did not finish loading in " + startLimit / 60000 + " minutes.");
   }
 
-  private stop(runtime: LocalRuntime) {
+  /** Stops a runtime Martyn started. Resolves once it exits, or after a few seconds if it doesn't. */
+  private stop(runtime: LocalRuntime): Promise<void> {
     const child = this.started.get(runtime);
     this.started.delete(runtime);
-    if (child && child.exitCode === null) child.kill("SIGTERM");
+    if (!child || child.exitCode !== null || child.signalCode) return Promise.resolve();
+    return new Promise(resolve => {
+      const timer = setTimeout(resolve, 8000);
+      timer.unref?.();
+      child.once("exit", () => { clearTimeout(timer); resolve(); });
+      child.kill("SIGTERM");
+    });
   }
 
   /**
@@ -362,8 +385,10 @@ export class LocalModels {
     const startSeconds = Math.round((loaded - began) / 100) / 10;
     onStatus?.("Asking " + route.label + " to call a test tool…");
     let response: Response;
+    const limit = AbortSignal.timeout(5 * 60000);
+    // A Stop while a body is still arriving is a Stop, not a failed check.
+    const stopped = () => { if (signal?.aborted) throw new Error("Stopped."); };
     try {
-      const limit = AbortSignal.timeout(5 * 60000);
       response = await this.env.fetch(route.url + "/chat/completions", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: signal ? AbortSignal.any([signal, limit]) : limit,
         body: JSON.stringify({
@@ -379,11 +404,13 @@ export class LocalModels {
         }),
       });
     } catch {
-      if (signal?.aborted) throw new Error("Stopped.");
-      return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded), detail: "The model didn't answer within 5 minutes." };
+      stopped();
+      return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded),
+        detail: limit.aborted ? "The model didn't answer within 5 minutes." : "Lost the connection to " + runtimeNames[route.id.split(":")[1] as LocalRuntime] + " while it answered." };
     }
     if (!response.ok) {
       const text = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+      stopped();
       return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded),
         detail: "The server returned HTTP " + response.status + (text ? ": " + text : ".") };
     }
@@ -391,7 +418,7 @@ export class LocalModels {
     try {
       const data = await response.json() as { choices?: { message?: typeof message }[] };
       message = data.choices?.[0]?.message ?? {};
-    } catch { return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded), detail: "The server returned unreadable data." }; }
+    } catch { stopped(); return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded), detail: "The server returned unreadable data." }; }
     const call = message.tool_calls?.find(item => item.function?.name === "report_status");
     let args: unknown;
     try { args = JSON.parse(String(call?.function?.arguments ?? "")); } catch { /* Checked below. */ }
@@ -406,14 +433,16 @@ export class LocalModels {
   }
 
   /** Stops the runtimes Martyn started. Ones the user started themselves keep running. */
-  stopStarted() { for (const runtime of [...this.started.keys()]) this.stop(runtime); }
+  stopStarted() { for (const runtime of [...this.started.keys()]) void this.stop(runtime); }
 }
 
 /** This computer's memory, in the binary GB Apple and PC makers advertise, free space in the home folder (where models download) and platform. */
 export function localSystem(home = homedir()): LocalSystem {
   let freeDiskGB: number | undefined;
   try { const disk = statfsSync(home); freeDiskGB = disk.bavail * disk.bsize / 1e9; } catch { /* Unknown: only memory decides. */ }
-  return { memoryGB: totalmem() / 2 ** 30, freeDiskGB, platform: process.platform, arch: process.arch };
+  // The NVIDIA kernel driver publishes its version here when a GPU is usable.
+  const cuda = process.platform === "linux" ? file("/proc/driver/nvidia/version") : undefined;
+  return { memoryGB: totalmem() / 2 ** 30, freeDiskGB, platform: process.platform, arch: process.arch, cuda };
 }
 
 /** Reasoning effort in the form each runtime reads: llama.cpp and MLX pass it to the model's chat template. */

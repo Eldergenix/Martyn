@@ -382,10 +382,15 @@ export class Providers {
     const fields = isLocalModel(route.id) ? effortFields(route.id.split(":")[1] as LocalRuntime, settings.localEffort) : undefined;
     return {
       ...route, ...(fields && { fields }),
-      ...(settings.previewRequests && { review: async (preview: Omit<RequestPreview, "id">) => {
+      ...(settings.previewRequests && { review: async (preview: Omit<RequestPreview, "id">, request?: AbortSignal) => {
         const ask = this.gate?.previewRequest;
         if (!ask) throw new Error("Request preview is on, but there's no window to show the request. It wasn't sent.");
-        if (!await ask({ id: crypto.randomUUID(), ...preview }, signal)) throw new Error("You didn't send this request. Nothing reached the model.");
+        // The request's own signal adds its deadline, so a reply that runs out of time while waiting closes the preview.
+        const until = request ? AbortSignal.any([signal, request]) : signal;
+        if (!await ask({ id: crypto.randomUUID(), ...preview }, until)) {
+          if (until.aborted && !signal.aborted) throw new Error("The reply ran out of time while its request waited to be sent. Nothing reached the model.");
+          throw new Error("You didn't send this request. Nothing reached the model.");
+        }
       } }),
     };
   }

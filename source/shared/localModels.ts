@@ -99,7 +99,8 @@ const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** The catalog entry an installed model's name or tag belongs to, if any. */
 export function catalogEntry(name: string): LocalCatalogEntry | undefined {
-  const flat = squash(name);
+  // The checkpoint's own name decides, not the folder or account it sits under (`some-user/llama3:8b`).
+  const flat = squash(name.slice(name.lastIndexOf("/") + 1));
   // Longest key first, so "qwen3635ba3b" isn't taken for a shorter key it happens to contain.
   return localCatalog.flatMap(entry => entry.keys.map(key => ({ entry, key: squash(key) })))
     .sort((a, b) => b.key.length - a.key.length).find(({ key }) => flat.includes(key))?.entry;
@@ -108,7 +109,11 @@ export function catalogEntry(name: string): LocalCatalogEntry | undefined {
 export const repoPage = (entry: LocalCatalogEntry) => "https://huggingface.co/" + entry.repo;
 
 /** This computer, as far as running a local model goes. Memory in the binary GB computers are sold by; free disk in GB (10^9 bytes). */
-export type LocalSystem = { memoryGB: number; freeDiskGB?: number | undefined; platform: string; arch: string };
+export type LocalSystem = {
+  memoryGB: number; freeDiskGB?: number | undefined; platform: string; arch: string;
+  /** Whether an NVIDIA driver is present. Only checked on Linux; undefined elsewhere or when unknown. */
+  cuda?: boolean | undefined;
+};
 
 /**
  * Memory a model needs: its weights plus about 10% for the context cache must fit in the share of memory
@@ -117,16 +122,20 @@ export type LocalSystem = { memoryGB: number; freeDiskGB?: number | undefined; p
 export const memoryNeeded = (entry: LocalCatalogEntry) => Math.ceil(entry.memoryGB * 1.1 / 0.7);
 
 /** Whether this computer can download and run a catalog model, and why not when it can't. */
-export function canRun(entry: LocalCatalogEntry, system: LocalSystem): { ok: true } | { ok: false; reason: string } {
+export function canRun(entry: LocalCatalogEntry, system: LocalSystem): { ok: true; note?: string } | { ok: false; reason: string } {
   const where = system.platform + "-" + system.arch;
   if (entry.platforms && !entry.platforms.includes(where))
     return { ok: false, reason: "Runs on Apple silicon Macs and Linux with an NVIDIA GPU." };
+  // On Linux these builds run on CUDA, so an NVIDIA driver must be there.
+  if (entry.platforms && system.platform === "linux" && system.cuda !== true)
+    return { ok: false, reason: "Needs an NVIDIA GPU with CUDA on Linux, and Martyn didn't find its driver." };
   const needs = memoryNeeded(entry);
   if (system.memoryGB < needs)
     return { ok: false, reason: "Needs " + needs + " GB of memory. This computer has " + Math.round(system.memoryGB) + " GB." };
   const download = Math.ceil(entry.memoryGB + 1);
+  // Runtimes can keep models on another disk, so space in the home folder only warns.
   if (system.freeDiskGB !== undefined && system.freeDiskGB < download)
-    return { ok: false, reason: "Needs " + download + " GB of free disk space. " + Math.floor(system.freeDiskGB) + " GB is free." };
+    return { ok: true, note: "Needs about " + download + " GB where the model downloads. Your home folder's disk has " + Math.floor(system.freeDiskGB) + " GB free." };
   return { ok: true };
 }
 
