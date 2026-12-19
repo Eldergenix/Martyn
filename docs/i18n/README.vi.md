@@ -33,7 +33,7 @@ Trên máy Mac, mở tệp DMG rồi kéo Martyn vào thư mục Ứng dụng. T
 
 **Trước khi cài đặt**
 
-Cả hai bản Martyn 0.18.6 cho Mac đều được ký bằng Developer ID và được Apple công chứng. Trình cài đặt Windows chưa được ký nên có thể xuất hiện cảnh báo. [Đối chiếu mã SHA-256 của tệp tải xuống](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Cả hai bản Martyn 0.18.7 cho Mac đều được ký bằng Developer ID và được Apple công chứng. Trình cài đặt Windows chưa được ký nên có thể xuất hiện cảnh báo. [Đối chiếu mã SHA-256 của tệp tải xuống](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Dự án đầu tiên của bạn
 
