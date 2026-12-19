@@ -19,7 +19,8 @@ import { chatFolders } from "./chatFolder.js";
 import { localTools, type Mode, type Session } from "./localTools.js";
 import { findSkill } from "./skillSearch.js";
 import { sponsoredModels } from "./sponsored.js";
-import { benchmarkRanks, benchmarkDetails } from "./benchmarks.js";
+import { benchmarkRanks, benchmarkDetails, localBenchmarks, localLink } from "./benchmarks.js";
+import { localSystem } from "./localModels.js";
 import { providerLogin } from "./login.js";
 import { Providers } from "./providers.js";
 import { combine, serialized } from "./agentTools.js";
@@ -332,6 +333,8 @@ export function startNullwright(dist: string) {
       }
       return result.filePaths[0];
     });
+    // Requests waiting for the user to send them, when request preview is on.
+    const previews = new Map<string, (send: boolean) => void>();
     const store = new Providers(app.getPath("userData"), safeStorage,
       // Unpackaged builds only. Release builds never read developer keys.
       app.isPackaged ? {} : {
@@ -359,6 +362,23 @@ export function startNullwright(dist: string) {
         },
         // NotHoly's port scan, file analysis and skill run ask before every call.
         confirm: confirmAgent,
+        // Request preview: the window shows the request and answers whether to send it. No window, or a stopped reply, means no.
+        previewRequest: (preview, signal) => new Promise<boolean>(resolve => {
+          const owner = win;
+          if (!owner || owner.isDestroyed() || signal.aborted) { resolve(false); return; }
+          const done = (send: boolean) => {
+            previews.delete(preview.id);
+            signal.removeEventListener("abort", stopped);
+            owner.removeListener("closed", closed);
+            if (!owner.isDestroyed()) owner.webContents.send("nullwright:requestPreviewDone", preview.id);
+            resolve(send);
+          };
+          const stopped = () => done(false), closed = () => done(false);
+          signal.addEventListener("abort", stopped, { once: true });
+          owner.once("closed", closed);
+          previews.set(preview.id, done);
+          owner.webContents.send("nullwright:requestPreview", preview);
+        }),
         async pickFile() {
           const owner = win;
           if (!owner || owner.isDestroyed()) return undefined;
@@ -434,7 +454,7 @@ export function startNullwright(dist: string) {
     handle("obliterations", () => obliterations.list());
     handle("obliterate", (repo: string) => obliterations.start(repo));
     handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
-    app.on("before-quit", () => store.stopAll());
+    app.on("before-quit", () => { store.stopAll(); store.localModels.stopStarted(); });
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
     handle("cancelDictation", dictation.cancel);
@@ -507,8 +527,27 @@ export function startNullwright(dist: string) {
     handle("signIn", login.signIn);
     handle("cancelSignIn", login.cancel);
     app.on("before-quit", () => login.cancel());
-    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id))]));
+    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), store.refresh("local"), ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id))]));
     handle("refresh", store.refresh.bind(store));
+    handle("startLocalModel", store.startLocalModel.bind(store));
+    handle("testLocalModel", store.testLocalModel.bind(store));
+    handle("cancelLocalTest", (id: string) => store.cancelLocalTest(id));
+    handle("chatSettings", () => store.chatSettings.get());
+    handle("setChatSettings", async (change: unknown) => {
+      const next = await store.chatSettings.set(change);
+      if (win && !win.isDestroyed()) win.webContents.send("nullwright:chatSettings", next);
+      return next;
+    });
+    handle("answerRequestPreview", (id: string, send: boolean) => {
+      if (typeof id !== "string" || typeof send !== "boolean") throw new Error("Invalid answer.");
+      previews.get(id)?.(send);
+    });
+    handle("localSystem", () => localSystem());
+    handle("localBenchmarks", localBenchmarks);
+    handle("openLocalLink", (url: string) => {
+      if (!localLink(url)) throw new Error("Unknown model source.");
+      return shell.openExternal(url);
+    });
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
     handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string, activity?: boolean) => {

@@ -8,6 +8,7 @@ import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply, readStep } from "./replyStream.js";
 import { ReplyActivity } from "./activity.js";
 import type { ActivitySink } from "../../shared/activity.js";
+import type { RequestPreview } from "../../shared/chatSettings.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
 import { Goal, PollBreaker, ProviderError, callKey, maxRepeats, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
@@ -23,7 +24,33 @@ const api = {
   hinoki: "https://inference.hinoki.security/v1",
 };
 const obliteratusCatalog = "https://huggingface.co/api/models?author=OBLITERATUS&limit=200&sort=downloads&direction=-1";
-export type Route = Model & { url: string; model: string; managed?: boolean };
+export type Route = Model & {
+  url: string; model: string; managed?: boolean;
+  /** Extra request fields, such as a local runtime's reasoning effort. A server that rejects them gets the request once more without them. */
+  fields?: Record<string, unknown>;
+  /** Shows a reply's first request before it's sent. Throws when the user doesn't send it. */
+  review?: (preview: Omit<RequestPreview, "id">) => Promise<void>;
+};
+/** Marks which of a request's fields are optional. JSON leaves symbol keys out, so the marker is never sent. */
+const optional = Symbol("optional fields");
+function withFields(route: Route, body: Record<string, unknown>) {
+  return route.fields ? Object.assign({ ...body, ...route.fields }, { [optional]: Object.keys(route.fields) }) : body;
+}
+/** A request as the preview shows it: the system prompt, the conversation and the tools offered. */
+function previewOf(route: Route, model: string, messages: object[], tools: object[]): Omit<RequestPreview, "id"> {
+  const lines = messages.map(line => {
+    const { role, content } = line as { role?: unknown; content?: unknown };
+    return { role: String(role), content: typeof content === "string" ? content : JSON.stringify(line) };
+  });
+  const system = lines[0]?.role === "system" ? lines.shift()!.content : "";
+  return {
+    destination: route.url + "/chat/completions", model, label: route.label, fields: route.fields ?? {}, system, messages: lines,
+    tools: tools.map(tool => {
+      const fn = (tool as { function?: { name?: unknown; description?: unknown; parameters?: unknown } }).function ?? {};
+      return { name: String(fn.name), description: String(fn.description ?? ""), parameters: fn.parameters };
+    }),
+  };
+}
 class CredentialError extends Error {}
 
 async function request(url: string, key?: string, body?: object, signal?: AbortSignal, wake = false,
@@ -48,6 +75,13 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
   }
   if ([401, 403].includes(response.status)) throw new CredentialError("Access denied. Check your key and permissions.");
   if (!response.ok) {
+    // A local server that rejects an optional field, such as a reasoning effort its model doesn't take, gets the request once without it.
+    const dropped = body && (body as { [optional]?: string[] })[optional];
+    if (dropped?.length && (response.status === 400 || response.status === 422)) {
+      const plain: Record<string, unknown> = { ...body };
+      for (const key of dropped) delete plain[key];
+      return request(url, key, plain, signal, wake, onText, step);
+    }
     const status = response.status, wait = retryAfter(response.headers.get("retry-after"));
     throw new ProviderError(status === 429 ? "Provider rate limit reached. Try later."
       : status === 503 ? "Endpoint unavailable. It may still be starting." : "Provider returned HTTP " + status + ".",
@@ -237,11 +271,14 @@ export async function complete(route: Route, key: string, messages: {role: strin
     if (typeof id !== "string" || !id || id.length > 512) throw new Error("The endpoint did not report a chat model.");
     model = id;
   }
-  const wake = route.source === "dedicated";
+  // A local model can take minutes on a long answer, so it gets the same patience as a waking endpoint.
+  const wake = route.source === "dedicated" || route.provider === "local";
   const usage = onCost && route.provider === "openrouter" ? { usage: { include: true } } : {};
   if (!toolbox) {
     const preview = route.url === api.openrouter || route.url === api.huggingface ? onText : undefined;
-    const result = await withRetries(() => request(route.url + "/chat/completions", key, { model, stream: !!preview, messages, ...usage },
+    // Only awaited when preview is on, so an ordinary request starts in the same tick as before.
+    if (route.review) await route.review(previewOf(route, model, messages, []));
+    const result = await withRetries(() => request(route.url + "/chat/completions", key, withFields(route, { model, stream: !!preview, messages, ...usage }),
       signal, wake, preview), signal ?? new AbortController().signal);
     onCost?.((mode === "journal" ? meteredCost : responseCost)(route, object(result.usage)));
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
@@ -280,6 +317,8 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
   const conversation: object[] = messages.map((line, i) => i === 0 && system && harness.length
     ? { ...line, content: line.content + "\n" + harnessInstruction(harnessed.has(subagentTool.name)) } : line);
   let spent = 0, kept = 0, spawned = 0;
+  // The reply's first request is shown before it's sent, when the user asked to see requests. Sub-agents' aren't.
+  let reviewed = !ctx.subagents || !route.review;
   const repeats = new Map<string, number>();
   const goal = new Goal(), breaker = new PollBreaker(), slot = semaphore(subagentPolicy.concurrent);
   // A failed or stopped reply continues from its saved tool rounds. Saved results are replayed, never run again,
@@ -370,8 +409,9 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     let result: Record<string, unknown>;
     try {
       // Rate limits, overloaded servers and dropped connections are retried with backoff before the run fails.
+      if (!reviewed) { reviewed = true; await route.review!(previewOf(route, model, conversation, offer ? tools : [])); }
       result = await withRetries(() => request(route.url + "/chat/completions", key,
-        { model, stream: !!live, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }, turn, wake, undefined, live), turn);
+        withFields(route, { model, stream: !!live, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }), turn, wake, undefined, live), turn);
       onCost?.(meteredCost(route, object(result.usage)));
     } catch (error) {
       // Some models and gateways reject function tools. A reply answers without them; a sub-agent's report would

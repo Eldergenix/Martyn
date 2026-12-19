@@ -1,5 +1,6 @@
 import type { BenchmarkDetails, PublicRank, SecurityScores } from "../../shared/benchmarks.js";
 import { object } from "./models.js";
+import { localCatalog, makerNames, repoPage, type LocalBenchmarks } from "../../shared/localModels.js";
 
 const root = "https://benchlm.ai/api/data/";
 // Bug Hunt Bench publishes every run as open data (MIT). BenchLM mirrors part of it.
@@ -163,4 +164,59 @@ export async function benchmarkDetails(slug: string): Promise<BenchmarkDetails> 
   // Keep the requested Bug Hunt result visible above the fold in the desktop dialog.
   results.sort((a, b) => Number(b.bugHunt) - Number(a.bugHunt));
   return { categories, results, updated: text(data.lastUpdated) };
+}
+
+/** Source links BenchLM returned for local catalog models, which the details dialog may open. */
+export const localSources = new Set<string>();
+
+/** Public benchmarks for a local catalog model: its BenchLM page, or the results its maker reported. */
+const localCache = new Map<string, { at: number; data: Promise<LocalBenchmarks> }>();
+/** Settings shows every catalog model's rank at once, so results are kept for an hour. A failure is retried next time. */
+export function localBenchmarks(id: string): Promise<LocalBenchmarks> {
+  const held = localCache.get(id);
+  if (held && Date.now() - held.at < 3600000) return held.data;
+  const data = fetchLocalBenchmarks(id);
+  localCache.set(id, { at: Date.now(), data });
+  data.catch(() => localCache.delete(id));
+  return data;
+}
+
+async function fetchLocalBenchmarks(id: string): Promise<LocalBenchmarks> {
+  // Only catalog slugs reach BenchLM. Never a name the user's runtime reported.
+  const entry = localCatalog.find(item => item.id === id);
+  if (!entry) throw new Error("Unknown local model.");
+  if (!entry.benchlm) {
+    const reported = entry.reported;
+    return { page: reported?.source.url ?? repoPage(entry), updated: "", categories: [],
+      results: reported?.results.map(result => ({ ...result, verification: "Reported by " + makerNames[entry.maker], source: reported.source })) ?? [] };
+  }
+  const data = await read("benchmarks?model=" + entry.benchlm);
+  const model = object(data.model);
+  if (text(model.slug) !== entry.benchlm) throw new Error("Model data unavailable.");
+  const position = number(model.publicRank), total = number(model.publicRankTotal), score = number(model.publicScore);
+  const categories = rows(data.categories).flatMap(c => {
+    const value = number(c.score);
+    return value === undefined || value > 100 || !text(c.label) ? [] :
+      [{ name: text(c.label), score: value, rank: number(c.rank), total: number(c.total) }];
+  });
+  const results = rows(data.benchmarks).flatMap(b => {
+    if (!text(b.name) || !text(b.formatted)) return [];
+    const source = object(b.source), url = text(source.url);
+    const safe = /^https:\/\/[^\s/?#]+\.[^\s/?#]+[^\s]*$/.test(url) && URL.canParse(url) && url.length <= 180;
+    if (safe) localSources.add(url);
+    return [{ name: text(b.name), category: text(b.categoryLabel), value: text(b.formatted), verification: text(b.verificationLabel),
+      ...(safe && { source: { label: text(source.label) || new URL(url).host, url } }) }];
+  });
+  return {
+    page: "https://benchlm.ai/models/" + entry.benchlm, updated: text(data.lastUpdated), categories, results,
+    ...(position && total && score !== undefined && { rank: { position, total, score, estimated: model.evidenceStatus === "estimated" } }),
+  };
+}
+
+/** Whether the local model dialog may open this link: catalog pages, licenses, BenchLM and the sources it cited. */
+export function localLink(url: string) {
+  if (typeof url !== "string") return false;
+  return localCatalog.some(entry => url === repoPage(entry) || url === entry.license.url || url === entry.reported?.source.url ||
+      (entry.benchlm && (url === "https://benchlm.ai/models/" + entry.benchlm || url === "https://benchlm.ai/api/data/benchmarks?model=" + entry.benchlm))) ||
+    url === "https://creativecommons.org/licenses/by-nc/4.0/" || localSources.has(url);
 }

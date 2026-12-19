@@ -5,7 +5,9 @@ export type CustomAccount = `custom@${string}`;
 export type Account = Cloud | CustomAccount;
 export type GatewayOptions = { endpoint?: string; modelIds?: string[] };
 export type Local = "claude" | "codex";
-export type Provider = Cloud | Local;
+/** Models installed on this computer, served by Ollama, LM Studio or Muse Inference. No account or key. */
+export type OnDevice = "local";
+export type Provider = Cloud | Local | OnDevice;
 export type PullRequest = {
   url: string; number: number; title: string; checkedAt: number;
   state: "open" | "closed" | "draft" | "merged" | "conflicting";
@@ -22,7 +24,7 @@ export const names: Record<Provider, string> = {
   nvidia: "NVIDIA", custom: "Custom endpoint",
   claude: "Claude Code", codex: "OpenAI", abliteration: "Abliteration",
   openrouter: "OpenRouter", notholy: "NotHoly", huggingface: "Hugging Face",
-  hinoki: "Hinoki", lysios: "Lysios",
+  hinoki: "Hinoki", lysios: "Lysios", local: "Local",
 };
 // Only shorten the display label. Full repository IDs identify routes and search results.
 export function modelLabel(provider: Provider, label: string) {
@@ -65,7 +67,7 @@ export type SourceExcerpt = {
   index?: JournalIndex; journal?: string; year?: number | undefined; authors?: string;
 };
 export type ChatLine = { role: "user" | "assistant"; content: string };
-export const chatProviders: readonly Provider[] = ["claude", "codex", "openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"];
+export const chatProviders: readonly Provider[] = ["claude", "codex", "local", "openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"];
 export const turnLimit = 12000;
 export const contextLimit = 48000;
 
@@ -146,7 +148,25 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   onDeviceCode(listener: (code: string) => void): () => void;
   configure(provider: Account, key: string, namespace: string, options?: GatewayOptions, requiredModel?: string): Promise<Connection>;
   disconnect(provider: Account): Promise<Connection>;
-  refresh(provider: Account | Local): Promise<Connection>;
+  refresh(provider: Account | Local | OnDevice): Promise<Connection>;
+  /** Starts the runtime of a model installed on this computer. Resolves once it is serving. */
+  startLocalModel(id: string): Promise<void>;
+  /** This computer's memory, free disk and platform, to tell which local models it can run. */
+  localSystem(): Promise<import("./localModels.js").LocalSystem>;
+  /** A local catalog model's public benchmarks and ranking. */
+  localBenchmarks(id: string): Promise<import("./localModels.js").LocalBenchmarks>;
+  /** Opens a catalog model's download page, license or benchmark source in the browser. */
+  openLocalLink(url: string): Promise<void>;
+  /** Test model: checks that a local model chats and calls a tool, starting it if needed. */
+  testLocalModel(id: string): Promise<import("./localModels.js").LocalTest>;
+  cancelLocalTest(id: string): Promise<void>;
+  /** Private mode, request preview and local reasoning effort, kept and enforced by the main process. */
+  chatSettings(): Promise<import("./chatSettings.js").ChatSettings>;
+  setChatSettings(change: Partial<import("./chatSettings.js").ChatSettings>): Promise<import("./chatSettings.js").ChatSettings>;
+  onChatSettings(listener: (value: import("./chatSettings.js").ChatSettings) => void): () => void;
+  /** A request waiting to be sent, while request preview is on; done is called with its id once it's answered or dropped. */
+  onRequestPreview(show: (preview: import("./chatSettings.js").RequestPreview) => void, done: (id: string) => void): () => void;
+  answerRequestPreview(id: string, send: boolean): Promise<void>;
   chat(requestId: string, model: string, messages: ChatLine[], notes: string, effort?: string, onText?: (delta: string) => void,
     onCost?: import("./sessionCost.js").RecordCost, mode?: "journal",
     /** The chat's project or thread ("project-<id>" or "thread-<id>"): its folder is where the agent works. */

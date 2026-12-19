@@ -5,7 +5,7 @@
   pointer-events: none;
 }
 html[data-theme="dark"] .nw .nw-provider-logo:is(
-  [data-provider="abliteration"], [data-provider="vercel"], [data-provider="custom"],
+  [data-provider="abliteration"], [data-provider="vercel"], [data-provider="custom"], [data-provider="local"],
   [data-provider="daytona"], [data-provider="baseten"]
 ),
 html[data-theme="light"] .nw .nw-provider-logo:is([data-provider="hinoki"], [data-provider="lysios"]) { filter: invert(1); }
@@ -18,7 +18,7 @@ html[data-theme="dark"] .nw .nw-provider-logo[data-provider="codex"],
   content: url("./brand/openai-inverse.svg");
 }
 html[data-theme="light"] .nw .mpTrigger[aria-expanded=true] img.nw-provider-logo:is(
-  [data-provider="vercel"], [data-provider="custom"], [data-provider="abliteration"]
+  [data-provider="vercel"], [data-provider="custom"], [data-provider="local"], [data-provider="abliteration"]
 ) { filter: invert(1); }
 /* Keep brand colors for model identity and white glyphs on active controls. */
 .nw :is(.mpTrigger[aria-expanded=true], .mpModel[aria-checked=true]) img.nw-provider-logo[data-provider=litellm] {
@@ -27,3 +27,8 @@ html[data-theme="light"] .nw .mpTrigger[aria-expanded=true] img.nw-provider-logo
 html[data-theme="dark"] .nw .nw-provider-logo[data-provider="deepinfra"] { content: url("./brand/deepinfra-inverse.svg"); }
 /* Keep the lime fill intact and give the silhouette a visible edge on white. */
 html[data-theme="light"] .nw .nw-provider-logo[data-provider="openrouter"] { filter: drop-shadow(0 0 .65px #283209b3); }
+/* Maker marks in the local model catalog. Single-color marks follow the theme. */
+.nw .makerLogo { display: block; flex: none; object-fit: contain; }
+html[data-theme="dark"] .nw .makerLogo[data-maker="zai"] { filter: invert(1); }
+.nw .makerLogo[data-maker="openai"] { transform: scale(1.9); }
+html[data-theme="dark"] .nw .makerLogo[data-maker="openai"] { content: url("./brand/openai-inverse.svg"); }

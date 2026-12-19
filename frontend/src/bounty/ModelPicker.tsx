@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronRight, LockKeyhole, Plus, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Download, LockKeyhole, Plus, Search } from "lucide-react";
 import { chatProviders, names, type Model } from "../../../source/shared/nullwright";
 import { endpointStatus } from "../../../source/shared/deployments";
 import { message } from "./reports";
@@ -11,6 +11,8 @@ import { automaticSubAgent, eligible } from "./chat/swarm";
 import { menuPosition, moveMenuFocus, usePickerMenu } from "./models/usePickerMenu";
 import { RankBadge } from "./models/Rankings";
 import { ObliterateButton, ObliteratedBadge, isObliterated, useObliterations } from "./models/Obliteration";
+import { localCatalog } from "../../../source/shared/localModels";
+import { installedAs, useAddedLocal } from "./models/localCatalog";
 import "./models/models.css";
 
 type Props = {
@@ -18,6 +20,8 @@ type Props = {
   chat?: boolean; worker?: boolean;
   /** Council mode: the selected model chairs, and the user picks up to three more members. */
   council?: boolean;
+  /** Private mode: only models on this computer, with no shortcuts to cloud providers or featured cloud models. */
+  localOnly?: boolean;
 };
 type Submenu = "effort" | "more" | "agent" | "council";
 const unavailable: Model = { id: "", provider: "claude", label: "Mythos 5.2" };
@@ -99,7 +103,7 @@ function KeyForm({ target, connect, cancel, done }: {
   </form>;
 }
 
-export function ModelPicker({ model, models, select, settings, chat, worker, connectModel, council }: Props) {
+export function ModelPicker({ model, models, select, settings, chat, worker, connectModel, council, localOnly }: Props) {
   const [sub, setSub] = useState<Submenu>();
   const [query, setQuery] = useState("");
   const [keyTarget, setKeyTarget] = useState<Shortcut>();
@@ -128,23 +132,24 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   const chosenAgent = agentOptions.find(m => m.id === savedAgent);
   const autoAgent = automaticSubAgent(agentOptions) ?? (model && eligible(model) ? model : undefined);
   const obliterations = useObliterations();
+  const addedLocal = useAddedLocal();
   const effort = chat && model ? modelEffort(model) : undefined;
   const supportsEffort = chat && !!model?.efforts?.length;
   const title = model ? [names[model.provider], model.provider === "huggingface" ? model.label : model.modelId || model.label, effort].filter(Boolean).join(" · ") : "Choose model";
   const rows = anchor ? models.slice() : [];
-  if (!worker && !rows.some(m => m.provider === "claude" && /mythos/i.test(m.modelId || m.label))) {
+  if (!worker && !localOnly && !rows.some(m => m.provider === "claude" && /mythos/i.test(m.modelId || m.label))) {
     const opus = rows.findIndex(m => m.provider === "claude" && /opus/i.test(m.label));
     rows.splice(opus + 1, 0, unavailable);
   }
   // Match the exact checkpoint on an existing picker route. Never select a public catalog ID.
-  const featured = worker || !anchor ? [] : pinnedModels.map(entry => {
+  const featured = worker || localOnly || !anchor ? [] : pinnedModels.map(entry => {
     const route = model?.modelId === entry.modelId ? model : rows.find(m => m.modelId === entry.modelId);
     return { entry, route };
   });
   const ordinary = rows.filter(m => !featured.some(item => item.route === m));
   // Keep a single group for each provider, even when it has several key shortcuts.
   // Once connected, show only routes returned by the picker with the user's visibility preferences.
-  const defaults = worker || !anchor || !connectModel ? [] : shortcuts;
+  const defaults = worker || localOnly || !anchor || !connectModel ? [] : shortcuts;
   const dedicated: Model[] = [], remaining: Model[] = [];
   for (const item of ordinary) {
     const groupByProvider = !worker && (defaults.some(s => s.provider === item.provider) || isObliterated(item, obliterations));
@@ -164,6 +169,9 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   const pinnedMatches = searching ? featured.filter(({ entry, route }) =>
     matchesModel(entry, query) || (route && matchesModel(route, query))) : [];
   const missingMatches = searching ? missing.filter(s => matchesModel({ ...s, id: "" }, query)) : [];
+  // Local models the user added from the catalog but hasn't installed yet. Choosing one opens Settings to install it.
+  const wantedLocal = sub !== "more" || worker ? [] : localCatalog.filter(entry => addedLocal.includes(entry.id) && !installedAs(entry, models) &&
+    (!searching || matchesModel({ id: "", provider: "local", label: entry.name }, query)));
   const target = sub === "effort" ? effortButton.current : sub === "agent" ? agentButton.current : sub === "council" ? councilButton.current : more.current;
   const councilRows = sub === "council" ? councilOptions.filter(m => m.id !== model?.id && matchesModel(m, query))
     .sort((a, b) => Number(councilFirst.includes(b.id)) - Number(councilFirst.includes(a.id))).slice(0, 60) : [];
@@ -367,7 +375,15 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
             value={query} onChange={e => setQuery(e.target.value)}/></label>
           <div className="mpList">
             {providerRows(pinnedMatches, filtered, missingMatches)}
-            {!filtered.length && !pinnedMatches.length && !missingMatches.length &&
+            {!!wantedLocal.length && <div className="mpProviderGroup" role="group" aria-label="Local models to install">
+              <h3 className="mpProvider"><ProviderLogo provider="local" size={15}/>Local · not installed</h3>
+              {wantedLocal.map(entry => <button key={entry.id} type="button" role="menuitem" className="mpAddKey"
+                title={entry.bestFor + "\nInstall it with Ollama, LM Studio or Muse Inference."} aria-label={entry.name + ", install in Settings"}
+                onClick={() => { close(); settings("providers"); }}>
+                <span className="mpName">{entry.name}</span><span className="spacer"/><Download aria-hidden="true"/>
+              </button>)}
+            </div>}
+            {!filtered.length && !pinnedMatches.length && !missingMatches.length && !wantedLocal.length &&
               <p>{query ? "No matching models" : "Add models in Settings."}</p>}
           </div>
           <hr/>

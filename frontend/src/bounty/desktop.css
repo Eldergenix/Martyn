@@ -122,6 +122,8 @@ html[data-theme=dark] .nw .primary:hover:not(:disabled) { background: #dcdcdc; c
   width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--accent);
 }
 .nw nav .updateBadge svg { color: white; margin: 0; width: 16px; height: 16px; stroke-width: 2; }
+/* The progress ring rotates around the icon's centre, not each shape's own box (see the sidebar icon rule above). */
+.nw .updateBadge svg * { transform-box: view-box; }
 .nw .updateButton[aria-busy="true"] { cursor: progress; }
 .nw .mpMenu.updateReminder button { white-space: normal; text-align: start; }
 .nw .updateError { flex-basis: 100%; padding-inline: 8px; font-size: 12px; color: var(--danger); }

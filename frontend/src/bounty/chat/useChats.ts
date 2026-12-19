@@ -215,7 +215,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       ...(resume?.activity && { activity: resume.activity }),
       ...(options.kind === "Artifact" && { requiredSections: options.requiredSections ?? [] }),
     };
-    const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(),
+    const slate = options.cleanSlate ?? current.cleanSlate ?? false;
+    const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(), cleanSlate: slate,
       turns: [...(resume ? current.turns.slice(0, -1) : current.turns), turn] };
     const pending = save(next);
     if (!resume && !wake) {
@@ -267,7 +268,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       const sourcesOnly = review?.journal.sourcesOnly;
       const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared);
       const chatProject = wake ? projects.find(p => p.id === current.projectId) : project;
-      const notes = sourcesOnly ? "" : chatProject?.notes ?? "";
+      // Clean Slate sends no project memory: councils, swarms and replies see only this chat.
+      const notes = sourcesOnly || next.cleanSlate ? "" : chatProject?.notes ?? "";
       if (options.kind === "Swarm") {
         if (!options.swarm) throw new Error("Choose a sub-agent model and count.");
         const stop = new AbortController();

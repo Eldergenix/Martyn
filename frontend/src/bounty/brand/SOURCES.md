@@ -22,3 +22,10 @@ These local copies identify products in the desktop UI. Trademarks belong to the
 | `deepinfra.svg`, `deepinfra-inverse.svg` | Dot-grid symbol cut from the color horizontal logo in the [DeepInfra Logo Pack](https://deepinfra.com/media-center). The inverse draws the dark-blue dots in white, as DeepInfra's white logo does. |
 | `baseten.svg` | Baseten symbol from the [media kit](https://www.baseten.co/brand/), cropped to the glyph |
 | `custom.svg` | Original server icon for custom endpoints |
+| `local.svg` | Original chip icon for models on this computer |
+| `meta.svg` | [Meta mark from Lobe Icons](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/meta-color.svg) ([MIT license](./LICENSE-lobe-icons.txt)), used for Meta's Muse models |
+| `qwen.svg` | [Qwen mark from Lobe Icons](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/qwen-color.svg) ([MIT license](./LICENSE-lobe-icons.txt)), used for Alibaba's Qwen models |
+| `deepmind.svg` | [Google DeepMind mark from Lobe Icons](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/deepmind-color.svg) ([MIT license](./LICENSE-lobe-icons.txt)), used for Gemma models |
+| `zai.svg` | [Z.ai mark from Lobe Icons](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/zai.svg) ([MIT license](./LICENSE-lobe-icons.txt)), used for GLM models, drawn in black |
+| `mistral.svg` | [Mistral AI mark from Lobe Icons](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/mistral-color.svg) ([MIT license](./LICENSE-lobe-icons.txt)), used for Devstral |
+| `microsoft.svg` | [Microsoft mark from Lobe Icons](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/microsoft-color.svg) ([MIT license](./LICENSE-lobe-icons.txt)), used for Phi models |

@@ -74,6 +74,27 @@ export function exposeNullwright() {
     sponsoredModels: () => ipcRenderer.invoke("nullwright:sponsoredModels"),
     disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
     refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
+    startLocalModel: id => ipcRenderer.invoke("nullwright:startLocalModel", id),
+    localSystem: () => ipcRenderer.invoke("nullwright:localSystem"),
+    localBenchmarks: id => ipcRenderer.invoke("nullwright:localBenchmarks", id),
+    openLocalLink: url => ipcRenderer.invoke("nullwright:openLocalLink", url),
+    testLocalModel: id => ipcRenderer.invoke("nullwright:testLocalModel", id),
+    cancelLocalTest: id => ipcRenderer.invoke("nullwright:cancelLocalTest", id),
+    chatSettings: () => ipcRenderer.invoke("nullwright:chatSettings"),
+    setChatSettings: change => ipcRenderer.invoke("nullwright:setChatSettings", change),
+    onChatSettings: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/chatSettings.js").ChatSettings) => listener(value);
+      ipcRenderer.on("nullwright:chatSettings", receive);
+      return () => { ipcRenderer.removeListener("nullwright:chatSettings", receive); };
+    },
+    onRequestPreview: (show, done) => {
+      const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/chatSettings.js").RequestPreview) => show(value);
+      const finish = (_event: Electron.IpcRendererEvent, id: string) => done(id);
+      ipcRenderer.on("nullwright:requestPreview", receive);
+      ipcRenderer.on("nullwright:requestPreviewDone", finish);
+      return () => { ipcRenderer.removeListener("nullwright:requestPreview", receive); ipcRenderer.removeListener("nullwright:requestPreviewDone", finish); };
+    },
+    answerRequestPreview: (id, send) => ipcRenderer.invoke("nullwright:answerRequestPreview", id, send),
     chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread, onActivity) => {
       const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
         if (requestId === id) onText?.(delta);
