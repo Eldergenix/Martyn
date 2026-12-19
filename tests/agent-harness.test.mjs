@@ -6,7 +6,7 @@ async function load(entry) {
   const bundle = await build({ entryPoints: [entry], platform: "node", bundle: true, write: false, format: "esm", external: ["electron"] });
   return import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
 }
-const { complete, trimToolOutputs, maxSteps } = await load("source/electron-main/nullwright/catalog.ts");
+const { complete, trimToolOutputs } = await load("source/electron-main/nullwright/catalog.ts");
 const { artexAgentTools } = await load("source/electron-main/nullwright/artexTools.ts");
 const { meteredCost, sessionCost } = await load("source/shared/sessionCost.ts");
 const { ToolCheckpoints, checkpointLifetime, maxRounds } = await load("source/electron-main/nullwright/toolCheckpoints.ts");
@@ -184,58 +184,57 @@ test("A long task keeps its tools past the old 12-step limit and ends when the m
   assert.ok(requests.every(body => Array.isArray(body.tools)), "every step offers tools");
 });
 
-test("A run that reaches its step limit pauses, then Resume continues with a fresh allowance", async t => {
+test("A reply keeps working past what used to be its step limit, never pausing, until the model answers", async t => {
   const dir = await folder(t);
   const store = new ToolCheckpoints(dir);
   const id = "00000000-0000-4000-8000-000000000004";
   const tools = [{ name: "artex_tests", description: "t", parameters: { type: "object", properties: {} } }];
   let runs = 0;
   const toolbox = { plainSystem: "s", tools, call: async () => { runs++; return "ok"; } };
-  const messages = [{ role: "system", content: "s" }, { role: "user", content: "Check everything" }];
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
-  let n = 0;
-  globalThis.fetch = async () => reply(step(n++));
-  await assert.rejects(complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Check everything")),
-    new RegExp("used its " + maxSteps + " steps\\. Paused after " + maxSteps + " tool rounds\\. Resume"));
-  assert.equal(runs, maxSteps);
-  assert.equal(await store.count(id, route.id), maxSteps, "every round is kept for Resume");
-
-  // Resume replays the saved rounds without running them, and the run gets new steps.
   const sent = [];
   globalThis.fetch = async (_url, init) => {
-    const body = JSON.parse(init.body);
-    sent.push(body);
-    return reply(sent.length <= 3 ? step(1000 + sent.length) : answer("Finished"));
+    sent.push(JSON.parse(init.body));
+    return reply(sent.length <= 150 ? step(sent.length) : answer("Finished"));
   };
-  const text = await complete(route, "key", messages, undefined, toolbox, undefined, undefined, undefined, store.for(id, route.id, "Check everything"));
+  const text = await complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "Check everything" }], undefined, toolbox,
+    undefined, undefined, undefined, store.for(id, route.id, "Check everything"));
   assert.equal(text, "Finished");
-  assert.equal(runs, maxSteps + 3);
-  assert.equal(sent[0].messages.filter(m => m.role === "tool").length, maxSteps, "the saved rounds are replayed");
+  assert.equal(runs, 150);
+  assert.ok(sent.every(body => Array.isArray(body.tools)), "no step is forced to answer early");
   assert.equal(await store.count(id, route.id), 0);
 });
 
-test("Without a checkpoint the last step offers no tools, so the model answers with what it has", async t => {
+test("Without a checkpoint a reply also runs until the model answers", async t => {
   const tools = [{ name: "artex_tests", description: "t", parameters: { type: "object", properties: {} } }];
-  const { text, requests } = await run(t, (n, body) => body.tools ? step(n) : answer("Partial summary"), { tools, call: async () => "ok" });
-  assert.equal(text, "Partial summary");
-  assert.equal(requests.length, maxSteps + 1);
-  assert.ok(!requests.at(-1).tools);
+  const { text, requests } = await run(t, n => n < 60 ? step(n) : answer("All done"), { tools, call: async () => "ok" });
+  assert.equal(text, "All done");
+  assert.equal(requests.length, 61);
+  assert.ok(requests.every(body => Array.isArray(body.tools)));
 });
 
-test("A run that uses its tool output budget pauses after that round", async t => {
-  const dir = await folder(t);
-  const store = new ToolCheckpoints(dir);
-  const id = "00000000-0000-4000-8000-000000000005";
+test("Large tool output doesn't pause a reply; old output is trimmed instead", async t => {
   const tools = [{ name: "artex_report", description: "r", parameters: { type: "object", properties: {} } }];
-  const toolbox = { plainSystem: "s", tools, call: async () => "x".repeat(600000) };
+  const { text, requests } = await run(t, n => n < 5 ? step(n, "artex_report") : answer("Done after large output"),
+    { tools, call: async () => "x".repeat(600000) });
+  assert.equal(text, "Done after large output");
+  const last = requests.at(-1).messages.filter(m => m.role === "tool").map(m => m.content.length);
+  assert.equal(last.at(-1), 600000, "the latest output is whole");
+  assert.ok(last.slice(0, -2).every(length => length < 2000), "older outputs are trimmed");
+});
+
+test("Stop still ends a long reply", async t => {
+  const tools = [{ name: "artex_tests", description: "t", parameters: { type: "object", properties: {} } }];
+  const stop = new AbortController();
+  let runs = 0;
+  const toolbox = { plainSystem: "s", tools, call: async () => { if (++runs === 50) stop.abort(); return "ok"; } };
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   let n = 0;
-  globalThis.fetch = async () => reply(step(n++, "artex_report"));
-  await assert.rejects(complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], undefined, toolbox,
-    undefined, undefined, undefined, store.for(id, route.id, "u")), /tool output budget\. Paused after 2 tool rounds/);
-  assert.equal(n, 2);
+  globalThis.fetch = async (_url, init) => { init?.signal?.throwIfAborted(); return reply(step(n++)); };
+  await assert.rejects(complete(route, "key", [{ role: "system", content: "s" }, { role: "user", content: "u" }], stop.signal, toolbox));
+  assert.equal(runs, 50);
 });
 
 test("A checkpoint too large to save removes the older one, so Resume never replays a partial run", async t => {

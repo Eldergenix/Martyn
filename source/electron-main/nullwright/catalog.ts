@@ -199,11 +199,11 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
   /** Reads a file in the chat's folder without asking, to show what a write or edit changed. */
   peek?: ((path: unknown) => Promise<string | undefined>) | undefined;
 };
-// One run of a reply gets up to 40 model steps, 5 calls at a time, 30 minutes and 1,000,000 characters
-// of tool output. A run that reaches a limit pauses instead of forcing an answer: its rounds stay saved,
-// and Resume continues the same reply with a fresh allowance. The model ends a reply by answering
-// without a tool call, the way a coding agent does.
-export const maxSteps = 40, toolBudget = 1_000_000, runTime = 30 * 60000;
+// A reply works until the task is done: the model ends it by answering without a tool call, the way a
+// coding agent does. It has no step or tool output cap; Stop, the repeat and polling breakers and the
+// no-progress cap end runaway replies, and context editing keeps long ones small. The day-long run time
+// is only a backstop for a reply nobody is watching. Sub-agents keep their own, smaller limits.
+export const maxSteps = Infinity, toolBudget = Infinity, runTime = 24 * 60 * 60000;
 const parallelCalls = 5;
 // Tool output older than the latest round is trimmed once the transcript holds this much of
 // it. Trimming happens only when the limit is crossed, so the prompt prefix stays the same,
@@ -301,13 +301,19 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     }
     for (const tool of round.tools) kept += String(tool.content).length;
   }
+  // A long reply's replayed rounds are trimmed the same way before its first step, keeping the latest whole.
+  if (kept > contextBudget && done.length > 1) {
+    let latest = conversation.length;
+    while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
+    if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
+  }
   // A run that reaches a limit pauses. Its saved rounds are what Resume continues from.
   const paused = (why: string) => new Error(why + " Paused after " + done.length + " tool " +
     (done.length === 1 ? "round" : "rounds") + ". Resume to keep going from where it stopped.");
   const halt = () => {
     if (!turn.aborted) return;
     if (signal?.aborted) throw new Error("Stopped.");
-    const why = "This run reached " + limits.runTime / 60000 + " minutes.";
+    const why = "This run reached " + (limits.runTime >= 3600000 ? limits.runTime / 3600000 + " hours." : limits.runTime / 60000 + " minutes.");
     throw checkpoint && done.length ? paused(why) : new Error(why);
   };
 
