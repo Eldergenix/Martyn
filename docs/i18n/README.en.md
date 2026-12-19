@@ -33,7 +33,7 @@ On Mac, open the disk image and drag Martyn into Applications. On Windows, run t
 
 **Before you install**
 
-Both Mac builds of Martyn 0.18.6 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning. [Check the SHA-256 checksums](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Both Mac builds of Martyn 0.18.7 are signed with Developer ID and notarized by Apple. The Windows installer is unsigned and may trigger a warning. [Check the SHA-256 checksums](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Your first project
 

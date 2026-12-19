@@ -33,7 +33,7 @@
 
 **Перед установкой**
 
-Обе сборки Martyn 0.18.6 для Mac подписаны сертификатом Developer ID и прошли нотариализацию Apple. Установщик для Windows не подписан, поэтому система может показать предупреждение. [Проверить контрольные суммы SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
+Обе сборки Martyn 0.18.7 для Mac подписаны сертификатом Developer ID и прошли нотариализацию Apple. Установщик для Windows не подписан, поэтому система может показать предупреждение. [Проверить контрольные суммы SHA-256](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt).
 
 ## Ваш первый проект
 
