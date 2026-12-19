@@ -269,7 +269,8 @@ function runningServers(up = { vllm: true, jan: true }) {
   return async url => {
     const text = String(url);
     if (up.vllm && text === "http://127.0.0.1:8000/v1/models") return Response.json({ data: [{ id: "Qwen/Qwen3.8-27B", owned_by: "vllm" }] });
-    if (up.jan && text === "http://127.0.0.1:1337/v1/models") return Response.json({ data: [{ id: "jan-nano-4b", owned_by: "jan" }] });
+    if (up.jan && text === "http://127.0.0.1:1337/v1/models") return Response.json({ data: [
+      { id: "jan-nano-4b", owned_by: "llamacpp" }, { id: "gpt-5", owned_by: "openai" }, { id: "claude-sonnet", owned_by: "anthropic" }] });
     throw new TypeError("fetch failed");
   };
 }
@@ -289,6 +290,8 @@ test("finds llama.cpp and MLX models on disk, and vLLM and Jan while they run", 
   assert.equal(byId["local:vllm:Qwen/Qwen3.8-27B"].url, "http://127.0.0.1:8000/v1");
   assert.match(byId["local:vllm:Qwen/Qwen3.8-27B"].description, /Keep vLLM running to use it\.$/);
   assert.equal(byId["local:jan:jan-nano-4b"].url, "http://127.0.0.1:1337/v1");
+  // Jan's cloud providers aren't local models.
+  assert.deepEqual(routes.filter(r => r.id.startsWith("local:jan:")).map(r => r.id), ["local:jan:jan-nano-4b"]);
   // Muse's own server on port 8000 isn't taken for vLLM.
   const muse = new LocalModels({ home: root, env, run: async () => "[]",
     fetch: async url => String(url) === "http://127.0.0.1:8000/v1/models" ? Response.json({ data: [{ id: "glimmer_1_5", owned_by: "muse" }] }) : Promise.reject(new TypeError("fetch failed")) });
@@ -360,4 +363,21 @@ test("Test model asks for one tool call and reports whether the model made it", 
   assert.deepEqual([text.answered, text.tools], [true, false]);
   assert.match(text.detail, /answered in text instead of calling the tool.*It said: Status: ready\./);
   assert.deepEqual(server.state.spawned, []);
+});
+
+test("Ollama cloud models aren't offered as local models, whether listed by the server or found on disk", async t => {
+  const { root } = await home(t);
+  const manifests = join(root, ".ollama", "models", "manifests", "registry.ollama.ai", "library");
+  await mkdir(join(manifests, "gpt-oss"), { recursive: true });
+  await writeFile(join(manifests, "gpt-oss", "120b-cloud"), "{}");
+  await mkdir(join(manifests, "kimi-k2"), { recursive: true });
+  await writeFile(join(manifests, "kimi-k2", "cloud"), "{}");
+  const offline = new LocalModels({ home: root, env: { PATH: "" }, fetch: async () => { throw new TypeError("fetch failed"); }, run: async () => "[]" });
+  const onDisk = (await offline.detect()).routes.map(route => route.id).filter(id => id.startsWith("local:ollama:"));
+  assert.deepEqual(onDisk.sort(), ["local:ollama:gpt-oss:20b", "local:ollama:qwen3.6:35b-a3b"]);
+  const serving = new LocalModels({ home: root, env: { PATH: "" }, run: async () => "[]",
+    fetch: async url => String(url) === "http://127.0.0.1:11434/api/tags" ? Response.json({ models: [
+      { name: "gpt-oss:20b", size: 13 }, { name: "gpt-oss:120b-cloud" }, { name: "deepseek-v3.1:671b", remote_host: "https://ollama.com:443", remote_model: "deepseek-v3.1:671b" },
+    ] }) : Promise.reject(new TypeError("fetch failed")) });
+  assert.deepEqual((await serving.detect()).routes.map(route => route.id).filter(id => id.startsWith("local:ollama:")), ["local:ollama:gpt-oss:20b"]);
 });

@@ -87,12 +87,18 @@ function ollamaBinary(env: Environment) {
   return binary(env, "ollama", process.platform === "darwin" ? ["/Applications/Ollama.app/Contents/Resources/ollama"] : []);
 }
 
+/** Ollama's cloud models (tags such as `cloud` or `120b-cloud`) run on ollama.com, not here, so they aren't local models. */
+export function ollamaCloud(name: string) {
+  const tag = name.slice(name.lastIndexOf(":") + 1).toLowerCase();
+  return tag === "cloud" || tag.endsWith("-cloud");
+}
+
 function ollamaManifests(env: Environment): Installed[] {
   const root = join(env.env.OLLAMA_MODELS || join(env.home, ".ollama", "models"), "manifests", "registry.ollama.ai");
   return dirs(root).flatMap(namespace => dirs(join(root, namespace)).flatMap(name => {
     let tags: string[] = [];
     try { tags = readdirSync(join(root, namespace, name)); } catch { /* unreadable folder */ }
-    return tags.filter(tag => !tag.startsWith(".")).map(tag => {
+    return tags.filter(tag => !tag.startsWith(".") && !ollamaCloud(name + ":" + tag)).map(tag => {
       const model = (namespace === "library" ? "" : namespace + "/") + name + ":" + tag;
       return { runtime: "ollama" as const, model, label: model };
     });
@@ -103,8 +109,9 @@ async function ollamaModels(env: Environment): Promise<Installed[]> {
   if (!ollamaBinary(env)) return [];
   try {
     const response = await env.fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(1500) });
-    const data = await response.json() as { models?: { name?: unknown; size?: unknown }[] };
+    const data = await response.json() as { models?: { name?: unknown; size?: unknown; remote_host?: unknown; remote_model?: unknown }[] };
     if (Array.isArray(data.models)) return data.models.flatMap(row => typeof row.name === "string" && row.name.length <= 200
+      && !ollamaCloud(row.name) && row.remote_host === undefined && row.remote_model === undefined
       ? [{ runtime: "ollama" as const, model: row.name, label: row.name, ...(typeof row.size === "number" && { size: row.size }) }] : []);
   } catch { /* Not running: read what is on disk. */ }
   return ollamaManifests(env);
@@ -169,10 +176,12 @@ async function served(env: Environment, runtime: LocalRuntime) {
       ? [{ id: row.id, owner: typeof row.owned_by === "string" ? row.owned_by : "" }] : []) : [];
   } catch { return undefined; }
 }
+/** Jan also forwards to cloud providers (OpenAI, Anthropic, Groq…). Only models on its own local engines count. */
+const janLocalEngines = new Set(["llamacpp", "llama.cpp", "llama-cpp", "cortex", "cortex.llamacpp", "mlx"]);
 /** vLLM and Jan are found while they serve. vLLM shares port 8000 with Muse Inference, so it's told apart by its models' owner. */
 async function runningModels(env: Environment, runtime: "vllm" | "jan"): Promise<Installed[]> {
   const rows = await served(env, runtime);
-  return (rows ?? []).filter(row => runtime === "jan" || row.owner === "vllm")
+  return (rows ?? []).filter(row => runtime === "jan" ? janLocalEngines.has(row.owner.toLowerCase()) : row.owner === "vllm")
     .map(row => ({ runtime, model: row.id, label: row.id }));
 }
 
