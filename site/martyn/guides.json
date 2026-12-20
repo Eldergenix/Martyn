@@ -1,0 +1,260 @@
+[
+  {
+    "slug": "chat",
+    "title": "Multi-model chat",
+    "deck": "Ask a question about your notes, check the answer against a document and bring in a second model when the evidence is open to interpretation.",
+    "sections": [
+      {
+        "title": "Start with a passage",
+        "body": "A useful first question gives the model something specific to check. In Martyn’s desktop tour, a researcher wants to know where shade made the biggest difference at noon.",
+        "steps": [
+          "Open New chat and choose a connected model below the message box.",
+          "Type @ to insert a passage from your knowledge vault. Read the excerpt before sending it.",
+          "Try asking “Which sites have both a shaded and an unshaded reading at noon? Quote the values and list any missing pairs.”"
+        ]
+      },
+      {
+        "title": "Check the answer beside the source",
+        "body": "Open a PDF, a Word document or a table beside the conversation. You can sort and filter a CSV or TSV without changing the underlying file.",
+        "steps": [
+          "Open Documents and choose the original file. For the field study, filter the table to the noon readings.",
+          "Check each figure against the row for that site. Include the units and the time of day in your comparison.",
+          "If the reply misses a reading, paste the relevant row into a follow-up and ask how it changes the result."
+        ]
+      },
+      {
+        "title": "Switch models in the same thread",
+        "body": "A second model can challenge an assumption in the first answer. When you change providers, the next request can include recent messages, project memory and excerpts from the conversation.",
+        "steps": [
+          "Open the model picker and choose another connected model. Use More models to search across providers.",
+          "Check the destination before sharing the thread. Ask “Which of these comparisons could be misleading, and why?”",
+          "If you need to correct the question while the reply is still coming in, press Esc to stop it."
+        ]
+      },
+      {
+        "title": "Compare independent answers with Council",
+        "body": "Council asks two to four models to answer the same question, then asks each to review the other responses alongside its own. The first model writes a synthesis that weighs the evidence and disagreements.",
+        "steps": [
+          "Choose Council in the message box and select two to four different models.",
+          "Review the providers and request count before approving. Two models use five requests, three use seven and four use nine. Providers can bill each request separately.",
+          "Read the individual opinions and reviews. Check disagreements against the original notes before using the synthesis."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "vault",
+    "title": "Knowledge vault",
+    "deck": "Connect field notes, reading lists and project decisions with wiki links. Follow a claim back to its source or bring a passage into chat.",
+    "sections": [
+      {
+        "title": "Bring your notes into Martyn",
+        "body": "The vault keeps a local copy of imported text and Markdown. You can read and edit the copy without a model account. When you import the same files again, Martyn preserves local edits.",
+        "steps": [
+          "Open Knowledge vault and choose Import. Select an Obsidian folder or individual files, or enter a public GitHub repository to read documentation from its default branch.",
+          "Check the import summary for skipped files. Each import accepts up to 500 documents, 512 KB per file and 12 MB in total.",
+          "For a larger collection, import smaller folders in turn. Choose Note list to search by title, file path or text."
+        ]
+      },
+      {
+        "title": "Connect an observation to a source",
+        "body": "A wiki link names another page inside double brackets. For example, a note on a city park might refer to [[Noon readings]] and [[Tree canopy survey]].",
+        "steps": [
+          "Choose New note, give it a title and write your observation in Markdown.",
+          "Add a link using the exact title of a related note, then save the page.",
+          "If a destination does not exist yet, select its title under Missing pages to start that note."
+        ]
+      },
+      {
+        "title": "Trace the connections",
+        "body": "Links show where a note points. Backlinks show which other notes refer to it. The graph gives you a wider view when several reports draw on the same observation.",
+        "steps": [
+          "Open Graph view and select a note to read it.",
+          "Follow a link to the source, then use Backlinks to find other pages that cite it.",
+          "Compare what those pages say. If two summaries disagree, record the discrepancy in the source note."
+        ]
+      },
+      {
+        "title": "Use a note in a conversation",
+        "body": "Martyn places the text in a draft first. A remote model can receive the excerpt when you send the message.",
+        "steps": [
+          "Open the note and choose Use in chat. For a long note, look for Use excerpt.",
+          "Trim the draft to the part you want to discuss and remove any details you do not want to share.",
+          "Ask a focused question such as “Which observations in this passage support the recommendation?”"
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "reports",
+    "title": "Markdown reports",
+    "deck": "Turn a conversation into an editable brief. Check the figures, comment on specific passages and save a new version for each round of edits.",
+    "sections": [
+      {
+        "title": "Give the draft a purpose",
+        "body": "Tell Martyn who will read the report and what they need to decide. A parks team choosing where to plant trees needs a short recommendation, the measurements behind it and an explanation of what remains uncertain.",
+        "steps": [
+          "Add the relevant excerpts to your conversation. Type / and choose Artifact to request a document.",
+          "Ask for a Markdown brief with a recommendation, a table of observations and a section on missing data.",
+          "Open Artifacts and report versions in the top bar to find the draft or revisit an earlier reply."
+        ]
+      },
+      {
+        "title": "Read the brief against the evidence",
+        "body": "Preview shows the formatted document. Source shows the Markdown behind it. A split panel keeps a reference file visible while you check the draft.",
+        "steps": [
+          "Open the original table or document in a second pane and compare names, dates and units.",
+          "Select a statement that needs checking and choose Comment on selection. Record the question you need to resolve.",
+          "Switch to Source to inspect table formatting, headings and link destinations."
+        ]
+      },
+      {
+        "title": "Keep the earlier wording",
+        "body": "Changes to an artifact live in a separate copy. You can revise an argument without rewriting the original conversation or report.",
+        "steps": [
+          "Choose Edit, make your changes and save the result as a new version.",
+          "Use the previous and next arrows to read the earlier and revised drafts.",
+          "Open Provenance to see the source and which version each edit started from."
+        ]
+      },
+      {
+        "title": "Take a copy with you",
+        "body": "A Markdown file is easy to open in a text editor or save alongside your project notes. You decide when to send it to a reader.",
+        "steps": [
+          "Select the version you want and check its title and final preview.",
+          "Choose Download artifact to save a file, or Copy artifact to paste the text elsewhere.",
+          "For a saved report in the reports workspace, use Export to write a Markdown copy."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "models",
+    "title": "Models and providers",
+    "deck": "Use your existing Claude Code or Codex login, connect a model catalog with an API key, or point Martyn at a server you run.",
+    "sections": [
+      {
+        "title": "Connect an existing account",
+        "body": "Martyn uses the models available to your account. The desktop app ships without provider keys, and usage limits and charges depend on your plan.",
+        "steps": [
+          "Sign in through the installed Claude Code or OpenAI Codex command-line app.",
+          "Open Settings → Providers in Martyn and refresh the matching account.",
+          "Start a new chat, select one of the connected models and send a short question to check the connection."
+        ]
+      },
+      {
+        "title": "Load a catalog with an API key",
+        "body": "OpenRouter and Hugging Face give you access to catalogs of models. You can also connect NVIDIA or Vercel AI Gateway. A public listing alone does not establish which models your account can use.",
+        "steps": [
+          "In Settings → Providers, find the service you use and choose Add key.",
+          "Enter your own API key and choose Save and load models.",
+          "Check the models returned for your account. If a model is missing, confirm access with the provider before relying on it for a project."
+        ]
+      },
+      {
+        "title": "Use a local or custom endpoint",
+        "body": "If you already run an OpenAI-compatible server, such as LM Studio or vLLM, you can connect it directly. Martyn also accepts LiteLLM and Cloudflare AI Gateway endpoints.",
+        "steps": [
+          "Start the server and note its base URL and model ID. In Settings → Providers, choose Add endpoint.",
+          "Enter the address and any required credentials. For a local server that accepts requests without a key, leave the optional key field blank.",
+          "Save each server as its own connection. Check the selected destination in chat before sharing a document."
+        ]
+      },
+      {
+        "title": "Choose what appears in chat",
+        "body": "A model that works well for a quick rewrite may have too little room for a long transcript. The model library lets you narrow the list by provider, context window and listed cost.",
+        "steps": [
+          "Open Settings → Models and search by name, model ID or provider.",
+          "Set a minimum context size for long documents and compare the available input and output prices.",
+          "Add connected models to the picker and remove the ones you rarely use. Open the chat picker to make your selection."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "projects",
+    "title": "Projects and tasks",
+    "deck": "Group related conversations and reports, give each project its own background notes and keep a checklist beside the work.",
+    "sections": [
+      {
+        "title": "Group work around one question",
+        "body": "A project can hold several threads with different purposes. For a neighborhood survey, you might keep interviews, data checks and the final recommendation in separate conversations.",
+        "steps": [
+          "Choose New project and give it a recognizable name, such as “Park shade study”.",
+          "Start a chat in the project for each line of inquiry. Rename the threads so their titles describe the question each one answers.",
+          "For an existing conversation, open Chat history and use Move to project."
+        ]
+      },
+      {
+        "title": "Set shared background once",
+        "body": "Project memory is optional. Martyn includes it with each message in the project, so a provider can receive those notes even when you start a fresh conversation.",
+        "steps": [
+          "Open Edit project memory and add the audience, preferred units and any recurring definitions.",
+          "Try “Write for the parks committee. Use degrees Celsius and distinguish air temperature from surface temperature.”",
+          "Remove details that belong to a single thread. Leave memory blank if you do not want to send shared notes."
+        ]
+      },
+      {
+        "title": "Put the next step beside the evidence",
+        "body": "Tasks keeps a project checklist separate from your personal list. A split panel lets you compare a source document with the work that remains.",
+        "steps": [
+          "Open Tasks inside the project and add an item under My tasks, such as “Confirm the date of the east gate reading”.",
+          "Keep the source table open in another pane while you work through the list.",
+          "Check off each item as you finish it. Choose Hide completed to focus on the remaining work."
+        ]
+      },
+      {
+        "title": "Find an earlier decision",
+        "body": "Chat history searches conversation titles, prompts and replies. A phrase from the discussion can be enough to find a decision even if you have forgotten the thread name.",
+        "steps": [
+          "Open Chat history and search for a distinctive phrase such as “east gate”.",
+          "Pin the conversation you return to most often and archive finished threads.",
+          "To bring an old conversation back, open Archived and choose Restore."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "extensions",
+    "title": "Skills, plugins and connectors",
+    "deck": "Save a writing routine as a command, bring in a collection of Markdown instructions or attach a passage from a read-only resource.",
+    "sections": [
+      {
+        "title": "Turn a recurring request into a skill",
+        "body": "A skill gives the selected model a set of written instructions. For example, a meeting summary can follow the same format every week while the source notes change.",
+        "steps": [
+          "Open Settings → Skills and choose New skill. Give it a command name such as meeting-notes.",
+          "Enter instructions such as “Separate decisions from open questions. List the owner and deadline for each action only when the notes name them.”",
+          "Choose Save skill and make sure it is enabled. Type / in chat and select the skill to use it with your notes."
+        ]
+      },
+      {
+        "title": "Bring in a collection of commands",
+        "body": "Plugins group related commands for tasks such as reading and writing. Martyn reads the Markdown instructions in imported skills and plugins and ignores executable hooks and scripts.",
+        "steps": [
+          "Open Settings → Plugins and review the commands in the reading or writing plugin.",
+          "Use Import folder for a collection of Markdown commands. For one standalone skill, choose Import SKILL.md under Skills.",
+          "Enable the commands you want in chat. Choose Manual mode to review skill requests before sending them."
+        ]
+      },
+      {
+        "title": "Find a publication",
+        "body": "Research can suggest passages from the vault and look up publication records through Crossref or OpenAlex. These searches contact external services. Read the record and check the source before citing it.",
+        "steps": [
+          "Choose Research in chat and enter a topic, such as “street trees and summer surface temperatures”.",
+          "Review the titles, authors and excerpts. Keep only the records relevant to your question.",
+          "Check the request count before approving separate readings. This option uses one model request per selected paper and another for the brief."
+        ]
+      },
+      {
+        "title": "Attach a resource from an MCP server",
+        "body": "The Model Context Protocol connector can list resources and preview text from a public HTTPS server that supports Streamable HTTP. This read-only connection cannot run server tools or change the source.",
+        "steps": [
+          "Open Settings → Connectors and choose Add connector. Enter a public address that needs no key or sign-in.",
+          "Choose List resources, search the catalog and open Preview on a text resource.",
+          "Highlight the relevant passage and choose Attach selection. Review what will go to the model before sending the draft."
+        ]
+      }
+    ]
+  }
+]

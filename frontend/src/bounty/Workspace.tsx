@@ -7,7 +7,7 @@ import { ThreadList } from "./chat/ThreadList";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PanelRight, History, ChevronLeft, ChevronRight } from "lucide-react";
 import { BarSlot } from "./barSlot";
-import type { Connection, Model, NullwrightBridge } from "../../../source/shared/nullwright";
+import { managedGlimmer, type Connection, type Model, type NullwrightBridge } from "../../../source/shared/nullwright";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
 import { FindingDetail } from "./artifacts/FindingDetail";
 import type { FindingState } from "./artifacts/fields";
@@ -26,6 +26,7 @@ import { useSecurityRuns } from "./findings/useSecurity";
 import { TerminalPane } from "./terminal/TerminalPane";
 import { Viewer } from "./viewer/Viewer";
 import { ModelRankings } from "./models/Rankings";
+import { useHubInstall } from "./models/HubInstaller";
 import { includeForChat, usePickerModels } from "./models/ModelLibrary";
 import { currentModel } from "./models/selection";
 import type { ConnectModel } from "./ModelPicker";
@@ -205,6 +206,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       return old.map(c => c.provider === next.provider && c.account === next.account ? next : c);
     });
   }
+  const hub = useHubInstall(bridge, updateConnection);
   // A local model starts loading as soon as it is picked, so it is ready by the time a message is sent.
   // A failure shows here, and sending a message tries again.
   function startLocal(id: string) {
@@ -238,7 +240,8 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       lastCheck = Date.now();
       checking = true;
       // Local models are looked for even when none were found before, so a newly installed one shows up on its own.
-      const automatic = latest.current.filter(c => c.provider === "local" || !(deploymentPage.current && c.provider === "huggingface") && c.connected && !c.gateway?.modelIds?.length &&
+      const automatic = latest.current.filter(c => c.provider === "local" || c.account === managedGlimmer ||
+        !(deploymentPage.current && c.provider === "huggingface") && c.connected && !c.gateway?.modelIds?.length &&
         ["vercel", "openrouter", "litellm", "nvidia", "huggingface", "custom"].includes(c.provider));
       await Promise.allSettled([
         bridge.sponsoredModels().catch(() => []).then(rows => { if (!disposed) setShared(rows); }),
@@ -381,7 +384,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     {error && <div role="alert" className="toast">{error}<button className="icon" onClick={() => setError("")}><X/></button></div>}
     {unsaved && <div role="alert" className="toast">{t("reports.storageFull")}</div>}
     <RequestPreviewDialog bridge={bridge}/>
-    {settings && <Settings section={settings} choose={id => {
+    {settings && <Settings hub={hub} section={settings} choose={id => {
       if (chats.thread) chats.update(chats.thread.id, { modelId: id });
       setChatSelection(id); localStorage.setItem("chatModel", id); startLocal(id); navigate("chat");
     }} attach={attach} step={setSettings} bridge={bridge} theme={theme} changeTheme={setTheme} back={() => setSettings(undefined)}
@@ -519,6 +522,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
                   tab.kind === "changes" ? <PanelChanges bridge={bridge} thread={chats.thread} visible={visible}
                     scope={folderScope} threadId={chats.currentId}/> :
                   tab.kind === "sideChat" ? <PanelChat bridge={bridge} models={models} selected={chats.thread?.modelId ?? selectedModel}
+                    {...(!(chats.thread ? chats.thread.cleanSlate : draftSlate) && { learningScope: { thread: chats.currentId, project: chats.projectId } })}
                     settings={() => setSettings("providers")} attach={attach}/> :
                   tab.kind === "activity" ? <SessionActivity thread={chats.thread}
                   reveal={reveal?.tab === tab.id ? reveal.turn : undefined} onReveal={() => setReveal(undefined)}

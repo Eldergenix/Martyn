@@ -15,8 +15,9 @@ function hardware(id: string) { return id.replace(/^nvidia-/, "NVIDIA ").replace
 
 export function Deployments({ bridge, account, initial, update, choose, providers }: Props) {
   const login = useProviderLogin(bridge);
-  const [query, setQuery] = useState(modelLabel("huggingface",initial));
+  const [query, setQuery] = useState(initial);
   const [models, setModels] = useState<HFRecipe[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [state, setState] = useState<HFOverview>();
   const [busy, setBusy] = useState(false);
@@ -39,9 +40,9 @@ export function Deployments({ bridge, account, initial, update, choose, provider
 
   useEffect(() => {
     let stopped = false;
-    setCatalogError("");
+    setCatalogError(""); setLoaded(false);
     bridge.hfRecipes().then(rows => { if (!stopped) setModels(rows); },
-      err => { if (!stopped) setCatalogError(message(err)); });
+      err => { if (!stopped) setCatalogError(message(err)); }).finally(() => { if (!stopped) setLoaded(true); });
     return () => { stopped = true; };
   }, [bridge, reload]);
 
@@ -84,7 +85,8 @@ export function Deployments({ bridge, account, initial, update, choose, provider
     return () => clearInterval(timer);
   }, [connected, issue, namespace, starting]);
 
-  const filtered = models.filter(m => (m.repo + " " + m.hardware + " " + m.engine).toLowerCase().includes(query.trim().toLowerCase()));
+  const direct = initial && query === initial;
+  const filtered = direct ? models.filter(row => row.repo.toLowerCase() === initial.toLowerCase()) : models.filter(m => (m.repo + " " + m.hardware + " " + m.engine).toLowerCase().includes(query.trim().toLowerCase()));
   const selected = account?.models ?? [];
   return <div className="hfDeploy">
     <div className="actions"><h1 className="grow">Deployments</h1>
@@ -141,7 +143,12 @@ export function Deployments({ bridge, account, initial, update, choose, provider
         value={query} onChange={e => { setQuery(e.target.value); setLimit(10); }}/>
         {query && <button className="icon" title="Clear search" onClick={() => setQuery("")}><X/></button>}
       </label>
-      {catalogError ? <p role="alert">{catalogError}</p> : !models.length ? <p>Loading hardware and prices…</p> :
+      {direct && loaded && !filtered.length ? <div className="row mlRow">
+        <div className="grow"><strong>{initial}</strong>
+          <p>{catalogError || "No managed recipe for this model."} Review available hardware and costs on Hugging Face. Nothing is deployed automatically.</p></div>
+        <button className="secondary" type="button" onClick={() => void bridge.openEndpointSetup(initial).catch(e => setIssue(message(e)))}>
+          Set up on Hugging Face</button>
+      </div> : catalogError ? <p role="alert">{catalogError}</p> : !loaded ? <p>Loading hardware and prices…</p> :
         !filtered.length ? <p>No matching chat deployments in the Hugging Face catalog.</p> : null}
       {filtered.slice(0,limit).map(row => {
         const { repo, rate } = row;

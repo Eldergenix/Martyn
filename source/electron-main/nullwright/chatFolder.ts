@@ -97,6 +97,10 @@ export function chatFolders(userData: string, choose: () => Promise<string | und
   return {
     folder,
     /** The folder a chat's agents work in, or undefined when none is chosen or it moved. */
+    async grant(scope: string) {
+      const saved = await load(scope);
+      if (saved?.agents && await realpath(saved.path).catch(() => null) === saved.path) return saved;
+    },
     async path(scope: string): Promise<string | undefined> {
       const saved = await load(scope).catch(() => undefined);
       if (!saved || saved.agents !== true) return;

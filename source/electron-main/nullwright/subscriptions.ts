@@ -8,6 +8,7 @@ import { type Connection, type Local, type Model } from "../../shared/nullwright
 import { cliModels } from "./models.js";
 import { editingInstruction, runTime } from "./catalog.js";
 import type { AgentTools } from "./agentTools.js";
+import type { ChatActivity } from "./chatActivity.js";
 import { cliAgent, type CliInput, type CliProcess } from "./cliAgent.js";
 import { ProviderError, withRetries } from "./harness.js";
 
@@ -22,14 +23,22 @@ const planLimit = /usage limit|plan limit|quota|billing/i;
  * to stderr, so text from the conversation must never decide this.
  */
 export function transientFailure(stdout: string, stderr: string) {
-  const last = (text: string) => text.trimEnd().split("\n").pop()?.trim() ?? "";
-  return [last(stdout), last(stderr)].some(line => /^(ERROR|Error)\b|API Error:/.test(line) && transientCli.test(line) && !planLimit.test(line));
+  const last = (text: string) => {
+    const line = text.trimEnd().split("\n").pop()?.trim() ?? "";
+    if (!line.startsWith("{")) return line;
+    // Stream JSON can echo arbitrary tool output, including text that looks like an API error.
+    try {
+      const frame = JSON.parse(line);
+      return frame?.type === "result" && frame.is_error === true && typeof frame.result === "string" ? frame.result.trim() : "";
+    } catch { return ""; }
+  };
+  return [last(stdout), last(stderr)].some(line => /^(?:(?:ERROR|Error)\b|API Error:)/.test(line) && transientCli.test(line) && !planLimit.test(line));
 }
 
 // Use the CLI's interactive login, without inheriting API billing credentials.
 async function run(provider: Local, args: string[], input?: string, signal?: AbortSignal, catalog = false, login = false,
                    extraEnv: Record<string, string> = {}, slow = false, onText?: (delta: string) => void,
-                   onEstimate?: (usd: number) => void, timeoutMs?: number) {
+                   onEstimate?: (usd: number) => void, timeoutMs?: number, activity?: ChatActivity) {
   const env: NodeJS.ProcessEnv = { ...process.env };
   // NOTHOLY_API_KEY too: a development launch can supply it, and the CLIs reach NotHoly only through Martyn.
   for (const name of ["ANTHROPIC_API_KEY", "NOTHOLY_API_KEY",
@@ -49,11 +58,12 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
   const cwd = await mkdtemp(join(tmpdir(), "nullwright-"));
   try {
     return await new Promise<string>((resolve, reject) => {
-      const stream = onText && provider === "claude" ? claudeStream(onText, onEstimate) : undefined;
+      const stream = (onText || activity) && provider === "claude" ? claudeStream(onText, onEstimate, activity) : undefined;
       const child = execFile(provider, args, {
         cwd, env, ...(signal && { signal }), windowsHide: true, timeout: timeoutMs ?? (login ? 300000 : catalog ? 9000 : slow ? runTime : input ? 120000 : 12000),
         maxBuffer: catalog || stream ? 8 * 1024 * 1024 : 512 * 1024,
       }, (err, stdout, stderr) => {
+        const final = stream?.final();
         if (err?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Error("The CLI output exceeded the local size limit. No complete reply was received."));
         else if (err?.killed && !signal?.aborted) reject(new Error("The CLI stopped before returning a reply. The request may have timed out."));
         else if (err && input && !signal?.aborted && err.code !== "ENOENT" && transientFailure(stdout, stderr))
@@ -61,7 +71,6 @@ async function run(provider: Local, args: string[], input?: string, signal?: Abo
         else if (err) reject(new Error(err.code === "ENOENT" ? "CLI not found" : input
           ? "Request failed. Check your CLI version, sign-in and plan limits." : "Sign-in required"));
         else if (stream) {
-          const final = stream.final();
           if (!final || Buffer.byteLength(final) > 512 * 1024) reject(new Error("No complete response returned."));
           else resolve(final);
         } else resolve((input ? stdout : stdout || stderr).trim());
@@ -97,6 +106,8 @@ export async function signInCLI(provider: Local, signal: AbortSignal) {
 }
 
 const claudeArgs = ["--print", "--safe-mode", "--no-session-persistence", "--tools", "", "--strict-mcp-config"];
+const claudeOutput = (stream: boolean) =>
+  stream ? ["--output-format", "stream-json", "--verbose", "--include-partial-messages"] : ["--output-format", "text"];
 
 /**
  * Claude Code drops --mcp-config servers in safe mode, so a reply with tools uses restricted mode instead: no built-in
@@ -186,11 +197,14 @@ export async function subscriptionEdit(provider: Local, model: string, summary: 
 const toolWait = 15 * 60;
 
 /** One CLI process for a reply with tools. Martyn's tools reach it as the "martyn" MCP server; the token only through the environment. */
-function cliProcess(provider: Local, model: string, effort?: string): CliProcess {
+function cliProcess(provider: Local, model: string, effort?: string, onEstimate?: (usd: number) => void): CliProcess {
   const selection = model === "default" ? [] : ["--model", model];
-  return async (instruction, input, served, timeMs, signal) => {
+  // Each continuation and sub-agent runs a separate process with its own total.
+  let estimated = 0;
+  const estimate = (usd: number) => { estimated += usd; onEstimate?.(estimated); };
+  return async (instruction, input, served, timeMs, signal, activity, onText) => {
     const args = provider === "claude"
-      ? [...restrictedArgs, ...selection, ...(effort ? ["--effort", effort] : []), "--output-format", "text", "--system-prompt", instruction,
+      ? [...restrictedArgs, ...selection, ...(effort ? ["--effort", effort] : []), ...claudeOutput(!!(onText || activity)), "--system-prompt", instruction,
           "--mcp-config", JSON.stringify({ mcpServers: { martyn: { type: "http", url: served.url, headers: { Authorization: "Bearer ${MARTYN_TOOLS_TOKEN}" } } } }),
           "--allowedTools", served.names.map(name => "mcp__martyn__" + name).join(",")]
       : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
@@ -206,7 +220,8 @@ function cliProcess(provider: Local, model: string, effort?: string): CliProcess
           "-c", "mcp_servers.martyn.required=true",
           "-c", "mcp_servers.martyn.tool_timeout_sec=" + toolWait, "-"];
     const text = await run(provider, args, (provider === "codex" ? instruction + "\n" : "") + input, signal, false, false,
-      { MARTYN_TOOLS_TOKEN: served.token, MCP_TOOL_TIMEOUT: String(toolWait * 1000), ...(provider === "claude" ? restrictedEnv : {}) }, true, undefined, undefined, timeMs);
+      { MARTYN_TOOLS_TOKEN: served.token, MCP_TOOL_TIMEOUT: String(toolWait * 1000), ...(provider === "claude" ? restrictedEnv : {}) },
+      true, onText, estimate, timeMs, activity);
     if (!text) throw new Error("The CLI returned no response.");
     return text;
   };
@@ -219,18 +234,18 @@ function cliProcess(provider: Local, model: string, effort?: string): CliProcess
  */
 export async function subscriptionReply(provider: Local, model: string, instruction: string, content: string | CliInput,
                                         signal?: AbortSignal, effort?: string, tools?: AgentTools,
-                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void) {
+                                        onText?: (delta: string) => void, onEstimate?: (usd: number) => void, activity?: ChatActivity) {
   try { await checkLogin(provider); }
   catch { throw new Error("Check your CLI sign-in in Settings."); }
   signal?.throwIfAborted();
   if (tools?.tools.length && await cliToolsSupported(provider)) {
     const input = typeof content === "string" ? { messages: [{ role: "user", content }] } : content;
-    return cliAgent(cliProcess(provider, model, effort), instruction, input, tools, signal);
+    return cliAgent(cliProcess(provider, model, effort, onEstimate), instruction, input, tools, signal, undefined, true, activity, onText);
   }
   const selection = model === "default" ? [] : ["--model", model];
   const args = provider === "claude"
     ? [...claudeArgs, ...selection, ...(effort ? ["--effort", effort] : []),
-        "--output-format", ...(onText ? ["stream-json", "--verbose", "--include-partial-messages"] : ["text"]),
+        ...claudeOutput(!!(onText || activity)),
         "--system-prompt", instruction]
     : ["exec", ...selection, ...(effort ? ["-c", "model_reasoning_effort=" + JSON.stringify(effort)] : []),
         "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
@@ -240,7 +255,7 @@ export async function subscriptionReply(provider: Local, model: string, instruct
   const input = (provider === "codex" ? instruction + "\n" : "") + text;
   let shown = false;
   const preview = onText && ((delta: string) => { shown = true; onText(delta); });
-  const reply = await withRetries(() => run(provider, args, input, signal, false, false, {}, false, preview, onEstimate)
+  const reply = await withRetries(() => run(provider, args, input, signal, false, false, {}, false, preview, onEstimate, undefined, activity)
     .catch(error => { throw shown && error instanceof ProviderError ? new Error(error.message) : error; }),
   signal ?? new AbortController().signal);
   if (!reply) throw new Error("The CLI returned no response.");

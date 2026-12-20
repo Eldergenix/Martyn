@@ -94,3 +94,41 @@
 .nw .localModels .localPass { color: light-dark(#1f7a3d, #7fd39a); }
 .nw .localModels .localList li > button { flex: none; }
 .nw .localModels .localEffort { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); margin-top: 8px; }
+
+.nw .hubInstall { padding: 8px 0 12px; display: grid; gap: 9px; scroll-margin: 20px; }
+.nw .localModels .hubInstall { border-block: 1px solid var(--line); padding-block: 16px; }
+.nw .hubInstall :is(header, form, .hubActions) { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0; }
+.nw .hubInstall h3 { padding: 0; font-size: 13px; }
+.nw .hubInstall :is(input, select) { min-width: 0; flex: 1; border-radius: 9px; color: var(--fg); background: var(--hover);
+  border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; text-overflow: ellipsis; }
+.nw .hubInstall :is(input, select):focus-visible { outline: 2px solid var(--accent); }
+.nw .hubInstall button.secondary { display: inline-flex; gap: 5px; align-items: center; flex: none; white-space: nowrap; }
+.nw .hubInstall button svg { width: 14px; height: 14px; }
+.nw .hubInstall .hubExample { font-size: inherit; text-decoration: underline; padding: 0; color: var(--fg); }
+.nw .hubInstall p, .nw .hubInstall [role=status] { font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+.nw .hubInstall progress { width: 100%; display: block; margin-top: 5px; height: 6px; accent-color: var(--accent); }
+.nw .hubInstall .localWarn { color: light-dark(#a3471b, #f0a67c); }
+
+.nw .modelViews { margin-bottom: 10px; }
+.nw .modelViews h1 { margin: 0; }
+.nw .modelViews .segments button { text-transform: none; gap: 5px; }
+.nw .hubBrowser .actions .search { margin: 0; }
+.nw .hubBrowser .search input { min-width: 0; }
+.nw .hubBrowser .search:focus-within, .nw .hubBrowser select:focus-visible { outline: 1px solid var(--accent); }
+.nw .hubBrowser select { border: 1px solid var(--line); border-radius: 9px; color: var(--fg); background: var(--hover);
+  padding: 7px 9px; font-size: 12px; cursor: pointer; text-overflow: ellipsis; }
+.nw .hubBrowser .actions select { height: 38px; }
+.nw .hubBrowser ul { padding: 0; margin: 0; }
+.nw .hubSummary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin: 11px 0; }
+.nw .hubBrowser :is(.hubSummary, .hubRow) p { font-size: 12px; }
+.nw .hubRow select { width: 184px; }
+.nw .hubRow button.secondary { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 92px; }
+.nw .hubRow button.secondary svg { width: 14px; height: 14px; }
+.nw .hubRow .hubReason { color: var(--muted); }
+.nw .hubRow:has(select) .hubReason { color: light-dark(#a3471b, #f0a67c); }
+@media (max-width: 980px) {
+  .nw .hubRow { flex-wrap: wrap; gap: 8px; }
+  .nw .hubRow:has(select) .grow { flex: 1 1 100%; }
+  .nw .hubRow select { flex: 1; min-width: 0; }
+  .nw .hubBrowser .actions select { max-width: 28%; }
+}

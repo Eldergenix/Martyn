@@ -32,7 +32,8 @@ const artifacts = await build({
   config: {
     appId: "com.martyn-ai.desktop", productName: "Martyn",
     directories: { output }, electronVersion: devDependencies.electron,
-    files: ["dist/**/*", "package.json"], asarUnpack: ["dist/electron-main/nullwright-dictation"],
+    files: ["dist/**/*", "package.json"],
+    asarUnpack: ["dist/electron-main/nullwright-dictation", "dist/electron-main/night.cjs", "dist/training/**/*"],
     npmRebuild: false, artifactName: "Martyn-" + target.label + "-" + arch + ".${ext}",
     forceCodeSigning: platform === "darwin",
     dmg: { sign: true, writeUpdateInfo: false },

@@ -1,13 +1,13 @@
 /** Choices that change what replies may send, kept by the main process so it enforces them, not just the window. */
-export type LocalEffort = "default" | "low" | "medium" | "high";
-export const localEfforts: readonly LocalEffort[] = ["default", "low", "medium", "high"];
+export const localEfforts = ["default", "model", "low", "medium", "high"] as const;
+export type LocalEffort = typeof localEfforts[number];
 
 export type ChatSettings = {
   /** Replies, councils, swarms and proofreading use only models on this computer, with no web or cloud tools. */
   privateMode: boolean;
   /** Each request to an API or local model is shown, exactly as it will be sent, before it leaves Martyn. */
   previewRequests: boolean;
-  /** Reasoning effort sent to local runtimes, in the form each one reads. "default" sends none. */
+  /** "default" uses Martyn's recommendation. "model" always leaves the choice to the runtime. */
   localEffort: LocalEffort;
 };
 export const defaultChatSettings: ChatSettings = { privateMode: false, previewRequests: false, localEffort: "default" };

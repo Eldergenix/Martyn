@@ -1,12 +1,18 @@
 import * as processes from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { readdirSync, readFileSync, statSync, statfsSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync, statfsSync } from "node:fs";
 import { homedir, totalmem } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import { catalogEntry, launchable, runtimeNames, type LocalRuntime, type LocalSystem, type LocalTest } from "../../shared/localModels.js";
 import type { Model } from "../../shared/nullwright.js";
 import type { LocalEffort } from "../../shared/chatSettings.js";
+import { managedModels } from "./hfLocal.js";
+import { runtimePath } from "./llamaRuntime.js";
+import { glimmerRepo } from "../../shared/gguf.js";
 import type { Route } from "./catalog.js";
+import { semaphore } from "./harness.js";
+import type { GlimmerTuning } from "./glimmerTuning.js";
 
 /**
  * Models installed on this computer, served by a local runtime over its OpenAI-compatible API on loopback.
@@ -29,6 +35,7 @@ const startLimit = 10 * 60000;
 
 export type Environment = {
   home: string;
+  managedRoot?: string;
   env: NodeJS.ProcessEnv;
   fetch: typeof fetch;
   spawn: (command: string, args: string[], options: { cwd?: string; env: NodeJS.ProcessEnv }) => ChildProcess;
@@ -60,10 +67,12 @@ function binary(env: Environment, name: string, extra: string[] = []) {
 /** Rejects with "Stopped." when the signal fires first. The work itself carries on for anyone else waiting on it. */
 function abortable<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work;
-  return Promise.race([work, new Promise<never>((_, reject) => {
-    if (signal.aborted) reject(new Error("Stopped."));
-    signal.addEventListener("abort", () => reject(new Error("Stopped.")), { once: true });
-  })]);
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new Error("Stopped."));
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
 }
 
 /** Muse Inference installs into its own folder, such as ~/Applications/Muse Glimmer 1.5, with a launcher in ~/.local/bin. */
@@ -147,21 +156,33 @@ async function lmstudioModels(env: Environment): Promise<Installed[]> {
 }
 
 /** llama.cpp keeps the GGUF files `llama-server -hf` downloads in its cache folder. */
-function llamaBinary(env: Environment) { return binary(env, "llama-server"); }
+function llamaBinary(env: Environment) {
+  const managed = env.managedRoot && runtimePath(env.managedRoot);
+  return managed && file(managed) ? managed : binary(env, "llama-server");
+}
 function llamaCache(env: Environment) {
   return env.env.LLAMA_CACHE || (process.platform === "darwin" ? join(env.home, "Library", "Caches", "llama.cpp") : join(env.home, ".cache", "llama.cpp"));
 }
-function ggufFiles(env: Environment) {
+function ggufFiles(env: Environment): Array<{ id: string; path: string; quant?: string; context?: number }> {
   const folder = llamaCache(env);
   let names: string[] = [];
   try { names = readdirSync(folder); } catch { /* No cache yet. */ }
+  const managed = env.managedRoot ? managedModels(env.managedRoot) : [];
+  const paths = new Set(managed.map(item => realpathSync(item.path)));
   // Vision projectors aren't chat models, and a split model loads from its first part.
-  return names.filter(name => /\.gguf$/i.test(name) && !/mmproj/i.test(name) && !/-0000[2-9]-of-|-000[1-9]\d-of-/.test(name))
-    .map(name => ({ id: name.replace(/\.gguf$/i, "").slice(0, 200), path: join(folder, name) })).filter(item => file(item.path));
+  const cached = names.filter(name => /\.gguf$/i.test(name) && !/mmproj/i.test(name) && !/-0000[2-9]-of-|-000[1-9]\d-of-/.test(name))
+    .map(name => ({ id: name.replace(/\.gguf$/i, "").slice(0, 200), path: join(folder, name) })).filter(item => {
+      try { return file(item.path) && !paths.has(realpathSync(item.path)); } catch { return false; }
+    });
+  return [...managed, ...cached];
 }
 function llamaModels(env: Environment): Installed[] {
   if (!llamaBinary(env)) return [];
-  return ggufFiles(env).map(item => ({ runtime: "llamacpp" as const, model: item.id, label: item.id }));
+  return ggufFiles(env).map(item => {
+    if (!item.quant || !item.context) return { runtime: "llamacpp" as const, model: item.id, label: item.id };
+    const name = item.id === glimmerRepo ? "Muse Glimmer 1.5 30B Uncensored" : item.id.split("/").at(-1)!.replace(/-GGUF$/i, "");
+    return { runtime: "llamacpp" as const, model: item.id, label: name + " · " + item.quant, context: item.context };
+  });
 }
 
 /** MLX runs on Apple silicon. mlx_lm.server loads the model a request names from the Hugging Face cache. */
@@ -198,18 +219,28 @@ async function runningModels(env: Environment, runtime: "vllm" | "jan"): Promise
 export type LocalConnection = { routes: Route[]; runtimes: LocalRuntime[] };
 
 export function routeOf(item: Installed): Route {
-  const known = catalogEntry(item.label) ?? catalogEntry(item.model);
+  const managed = item.runtime === "llamacpp" && item.context !== undefined;
+  const known = managed ? undefined : catalogEntry(item.label) ?? catalogEntry(item.model);
   return {
     id: "local:" + item.runtime + ":" + item.model, provider: "local", model: item.model, modelId: item.model, url: urls[item.runtime],
     label: known && item.runtime !== "muse" ? known.name + " · " + item.model : item.label,
     description: (known ? known.bestFor + ". " : "") + "Runs on this computer with " + runtimeNames[item.runtime] + ". " +
-      (launchable.includes(item.runtime) ? "Martyn starts it when you send a message." : "Keep " + runtimeNames[item.runtime] + " running to use it."),
+      (launchable.includes(item.runtime) ? "Martyn starts it when you select it." : "Keep " + runtimeNames[item.runtime] + " running to use it."),
     ...(item.context !== undefined && { context: item.context }),
     inputPrice: 0, outputPrice: 0, features: ["tools"],
   };
 }
 
 export class LocalModels {
+  tuning: GlimmerTuning | undefined;
+  private servingWeights: string | undefined;
+  get startingModel() { return this.starting.size > 0; }
+  async releaseIdleMuse() {
+    if (!this.started.has("muse") || this.startingModel) return false;
+    this.warmSession = undefined;
+    await this.replace("muse");
+    return true;
+  }
   private readonly env: Environment;
   private routes: Route[] = [];
   /** The model each runtime is starting. A request for another model on the same runtime waits, then switches. */
@@ -217,6 +248,8 @@ export class LocalModels {
   /** Runtimes Martyn started, which it stops when it quits so a 20 GB model doesn't stay in memory. */
   private readonly started = new Map<LocalRuntime, ChildProcess>();
   constructor(env: Partial<Environment> = {}) { this.env = { ...defaults(), ...env }; }
+
+  hasLlamaServer() { return !!llamaBinary(this.env); }
 
   /** Finds the models installed on this computer. */
   async detect(): Promise<LocalConnection> {
@@ -231,7 +264,40 @@ export class LocalModels {
     return { routes: this.routes, runtimes };
   }
 
-  route(id: string) { return this.routes.find(route => route.id === id); }
+  // The standalone Muse server has one slot and doesn't evict idle sessions. Hold the
+  // slot through the stream, but never while waiting for approvals or running tools.
+  private readonly museSlot = semaphore(1);
+  private warmSession: string | undefined;
+  private withMuseSession<T>(session: unknown, signal: AbortSignal | undefined, send: () => Promise<T>): Promise<T> {
+    return abortable(this.museSlot(async () => {
+      signal?.throwIfAborted();
+      if (this.warmSession && this.warmSession !== session) {
+        // Release only our previous inference cache. The chat transcript stays in Martyn.
+        const url = urls.muse + "/sessions/" + encodeURIComponent(this.warmSession);
+        const timeout = AbortSignal.timeout(3000);
+        const release = signal ? AbortSignal.any([signal, timeout]) : timeout;
+        // The last stream can finish just before Muse frees its sole transaction slot.
+        // Retry only the idempotent close on busy/capacity errors. Never replay the chat.
+        for (let attempt = 0; ; attempt++) {
+          const result = await this.env.fetch(url, { method: "DELETE", redirect: "error", signal: release });
+          if (result.ok || result.status === 404) break;
+          if (attempt >= 4 || (result.status !== 409 && result.status !== 429))
+            throw new Error("Muse could not release the previous conversation's cache (HTTP " + result.status + ").");
+          await result.body?.cancel();
+          await delay(30 * 2 ** attempt, undefined, { signal: release });
+        }
+        this.warmSession = undefined;
+      }
+      signal?.throwIfAborted();
+      this.warmSession = typeof session === "string" ? session : undefined;
+      return send();
+    }), signal);
+  }
+
+  route(id: string): Route | undefined {
+    const route = this.routes.find(route => route.id === id);
+    return route?.id === "local:muse:glimmer_1_5" ? { ...route, withSession: this.withMuseSession.bind(this) } : route;
+  }
   models(): Model[] { return this.routes.map(({ url: _url, model: _model, managed: _managed, ...model }) => model); }
 
   private async ready(runtime: LocalRuntime, model: string) {
@@ -261,6 +327,12 @@ export class LocalModels {
     if (runtime === "muse") {
       const install = museInstall(this.env);
       if (!install) throw new Error("Muse Inference is no longer installed. Refresh Local in Settings.");
+      this.servingWeights = model === "glimmer_1_5" ? this.tuning?.path : undefined;
+      if (this.servingWeights) {
+        return this.env.spawn(install.server, ["serve", "--host", "127.0.0.1", "--port", "8000", "--concurrency", "1",
+          "--prefix-cache-entries", "0", "--kv-storage", "q4_gs32_zpf16", "--context", "32768", "--model", this.servingWeights],
+          { ...(install.folder && { cwd: install.folder }), env: { ...env, HF_HUB_OFFLINE: "1" } });
+      }
       // The installer's launcher carries settings tuned for this computer's memory.
       if (install.launcher) return this.env.spawn(install.launcher, ["--server"], { env });
       return this.env.spawn(install.server, ["serve", "--host", "127.0.0.1", "--port", "8000", "--concurrency", "1", "--context", "32768"],
@@ -275,7 +347,8 @@ export class LocalModels {
       const server = llamaBinary(this.env), gguf = ggufFiles(this.env).find(item => item.id === model);
       if (!server || !gguf) throw new Error("This llama.cpp model is no longer installed. Refresh Local in Settings.");
       // --jinja applies the model's own chat template, which tool calls need. The alias names the model as Martyn does.
-      return this.env.spawn(server, ["-m", gguf.path, "--alias", model, "--host", "127.0.0.1", "--port", "8080", "--jinja"], { env });
+      return this.env.spawn(server, ["-m", gguf.path, "--alias", model, "--host", "127.0.0.1", "--port", "8080", "--jinja",
+        ...("context" in gguf ? ["--ctx-size", String(gguf.context), "--parallel", "1", "--offline", "--no-webui"] : [])], { env });
     }
     if (runtime === "mlx") {
       const server = mlxBinary(this.env);
@@ -290,6 +363,7 @@ export class LocalModels {
 
   /** Makes sure the model's runtime is serving, starting it if needed. Resolves once it answers. */
   async ensure(route: Route, signal?: AbortSignal, onStatus?: (text: string) => void) {
+    this.tuning?.interrupt();
     const runtime = route.id.split(":")[1] as LocalRuntime;
     if (!(runtime in urls)) throw new Error("Select an available local model.");
     for (;;) {
@@ -297,6 +371,8 @@ export class LocalModels {
       // Another model is starting on this runtime: let it finish, then check again and switch.
       if (job && job.model !== route.model) { await abortable(job.done.catch(() => undefined), signal); continue; }
       if (!job) {
+        if (runtime === "muse" && route.model === "glimmer_1_5" && this.started.has("muse") && this.servingWeights !== this.tuning?.path)
+          await this.releaseIdleMuse();
         try {
           if (await this.ready(runtime, route.model)) return;
         } catch (err) {
@@ -306,7 +382,13 @@ export class LocalModels {
         }
         // Someone else began a start while this one checked.
         if (this.starting.has(runtime)) continue;
-        const done = this.start(runtime, route.model).finally(() => { if (this.starting.get(runtime) === job) this.starting.delete(runtime); });
+        const done = this.start(runtime, route.model).catch(async err => {
+          // Fail over only while loading our own tuned model, before sending any request.
+          if (runtime !== "muse" || !this.servingWeights || this.servingWeights !== this.tuning?.path) throw err;
+          await this.replace("muse");
+          this.tuning.restore();
+          await this.start(runtime, route.model);
+        }).finally(() => { if (this.starting.get(runtime) === job) this.starting.delete(runtime); });
         job = { model: route.model, done };
         this.starting.set(runtime, job);
       }
@@ -389,10 +471,11 @@ export class LocalModels {
     // A Stop while a body is still arriving is a Stop, not a failed check.
     const stopped = () => { if (signal?.aborted) throw new Error("Stopped."); };
     try {
-      response = await this.env.fetch(route.url + "/chat/completions", {
+      const send = () => this.env.fetch(route.url + "/chat/completions", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: signal ? AbortSignal.any([signal, limit]) : limit,
         body: JSON.stringify({
           model: route.model, stream: false, max_tokens: 400, tool_choice: "auto",
+          ...effortFields(route, "default"),
           messages: [
             { role: "system", content: "You are being checked by Martyn. Use the tool you are given when asked." },
             { role: "user", content: "Call the report_status tool with status set to \"ready\". Don't answer in text." },
@@ -403,6 +486,7 @@ export class LocalModels {
           } }],
         }),
       });
+      response = await (route.withSession ? route.withSession(undefined, signal, send) : send());
     } catch {
       stopped();
       return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded),
@@ -445,9 +529,14 @@ export function localSystem(home = homedir()): LocalSystem {
   return { memoryGB: totalmem() / 2 ** 30, freeDiskGB, platform: process.platform, arch: process.arch, cuda };
 }
 
-/** Reasoning effort in the form each runtime reads: llama.cpp and MLX pass it to the model's chat template. */
-export function effortFields(runtime: LocalRuntime, effort: LocalEffort): Record<string, unknown> | undefined {
-  if (effort === "default") return undefined;
+export const isGlimmer15 = (route: Route) =>
+  route.provider === "local" && catalogEntry(route.model)?.id === "muse-glimmer-1.5-30b";
+
+/** Glimmer 1.5 otherwise defaults to xhigh, even for greetings. Keep an explicit model default available. */
+export function effortFields(route: Route, effort: LocalEffort): Record<string, unknown> | undefined {
+  if (effort === "default" && isGlimmer15(route)) effort = "low";
+  if (effort === "default" || effort === "model") return undefined;
+  const runtime = route.id.split(":")[1];
   return runtime === "llamacpp" || runtime === "mlx" ? { chat_template_kwargs: { reasoning_effort: effort } } : { reasoning_effort: effort };
 }
 

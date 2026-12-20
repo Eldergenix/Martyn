@@ -1,0 +1,91 @@
+.nw .agentsView {
+  width: min(760px, 100vw - 40px); height: min(630px, 100dvh - 52px); max-height: none; overflow: hidden;
+  margin: auto; padding: 0; background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--float);
+  font: 400 13px/1.45 "Inter Variable", -apple-system, sans-serif; overflow-wrap: anywhere;
+}
+.nw .agentsView[open] { display: flex; flex-direction: column; }
+.nw .agentsView::backdrop { background: #0005; }
+.nw .agentsView :is(.avHeader,.avFooter,.avRow) { display: flex; min-width: 0; align-items: center; gap: 9px; }
+.nw .agentsView :is(.avHeader,.avFooter) { padding: 13px 20px; justify-content: space-between; }
+.nw .agentsView .avHeader { border-bottom: 1px solid var(--line); }
+.nw .agentsView .avFooter { border-top: 1px solid var(--line); }
+.nw .agentsView .avFooter [role=alert] { color: var(--danger); user-select: text; max-height: 78px; overflow: auto; }
+.nw .agentsView h2 { font-size: 16px; letter-spacing: -.025em; font-weight: 570; }
+.nw .agentsView :is(.avBody,.avResults,.avPane) { flex: 1; min-height: 0; min-width: 0; }
+.nw .agentsView :is(.avSplit,.avLibrary,.avBody) { display: flex; min-width: 0; min-height: 0; overflow: hidden; }
+.nw .agentsView :is(.avSplit,.avLibrary) { width: 100%; }
+.nw .agentsView .avLibrary { flex-direction: column; }
+.nw .agentsView :is(.avList,.avPane,.avResults,.avTools) { overflow: auto; overscroll-behavior: contain; }
+.nw .agentsView .avList { padding: 12px; flex: 0 0 218px; border-inline-end: 1px solid var(--line); background: var(--hover); }
+.nw .agentsView .avList button {
+  display: flex; width: 100%; min-height: 39px; margin-bottom: 3px; padding: 8px 10px; gap: 10px;
+  justify-content: flex-start; border-radius: 10px; font-weight: 460; text-align: start;
+}
+.nw .agentsView .avList button[aria-pressed=true] { background: var(--surface); box-shadow: var(--shadow); font-weight: 550; }
+.nw .agentsView .avList svg { color: var(--muted); }
+.nw .agentsView .avList svg:last-child { margin-inline-start: auto; color: var(--accent); }
+.nw .agentsView .avList span { min-width: 0; }
+.nw .agentsView .avList :is(bdi,small) { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.nw .agentsView .avList small { margin-top: 4px; font-size: 11.5px; font-weight: 420; }
+.nw .agentsView .avPane { padding: 21px 24px; }
+.nw .agentsView :is(.avPane,.avTools) > * + *, .nw .agentsView section > * + *, .nw .agentsView details.avFold > * + * { margin-block-start: 9px; }
+.nw .agentsView .avPane > section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.nw .agentsView .avPane > h2 + p { margin-top: 4px; }
+.nw .agentsView .avRow { flex-wrap: wrap; }
+.nw .agentsView :is(.avRow,.avField) > * { min-width: 0; }
+.nw .agentsView .avRow > bdi { flex: 1; user-select: text; }
+.nw .agentsView p > svg { width: 14px; height: 14px; }
+.nw .agentsView :is(p,small) { font-size: 12.5px; line-height: 1.5; color: color-mix(in srgb, var(--fg) 68%, transparent); }
+.nw .agentsView p[role=alert] { color: var(--danger); }
+.nw .agentsView .avField { display: grid; gap: 6px; font-weight: 500; }
+.nw .agentsView :is(input[type=time],input[type=text],input[type=search],textarea) {
+  padding: 7px 10px; border-radius: 9px; background: var(--hover); border: 1px solid var(--stroke); font-weight: 400;
+}
+.nw .agentsView textarea { display: block; width: 100%; resize: vertical; max-height: 30vh; }
+.nw .agentsView :is(input[type=text],.avHook textarea) { font: 12px/1.5 ui-monospace, monospace; }
+.nw .agentsView input[type=checkbox] { width: 15px; height: 15px; flex: none; accent-color: var(--accent); }
+.nw .agentsView :is(input,textarea,select,summary,pre):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nw .agentsView .avHook .avRow { flex-wrap: nowrap; }
+.nw .agentsView .avHook .avRow > :not(button) { flex: 1; }
+.nw .agentsView .avHook textarea { margin-top: 6px; }
+.nw .agentsView summary { cursor: pointer; padding-block: 4px; }
+.nw .agentsView .avFold > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+.nw .agentsView .avFold > summary::after {
+  content: ""; width: 6px; height: 6px; margin-inline: 3px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); flex: none;
+}
+.nw .agentsView .avFold[open] > summary::after { transform: rotate(225deg); }
+.nw .agentsView .avFold > summary small { margin-inline-start: auto; max-width: 55%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nw .agentsView .avTools { padding: 16px 22px 12px; max-height: 58%; border-bottom: 1px solid var(--line); }
+.nw .agentsView .avTools input { min-width: 140px; }
+.nw .agentsView .avResults { padding: 0 22px 15px; }
+.nw .agentsView .avResults section { padding: 12px 0; }
+.nw .agentsView .avResults section + section { border-top: 1px solid var(--line); }
+.nw .agentsView .avResults p { margin-top: 3px; user-select: text; }
+.nw .agentsView .avTitle { text-align: start; justify-content: start; white-space: normal; padding: 3px 4px; margin-inline-start: -4px; font-weight: 560; }
+.nw .agentsView .avTitle::after { content:""; border: 4px solid transparent; border-inline-start-color: var(--muted); flex: none; }
+.nw .agentsView .avTitle[aria-expanded=true]::after { transform: rotate(90deg); }
+.nw .agentsView .avLive { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+.nw .agentsView :is(.avText,.avTask,.avSelectable) { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.nw .agentsView .avText {
+  max-height: min(290px, 36vh); overflow: auto; background: var(--hover); border-radius: 9px;
+  padding: 10px 12px; font: 12px/1.55 ui-monospace, monospace;
+}
+.nw .agentsView .avTask { max-height: 110px; overflow: auto; }
+.nw .agentsView .avEmpty { display: grid; justify-items: center; gap: 10px; margin: auto; text-align: center; padding: 28px; }
+.nw .agentsView .avEmpty > svg { width: 24px; height: 24px; color: var(--muted); }
+@media (max-width: 670px) {
+  .nw .agentsView .avHeader { flex-wrap: wrap; }
+  .nw .agentsView .segments { overflow-x: auto; max-width: 100%; }
+  .nw .agentsView .avHeader .segments { order: 1; width: 100%; }
+  .nw .agentsView .avSplit { flex-direction: column; }
+  .nw .agentsView .avList { flex: 0 0 auto; display: flex; flex-wrap: nowrap; border: none; }
+  .nw .agentsView .avList button { width: auto; flex: none; max-width: 180px; margin: 0; }
+  .nw .agentsView :is(.avPane,.avTools,.avResults) { padding-inline: 14px; }
+}
+
+.nw .avNight :is(select,input) { max-width: 100%; }
+.nw .avNight .avRow > svg { width: 17px; height: 17px; }
+.nw .avNight [role=alert] { user-select: text; }
+.nw .avNight details > * + * { margin-top: 5px; }

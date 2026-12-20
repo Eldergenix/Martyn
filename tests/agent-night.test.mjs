@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { build } from "esbuild";
+
+const bundle = await build({ entryPoints: ["source/electron-main/nullwright/agentQueue.ts"],
+  platform: "node", bundle: true, format: "esm", write: false });
+const { NightQueue } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+
+test("a missed night runs once, survives restart with the same journal ID, and cancellation crosses processes", async t => {
+  const home = await mkdtemp(join(tmpdir(), "martyn-queue-"));
+  const ui = new NightQueue(home);
+  let service = new NightQueue(home);
+  t.after(async () => { ui.close(); service.close(); await rm(home, { recursive: true, force: true }); });
+  const thread = randomUUID(), plan = { task: "Update sample", model: "original", time: "02:30" };
+  const spec = { thread, plan };
+  ui.set(spec, false, +new Date(2026, 0, 1, 0));
+  assert.equal(service.claim(+new Date(2026, 0, 1, 2, 29)), undefined);
+  const wake = +new Date(2026, 0, 4, 11);
+  const picked = service.claim(wake);
+  assert.equal(ui.status(thread).schedule.next, +new Date(2026, 0, 5, 2, 30));
+  assert.throws(() => ui.set(spec, true), /already has/);
+  assert.throws(() => ui.forget(thread), /Cancel/);
+  service.close();
+  service = new NightQueue(home);
+  service.recover();
+  const resumed = service.claim(wake);
+  assert.equal(resumed.id, picked.id);
+  assert.equal(resumed.attempts, 2);
+  ui.cancel(randomUUID(), resumed.id);
+  assert.equal(service.cancelled(resumed.id), false);
+  ui.cancel(thread, resumed.id);
+  assert.equal(service.cancelled(resumed.id), true);
+  service.recover();
+  assert.equal(service.claim(wake), undefined);
+  assert.equal(ui.status(thread).jobs[0].status, "cancelled");
+  ui.resume(thread, resumed.id, { id: "alternate" });
+  const switched = service.claim(wake);
+  assert.equal(switched.id, resumed.id);
+  assert.equal(switched.route.id, "alternate");
+  assert.equal(ui.status(thread).schedule.model, "original");
+  assert.equal(service.cancelled(resumed.id), false);
+  service.finish(resumed.id, "completed", "Done");
+  assert.throws(() => ui.resume(thread, resumed.id), /no longer/);
+  ui.forget(thread, true);
+  assert.equal(ui.status(thread).jobs.length, 1);
+  ui.forget(thread);
+  assert.equal(service.claim(+new Date(2026, 0, 6, 11)), undefined);
+  assert.equal(ui.status(thread).jobs.length, 0);
+});

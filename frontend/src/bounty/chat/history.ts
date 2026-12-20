@@ -8,6 +8,9 @@ import { contextLimit, type SourceExcerpt, type ChatLine, type Provider, type Pu
 export type Project = { id: string; name: string; notes: string };
 export type Permission = "Manual" | "Accept edits" | "Plan";
 export type Turn = {
+  learnable?: boolean;
+  learning?: string[];
+  agent?: import("../../../../source/shared/agentRun").AgentOptions;
   costs?: import("../../../../source/shared/sessionCost").CostEntry[];
   inherited?: boolean;
   swarm?: SwarmReport;
@@ -28,6 +31,7 @@ export type Thread = {
   modelId: string; turns: Turn[]; permission?: Permission;
   unread?: "reply" | "manual" | false;
   parentId?: string;
+  agentParent?: { thread: string; run: string };
   pr?: PullRequest | null;
   fullActivity?: boolean;
   /** Clean Slate: replies get no project memory, only this chat's own messages. */
@@ -44,18 +48,22 @@ export function forkThread(source: Thread): Thread {
     id: crypto.randomUUID(), title: ("Fork of " + source.title).slice(0, 96),
     parentId: source.id, projectId: source.projectId, modelId: source.modelId,
     permission: source.permission ?? "Manual", updated: Date.now(), archived: false, pinned: false,
-    turns: source.turns.map(turn => ({ ...turn, id: crypto.randomUUID(), inherited: true })),
+    cleanSlate: source.cleanSlate ?? false,
+    turns: source.turns.map(turn => ({ ...turn, id: crypto.randomUUID(), inherited: true, learnable: false })),
   };
 }
 
-export function transcript(thread: Pick<Thread, "turns">, prompt: string): ChatLine[] {
+export function transcript(thread: Pick<Thread, "turns">, prompt: string, includeLocal = false): ChatLine[] {
   const messages: ChatLine[] = [{ role: "user", content: prompt }];
   let length = prompt.length;
   for (const turn of thread.turns.slice().reverse()) {
     if (!turn.response || turn.status === "failed" || turn.status === "stopped" || turn.status === "pending") continue;
+    // Local recall can be quoted in the answer. Keep the entire exchange out of other providers and tool calls.
+    if (turn.learning?.length && !includeLocal) continue;
     length += turn.prompt.length + turn.response.length;
     if (messages.length >= 59 || length > contextLimit) break;
-    messages.unshift({ role: "user", content: turn.prompt }, { role: "assistant", content: turn.response });
+    const flags = turn.learning?.length ? { localOnly: true as const } : {};
+    messages.unshift({ role: "user", content: turn.prompt, ...flags }, { role: "assistant", content: turn.response, ...flags });
   }
   return messages;
 }

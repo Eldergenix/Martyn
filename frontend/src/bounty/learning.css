@@ -1,0 +1,34 @@
+.nw .learningSettings { padding-bottom: 14px; }
+.nw .learningSettings :is(p, summary), .nw .learningFeedback p {
+  overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; margin-top: 4px; user-select: text;
+}
+.nw .learningSettings .row { padding-block: 10px; }
+.nw .learningStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 2px 0 8px; }
+.nw .learningStats span {
+  padding: 9px 10px; border-radius: 10px; background: var(--hover); color: var(--muted);
+  font-size: 12px; overflow-wrap: anywhere;
+}
+.nw .learningStats b { display: block; font-size: 17px; font-weight: 550; color: var(--fg); font-variant-numeric: tabular-nums; }
+.nw .learningSettings summary { cursor: pointer; color: var(--muted); }
+.nw .learningSettings details { padding: 0 0 4px; }
+.nw .learningSection { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.nw .learningMetrics {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 10px;
+  color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.nw .learningMetrics strong { color: var(--fg); }
+.nw .learningButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nw :is(p, textarea) + .learningButtons { margin-top: 8px; }
+.nw .learningButtons small { margin-inline-start: 4px; }
+.nw .learningFeedback { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 6px 0 14px; }
+.nw .learningFeedback textarea {
+  display: block; width: 100%; color: var(--fg); resize: vertical; margin-top: 8px;
+  padding: 8px 10px; font-size: 13px; line-height: 1.45; background: var(--hover); border: 1px solid var(--line); border-radius: 8px;
+}
+.nw .learningFeedback textarea:focus-visible { outline: 2px solid var(--accent); }
+/* Keep local source attribution visible when the remaining reply actions fade out. */
+.nw .chatAnswer:not(:hover,:focus-within) .replyActions > .learningSources:not(:first-child) { opacity: 1; }
+.nw .replyActions :is(.learningSources, .learningToggle)[aria-expanded=true] svg { transform: none; }
+@media (max-width: 760px) {
+  .nw .learningStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

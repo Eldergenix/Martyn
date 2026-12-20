@@ -105,6 +105,24 @@ test("picking Glimmer starts it with the installer's launcher, waits for it to l
   assert.equal(server.state.child.exitCode, 0);
 });
 
+test("native Glimmer uses the selected weights and restores the original launcher after rollback", async t => {
+  const { root, launcher } = await home(t);
+  const server = museServer({ loading: 0 });
+  const local = new LocalModels({ home: root, env: { PATH: "" }, fetch: server.fetch, spawn: server.spawn, run: async () => "[]" });
+  const path = join(root, "learned.pte");
+  local.tuning = { path, interrupt() {} };
+  await local.detect();
+  const route = local.route("local:muse:glimmer_1_5");
+  await local.ensure(route);
+  assert.equal(basename(server.state.spawned[0][0]), "muse-inference");
+  assert.deepEqual(server.state.spawned[0].slice(-2), ["--model", path]);
+  server.state.child.once("exit", () => { server.state.running = false; });
+  local.tuning.path = undefined;
+  await local.ensure(route);
+  assert.deepEqual(server.state.spawned[1], [launcher, "--server"]);
+  local.stopStarted();
+});
+
 test("a server the user started is waited for, not launched again", async t => {
   const { root } = await home(t);
   const server = museServer({ loading: 2, running: true });
@@ -164,6 +182,199 @@ test("a chat on a local model starts it and sends the conversation to it without
   assert.equal(JSON.parse(sent.body).model, "glimmer_1_5");
   assert.deepEqual(activity.map(e => e.op === "add" ? e.item.title + " " + e.item.target : e.patch.status), ["Starting Muse Glimmer 1.5 (30B)", "done"]);
   localModels.stopStarted();
+});
+
+async function glimmerChat(t, answer, gate = {}, devKeys = {}) {
+  const { root } = await home(t);
+  const server = museServer({ loading: 0, running: true });
+  const localModels = new LocalModels({ home: root, env: { PATH: "" }, fetch: server.fetch, run: async () => "[]" });
+  await localModels.detect();
+  const store = new Providers(root, { isEncryptionAvailable: () => false }, devKeys, undefined, { localModels, ...gate });
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "http://127.0.0.1:8000/v1/chat/completions");
+    sent.push(JSON.parse(options.body));
+    return answer(sent.length);
+  });
+  const ask = (thread, write, activity) => store.chat(crypto.randomUUID(), "local:muse:glimmer_1_5",
+    [{ role: "user", content: "Read sample.txt" }], "My notes", undefined, write, undefined, undefined,
+    "thread-" + thread, "Manual", thread, activity);
+  return { store, ask, sent, runtime: server.state };
+}
+
+test("Glimmer keeps recalled evidence and previous local answers outside the tool loop", async t => {
+  const { store, sent } = await glimmerChat(t, n => Response.json({ choices: [{ message: {
+    content: n === 1 ? "<load_tools/>" : "Ready",
+  } }] }), {
+    localTools: async () => ({
+      tools: [{ name: "read_file", description: "Read a file", parameters: { type: "object" } }],
+      instruction: "Folder rules.", timeoutMs: () => 1000, close: async () => {}, call: async () => "Sample",
+    }),
+  });
+  const thread = crypto.randomUUID();
+  const messages = [{ role: "user", content: "Old", localOnly: true }, { role: "assistant", content: "Private exchange", localOnly: true },
+    { role: "user", content: "Read sample.txt" }];
+  const memory = { enabled: true, recall: () => ({ label: "Source", evidence: "Local fact" }), used: () => assert.fail("tool reply") };
+  await store.chat(crypto.randomUUID(), "local:muse:glimmer_1_5", messages, "", undefined, undefined, undefined, undefined,
+    "thread-" + thread, "Manual", thread, () => {}, { memory, used: () => assert.fail("tool reply") });
+  assert.match(JSON.stringify(sent[0].messages), /Local fact/);
+  assert.match(JSON.stringify(sent[0].messages), /Private exchange/);
+  assert.ok(sent.length > 1 && sent[1].tools);
+  assert.doesNotMatch(JSON.stringify(sent.slice(1)), /Local fact|Private exchange/);
+});
+
+test("Glimmer streams only answer text and reuses a Muse session only within one chat and privacy mode", async t => {
+  const events = [{ reasoning_content: "internal" }, { content: "Good " }, { content: "morning" }];
+  const { store, ask, sent } = await glimmerChat(t, () => new Response(
+    events.map(delta => "data: " + JSON.stringify({ choices: [{ delta }] }) + "\n\n").join("") + "data: [DONE]\n\n",
+    { headers: { "content-type": "text/event-stream" } }));
+  const thread = crypto.randomUUID(), text = [];
+  assert.equal(await ask(thread, delta => text.push(delta)), "Good morning");
+  assert.deepEqual(text, ["Good ", "morning"]);
+  assert.equal(sent[0].stream, true);
+  assert.equal(sent[0].reasoning_effort, "low");
+  assert.ok(sent[0].session_id);
+  await store.chatSettings.set({ localEffort: "high" });
+  await ask(thread, () => {});
+  assert.equal(sent[1].session_id, sent[0].session_id);
+  assert.equal(sent[1].reasoning_effort, "high");
+  await store.chatSettings.set({ localEffort: "model" });
+  await ask(crypto.randomUUID(), () => {});
+  assert.notEqual(sent[2].session_id, sent[0].session_id);
+  assert.ok(!("reasoning_effort" in sent[2]));
+  await store.chatSettings.set({ privateMode: true });
+  await ask(thread, () => {});
+  assert.notEqual(sent[3].session_id, sent[0].session_id);
+});
+
+test("a rapid Muse chat switch retries only the busy cache release", async t => {
+  const { root } = await home(t);
+  const server = museServer({ running: true, loading: 0 });
+  const attempts = [];
+  const local = new LocalModels({ home: root, env: { PATH: "" }, run: async () => "[]", fetch: async (url, options) => {
+    if (options?.method !== "DELETE") return server.fetch(url, options);
+    attempts.push(url);
+    return new Response(null, { status: [429, 409, 200, 403][attempts.length - 1] });
+  } });
+  await local.detect();
+  const route = local.route("local:muse:glimmer_1_5");
+  const sent = [];
+  const ask = id => route.withSession(id, undefined, async () => sent.push(id));
+  await ask("first");
+  await ask("second");
+  await assert.rejects(ask("third"), /HTTP 403/);
+  assert.deepEqual(sent, ["first", "second"]);
+  assert.deepEqual(attempts.map(url => url.split("/").pop()), ["first", "first", "first", "second"]);
+});
+
+test("a single-slot Muse server keeps follow-ups warm and releases the previous cache before switching chats", async t => {
+  let endFirst, started;
+  const firstRequest = new Promise(resolve => { started = resolve; });
+  const release = new Promise(resolve => { endFirst = resolve; });
+  const released = () => runtime.requests.filter(r => r.method === "DELETE").map(r => r.url);
+  const { store, ask, sent, runtime } = await glimmerChat(t, async n => {
+    if (n === 1) { started(); await release; }
+    return Response.json({ choices: [{ message: { content: "Ready" } }] });
+  });
+  const a = crypto.randomUUID(), b = crypto.randomUUID();
+  const first = ask(a);
+  await firstRequest;
+  const follow = ask(a), other = ask(b);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sent.length, 1);
+  assert.deepEqual(released(), []);
+  endFirst();
+  await Promise.all([first, follow, other]);
+  const url = session => "http://127.0.0.1:8000/v1/sessions/" + session;
+  assert.deepEqual(released(), [url(sent[0].session_id)]);
+  await store.proofread("local:muse:glimmer_1_5", "Example text");
+  assert.deepEqual(released(), [url(sent[0].session_id), url(sent[2].session_id)]);
+  assert.equal(sent[3].session_id, undefined);
+});
+
+test("Glimmer can answer without the full catalog and must get approval for the expanded request before using tools", async t => {
+  const previews = [], calls = [];
+  const answer = message => Response.json({ choices: [{ message }] });
+  const tool = name => answer({ tool_calls: [{ id: "one", function: { name, arguments: "{}" } }] });
+  const { ask, store, sent } = await glimmerChat(t, n => {
+    if (n === 1) return answer({ content: "Hello" });
+    if (n === 2 || n === 3) return tool("load_tools");
+    if (n === 4) return tool("read_file");
+    return answer({ content: "Complete" });
+  }, {
+    previewRequest: async preview => { previews.push(preview); return previews.length !== 3; },
+    localTools: async () => ({
+      tools: ["read_file", "bash"].map(name => ({ name, description: name, parameters: { type: "object" } })),
+      instruction: "Folder rules.", timeoutMs: () => 1000, close: async () => {},
+      call: async name => { calls.push(name); return "Sample"; },
+    }),
+  });
+  await store.chatSettings.set({ privateMode: true, previewRequests: true });
+  const thread = crypto.randomUUID();
+  assert.equal(await ask(thread), "Hello");
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].tools.map(tool => tool.function.name), ["load_tools"]);
+  assert.match(sent[0].tools[0].function.description, /read_file/);
+  assert.doesNotMatch(sent[0].tools[0].function.description, /bash/);
+  assert.match(sent[0].messages[0].content, /My notes/);
+  await assert.rejects(ask(thread), /didn't send/);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(calls, []);
+  assert.equal(await ask(thread), "Complete");
+  assert.equal(sent[3].messages[0].content, previews[4].system);
+  assert.match(previews[4].system, /Folder rules/);
+  assert.ok(previews[4].tools.some(tool => tool.name === "read_file"));
+  assert.ok(!sent[3].tools.some(tool => tool.function.name === "bash"));
+  assert.deepEqual(calls, ["read_file"]);
+  assert.equal(sent[4].messages.at(-1).content, "Sample");
+});
+
+test("ordinary Muse replies do not wait for a configured remote tool service", async t => {
+  const { ask, sent } = await glimmerChat(t, () => Response.json({ choices: [{ message: { content: "Hello" } }] }),
+    {}, { notholy: "test-only" });
+  assert.equal(await ask(crypto.randomUUID(), undefined, () => {}), "Hello");
+  assert.equal(globalThis.fetch.mock.callCount(), 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].model, "glimmer_1_5");
+});
+
+test("Muse streams ordinary text with tools available and keeps a split tool request out of the chat", async t => {
+  const previews = [], shown = [], calls = [];
+  const stream = chunks => new Response(chunks.map((content, i) =>
+    "data: " + JSON.stringify({ choices: [{ delta: { content }, finish_reason: i === chunks.length - 1 ? "stop" : null }] }) +
+    "\n\n").join("") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  const { ask, store, sent } = await glimmerChat(t, n => {
+    if (n === 1) return stream(["<", "p>", "Hello</p>"]);
+    if (n === 2) return stream(["\n<lo", "ad_tools", "/>\n", "<atem:function_calls>", "<atem:invoke name=\"bash\">"]);
+    if (n === 3) return Response.json({ choices: [{ message: {
+      tool_calls: [{ id: "one", function: { name: "read_file", arguments: "{}" } }],
+    } }] });
+    return stream(["Done"]);
+  }, {
+    previewRequest: async preview => { previews.push(preview); return true; },
+    localTools: async () => ({
+      tools: [{ name: "read_file", description: "Read a file", parameters: { type: "object" } }],
+      instruction: "Folder rules.", timeoutMs: () => 1000, close: async () => {},
+      call: async name => { calls.push(name); return "Sample"; },
+    }),
+  });
+  await store.chatSettings.set({ privateMode: true, previewRequests: true });
+  const thread = crypto.randomUUID();
+  const activity = event => {
+    if (event.op === "add" && event.item.type === "text") shown.push(event.item.text);
+    if (event.op === "append") shown.push(event.text);
+  };
+  assert.equal(await ask(thread, undefined, activity), "<p>Hello</p>");
+  assert.deepEqual(shown, ["<p>", "Hello</p>"]);
+  assert.equal(sent.length, 1);
+  assert.ok(!sent[0].tools && !sent[0].tool_choice);
+  assert.equal(await ask(thread, undefined, activity), "Done");
+  assert.deepEqual(shown, ["<p>", "Hello</p>", "Done"]);
+  assert.deepEqual(calls, ["read_file"]);
+  assert.equal(previews.length, 3);
+  assert.match(previews[2].system, /Folder rules/);
+  assert.equal(sent[2].messages[0].content, previews[2].system);
+  assert.equal(sent[3].messages.at(-1).content, "Sample");
 });
 
 test("a removed local model asks for a refresh instead of starting anything", async t => {

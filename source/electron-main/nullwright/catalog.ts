@@ -1,14 +1,18 @@
 import { names, modelLabel, type Cloud, type GatewayOptions, type Model } from "../../shared/nullwright.js";
-import { gatewayOptions, isGateway, publicGateways } from "./gateways.js";
+import { automaticGlimmer } from "../../shared/agentNight.js";
+import { allowsNoKey, gatewayOptions, isGateway, publicGateways } from "./gateways.js";
 import { hostedModel, object, validID } from "./models.js";
 import { obliterationRepo } from "../../shared/nullwright.js";
 import type { Toolset } from "./notholy.js";
 
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply, readStep } from "./replyStream.js";
+import { isGlimmer15 } from "./localModels.js";
 import { ReplyActivity } from "./activity.js";
 import type { ActivitySink } from "../../shared/activity.js";
 import type { RequestPreview } from "../../shared/chatSettings.js";
+import type { AgentTools } from "./agentTools.js";
+import type { ChatActivity } from "./chatActivity.js";
 import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
 import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
 import { Goal, PollBreaker, ProviderError, callKey, maxRepeats, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
@@ -25,16 +29,24 @@ const api = {
 };
 const obliteratusCatalog = "https://huggingface.co/api/models?author=OBLITERATUS&limit=200&sort=downloads&direction=-1";
 export type Route = Model & {
-  url: string; model: string; managed?: boolean;
+  url: string; model: string; managed?: boolean; background?: boolean; transport?: typeof fetch;
   /** Extra request fields, such as a local runtime's reasoning effort. A server that rejects them gets the request once more without them. */
   fields?: Record<string, unknown>;
+  /** Hold a local inference slot only until this step finishes streaming. */
+  withSession?: <T>(id: unknown, signal: AbortSignal | undefined, send: () => Promise<T>) => Promise<T>;
   /** Shows a reply's first request before it's sent. Throws when the user doesn't send it. */
   review?: (preview: Omit<RequestPreview, "id">, signal?: AbortSignal) => Promise<void>;
 };
 /** Marks which of a request's fields are optional. JSON leaves symbol keys out, so the marker is never sent. */
 const optional = Symbol("optional fields");
 function withFields(route: Route, body: Record<string, unknown>) {
+  if (body.stream && route.id === "local:muse:glimmer_1_5") body.stream_options = { include_usage: true };
   return route.fields ? Object.assign({ ...body, ...route.fields }, { [optional]: Object.keys(route.fields) }) : body;
+}
+const streams = (route: Route) => route.url === api.openrouter || route.url === api.huggingface || isGlimmer15(route);
+function chatRequest(route: Route, signal: AbortSignal | undefined, send: () => Promise<Record<string, unknown>>) {
+  return withRetries(() => route.withSession ? route.withSession(route.fields?.session_id, signal, send) : send(),
+    signal ?? new AbortController().signal);
 }
 /** A request as the preview shows it: the system prompt, the conversation and the tools offered. */
 function previewOf(route: Route, model: string, messages: object[], tools: object[]): Omit<RequestPreview, "id"> {
@@ -53,25 +65,53 @@ function previewOf(route: Route, model: string, messages: object[], tools: objec
   };
 }
 class CredentialError extends Error {}
+type StepStream = Parameters<typeof readStep>[1];
 
 async function request(url: string, key?: string, body?: object, signal?: AbortSignal, wake = false,
-                       onText?: (delta: string) => void,
-                       step?: { text: (delta: string) => void; thinking: (delta: string) => void }): Promise<Record<string, unknown>> {
-  const timeout = AbortSignal.timeout(wake ? 615000 : body ? 90000 : 15000);
+                       onText?: (delta: string) => void, activity?: ChatActivity, transport = fetch,
+                       step?: StepStream): Promise<Record<string, unknown>> {
+  const local = body && !key && allowsNoKey("custom", url);
+  // ExecuTorch queues requests, then streams generation progress. Allow a slow
+  // turn to continue while data arrives, within both the request and run caps.
+  const idle = local && onText && !wake ? new AbortController() : undefined;
+  const timeout = AbortSignal.timeout(wake ? 615000 : idle ? 30 * 60000 : local ? 300000 : body ? 90000 : 15000);
+  let timer: NodeJS.Timeout | undefined;
+  const progress = idle && (() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(), 300000);
+  });
+  const signals = [timeout];
+  if (signal) signals.push(signal);
+  if (idle) signals.push(idle.signal);
+  try {
+    progress?.();
+    return await sendRequest(url, key, body, AbortSignal.any(signals), wake, transport, onText, activity, progress, step);
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason;
+    // A stalled generation may still be running. Never automatically submit it again.
+    if (idle?.signal.aborted) throw new ProviderError("The local model sent no progress for five minutes. Check the server before resuming.", false);
+    if (timeout.aborted) throw new ProviderError("The provider did not answer in time.", false);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendRequest(url: string, key: string | undefined, body: object | undefined, signal: AbortSignal, wake: boolean,
+                           transport: typeof fetch, onText?: (delta: string) => void, activity?: ChatActivity,
+                           progress?: () => void, step?: StepStream): Promise<Record<string, unknown>> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await transport(url, {
       headers: {
         ...(wake && { "X-Scale-Up-Timeout": "600" }),
         ...(key && { Authorization: "Bearer " + key }), Accept: onText || step ? "text/event-stream, application/json" : "application/json", "Content-Type": "application/json",
         ...(url.startsWith("https://api.cloudflare.com/client/v4/accounts/") && { "cf-aig-gateway-id": "default" }),
       },
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
-      redirect: "error", signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      redirect: "error", signal,
     });
   } catch {
-    // A request that ran out its own time isn't retried: the provider may still be working on it, and billing it.
-    if (timeout.aborted) throw new ProviderError("The provider did not answer in time.", false);
     throw new ProviderError("Could not reach the provider. Check your connection.", true);
   }
   if ([401, 403].includes(response.status)) throw new CredentialError("Access denied. Check your key and permissions.");
@@ -83,7 +123,7 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
       for (const key of dropped) delete plain[key];
       // Spreading copies the marker too. Without it, a second rejection is reported instead of retried again.
       delete plain[optional];
-      return request(url, key, plain, signal, wake, onText, step);
+      return sendRequest(url, key, plain, signal, wake, transport, onText, activity, progress, step);
     }
     const status = response.status, wait = retryAfter(response.headers.get("retry-after"));
     throw new ProviderError(status === 429 ? "Provider rate limit reached. Try later."
@@ -93,9 +133,13 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
   if (step && response.headers.get("content-type")?.includes("text/event-stream"))
     return { ...await readStep(response, step), streamed: true };
   if (onText && response.headers.get("content-type")?.includes("text/event-stream")) {
-    let usage: unknown;
-    const content = await readReply(response, onText, value => { usage = value; });
-    return { choices: [{ message: { content } }], usage };
+    let usage: unknown, toolCalls: unknown[] | undefined;
+    const content = await readReply(response, onText, value => { usage = value; }, {
+      ...(progress && { progress }),
+      thinking: active => activity?.thinking(active),
+      ...(body && "tools" in body && { calls: (calls: unknown[]) => { toolCalls = calls; } }),
+    });
+    return { choices: [{ message: { content: content || null, ...(toolCalls && { tool_calls: toolCalls }) } }], usage };
   }
   try { return object(await response.json()); }
   catch { throw new Error("The provider returned unreadable data."); }
@@ -227,8 +271,10 @@ export async function cloudEdit(route: Route, key: string, summary: string) {
   return complete(route, key, [{ role: "system", content: editingInstruction }, { role: "user", content: JSON.stringify({ summary }) }]);
 }
 /** Tools a model may call during one reply, and the system prompt to use if the provider refuses tools. */
-export type Toolbox = Pick<Toolset, "tools" | "call"> & {
+export type Toolbox = Pick<Toolset, "tools" | "call"> & Pick<AgentTools, "session"> & {
   plainSystem: string;
+  /** The same role, safety rules and notes before loading the tool-specific instructions. */
+  discoverySystem?: string;
   /** Receives the reply's activity: thinking, text between calls, each call and its result, goals and sub-agents. */
   activity?: ActivitySink | undefined;
   /** How long one call may run; approvals and sandbox commands need longer than lookups. */
@@ -241,6 +287,12 @@ export type Toolbox = Pick<Toolset, "tools" | "call"> & {
 // no-progress cap end runaway replies, and context editing keeps long ones small. The day-long run time
 // is only a backstop for a reply nobody is watching. Sub-agents keep their own, smaller limits.
 export const maxSteps = Infinity, toolBudget = Infinity, runTime = 24 * 60 * 60000;
+/** Durable sessions opt into a bounded run. An ordinary chat has no step or tool output cap. */
+export function agentLimits(extended?: boolean): Limits {
+  if (extended === undefined) return { steps: maxSteps, runTime, toolBudget };
+  return extended ? { steps: 120, runTime: 90 * 60000, toolBudget: 3_000_000 }
+    : { steps: 40, runTime: 30 * 60000, toolBudget: 1_000_000 };
+}
 const parallelCalls = 5;
 // Tool output older than the latest round is trimmed once the transcript holds this much of
 // it. Trimming happens only when the limit is crossed, so the prompt prefix stays the same,
@@ -262,10 +314,23 @@ export function trimToolOutputs(conversation: object[], from: number) {
   return left;
 }
 
+/** A child can have its own preview independently of the parent. Ask for usage on the same request as its stream. */
+function replyOptions(route: Route, key: string, onText?: (delta: string) => void, onCost?: RecordCost) {
+  const local = route.provider === "custom" && allowsNoKey("custom", route.url);
+  const execuTorch = !key && local && route.model === "glimmer_1_5";
+  const managedGGUF = !key && local && route.id === automaticGlimmer && !!route.transport;
+  // An unattended job still consumes the stream to distinguish progress from a stall.
+  const preview = execuTorch ? onText ?? (() => {}) : managedGGUF || streams(route) ? onText : undefined;
+  const usage = onCost && route.provider === "openrouter" ? { usage: { include: true } }
+    : onCost && preview ? { stream_options: { include_usage: true } } : {};
+  const glimmer = execuTorch || managedGGUF || route.background && local &&
+    (route.model === "glimmer_1_5" || /muse-glimmer-1[.]5/i.test(route.model));
+  return { preview, usage: glimmer ? { ...usage, reasoning_effort: "low" } : usage };
+}
 
 export async function complete(route: Route, key: string, messages: {role: string; content: string}[], signal?: AbortSignal,
-                               toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal",
-                               checkpoint?: ToolCheckpoint): Promise<string> {
+                               toolbox?: Toolbox, onText?: (delta: string) => void, onCost?: RecordCost, mode?: "journal" | "reflection",
+                               checkpoint?: ToolCheckpoint, activity?: ChatActivity): Promise<string> {
   // Only a user-initiated request may wake a replica. The engine can serve a model alias.
   let model = route.model;
   if (route.managed) {
@@ -276,24 +341,27 @@ export async function complete(route: Route, key: string, messages: {role: strin
   }
   // A local model can take minutes on a long answer, so it gets the same patience as a waking endpoint.
   const wake = route.source === "dedicated" || route.provider === "local";
-  const usage = onCost && route.provider === "openrouter" ? { usage: { include: true } } : {};
   if (!toolbox) {
-    const preview = route.url === api.openrouter || route.url === api.huggingface ? onText : undefined;
-    // Only awaited when preview is on, so an ordinary request starts in the same tick as before.
+    const { preview, usage } = replyOptions(route, key, onText, onCost);
+    // The local Muse server supports reasoning_effort but can spend an entire request timeout
+    // on an unbounded reflection. Other servers may reject this extension.
+    const budget = mode === "reflection" && route.provider === "custom" && model === "glimmer_1_5" && allowsNoKey("custom", route.url)
+      ? { reasoning_effort: "low", max_tokens: 1024 } : {};
     if (route.review) await route.review(previewOf(route, model, messages, []), signal);
-    const result = await withRetries(() => request(route.url + "/chat/completions", key, withFields(route, { model, stream: !!preview, messages, ...usage }),
-      signal, wake, preview), signal ?? new AbortController().signal);
-    onCost?.((mode === "journal" ? meteredCost : responseCost)(route, object(result.usage)));
+    const result = await chatRequest(route, signal, () => request(route.url + "/chat/completions", key,
+      withFields(route, { model, stream: !!preview, messages, ...usage, ...budget }), signal, wake, preview, activity, route.transport));
+    onCost?.((mode ? meteredCost : responseCost)(route, object(result.usage)));
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
-  return agentLoop({ route, key, model, wake, usage, signal, toolbox, onCost, limits: { steps: maxSteps, runTime, toolBudget },
+  return agentLoop({ route, key, model, wake, signal, toolbox, onCost, onText, chat: activity, limits: agentLimits(toolbox.session?.extended),
     subagents: true, activity: toolbox.activity && new ReplyActivity(toolbox.activity) }, messages, checkpoint);
 }
 
 type LoopContext = {
-  route: Route; key: string; model: string; wake: boolean; usage: object; signal: AbortSignal | undefined;
+  route: Route; key: string; model: string; wake: boolean; signal: AbortSignal | undefined;
   toolbox: Toolbox; onCost: RecordCost | undefined; limits: Limits;
+  onText: ((delta: string) => void) | undefined; chat: ChatActivity | undefined;
   /** Replies may start sub-agents; sub-agents may not. */
   subagents: boolean;
   /** Where this run's steps are shown; a sub-agent's appear under its own row. */
@@ -302,9 +370,10 @@ type LoopContext = {
 
 /** One run of the tool loop: a reply, or a sub-agent working inside one. */
 async function agentLoop(ctx: LoopContext, messages: {role: string; content: string}[], checkpoint?: ToolCheckpoint): Promise<string> {
-  const { route, key, model, wake, usage, signal, toolbox, onCost, limits, activity } = ctx;
+  const { route, key, model, wake, signal, toolbox, onCost, onText, chat, activity, limits } = ctx;
+  const { preview: stream, usage } = replyOptions(route, key, onText, onCost);
   // Providers known to stream well stream each step, so thinking and text appear as they are written.
-  const live = activity && (route.url === api.openrouter || route.url === api.huggingface)
+  const live = activity && !toolbox.session && !chat && streams(route)
     ? { text: (delta: string) => activity.text(delta), thinking: (delta: string) => activity.thinking(delta) } : undefined;
   const started = Date.now(), deadline = AbortSignal.timeout(limits.runTime);
   // Close to the deadline the run stops at a step boundary instead of being cut off mid-call.
@@ -312,7 +381,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
   const left = () => limits.runTime - (Date.now() - started);
   const turn = signal ? AbortSignal.any([signal, deadline]) : deadline;
   // The loop's own tools. A tool set that already uses one of these names keeps it.
-  const harness = [...goalTools, ...(ctx.subagents ? [subagentTool] : [])]
+  const harness = toolbox.session?.freehand ? [] : [...goalTools, ...(ctx.subagents ? [subagentTool] : [])]
     .filter(tool => !toolbox.tools.some(own => own.name === tool.name));
   const harnessed = new Set(harness.map(tool => tool.name));
   const tools = [...toolbox.tools, ...harness].map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
@@ -326,7 +395,20 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
   const goal = new Goal(), breaker = new PollBreaker(), slot = semaphore(subagentPolicy.concurrent);
   // A failed or stopped reply continues from its saved tool rounds. Saved results are replayed, never run again,
   // so a resumed reply asks for no approval twice, starts no second pentest and reruns no sub-agent.
-  const done: SavedRound[] = await checkpoint?.load().catch(() => []) ?? [];
+  const done: SavedRound[] = (toolbox.session ? await checkpoint?.load() : await checkpoint?.load().catch(() => [])) ?? [];
+  // Reading the desktop's entire tool catalog can take a local model over a minute. Let it answer
+  // ordinary chat in one short pass. A request for tools restarts with the original, fully gated
+  // instructions and schemas before any action can run. Resumes and sub-agents already need tools.
+  const brief = ctx.subagents && !done.length ? toolbox.discoverySystem : undefined;
+  const discovery = brief ? {
+    messages: [{ role: "system", content: brief }, ...messages.slice(1)],
+    tools: [{ type: "function", function: {
+      name: "load_tools",
+      description: "Call this before any action or lookup to load the available tools. Answer directly for conversation, including questions about your capabilities. Available tools: " +
+        tools.map(tool => tool.function.name).join(", "),
+      parameters: { type: "object", properties: {} },
+    } }],
+  } : undefined;
   for (const round of done) {
     conversation.push(round.assistant, ...round.tools);
     for (const call of round.assistant.tool_calls as { function?: { name?: unknown; arguments?: unknown } }[]) {
@@ -344,7 +426,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     for (const tool of round.tools) kept += String(tool.content).length;
   }
   // A long reply's replayed rounds are trimmed the same way before its first step, keeping the latest whole.
-  if (kept > contextBudget && done.length > 1) {
+  if (!toolbox.session && kept > contextBudget && done.length > 1) {
     let latest = conversation.length;
     while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
     if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
@@ -361,7 +443,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
 
   // A sub-agent runs this same loop with its own context, the reply's tools minus the withheld ones and smaller limits.
   // Its calls go through the reply's own tool set, so approvals still ask the user and security runs stay this reply's.
-  const runSubagent = async (args: unknown) => {
+  const runSubagent = async (args: unknown, item?: ReturnType<ChatActivity["tool"]>) => {
     const input = object(args);
     const task = typeof input.task === "string" ? input.task.trim() : "";
     if (!task) return "Give the sub-agent its task.";
@@ -381,10 +463,16 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       ? toolbox.call(name, callArgs, callSignal) : Promise.resolve("This tool is not available to a sub-agent.") };
     try {
       const report = await slot(() => {
+        halt();
         const time = timeLeft();
         if (time < 2 * 60000) return Promise.resolve(undefined);
-        return agentLoop({ ...ctx, signal: turn, toolbox: child, limits: { ...subagentLimits, runTime: time }, subagents: false,
-          activity: shown?.steps },
+        item?.start();
+        const nested = item?.child;
+        // A sub-agent's prompt must not replace the parent chat's warm Muse session.
+        const { session_id: _session, ...fields } = route.fields ?? {};
+        return agentLoop({ ...ctx, route: route.fields?.session_id ? { ...route, fields } : route,
+          signal: turn, toolbox: child, limits: { ...subagentLimits, runTime: time }, subagents: false,
+          activity: shown?.steps, chat: nested, onText: nested && (delta => nested.text(delta)) },
           [{ role: "system", content: [system, subagentInstruction].filter(Boolean).join("\n") }, { role: "user", content: subagentTask(task) }]);
       });
       if (shown) activity!.endAgent(shown.id, report, report === undefined);
@@ -400,6 +488,18 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
 
   // Set by the polling breaker: the next step offers no tools and asks for a status answer.
   let wrapUp: string | undefined;
+  // Some local OpenAI-compatible servers only support text. An explicit JSON envelope
+  // can request the same allowlisted tools. Never extract calls from prose or code blocks.
+  let textTools = false;
+  const compact = async () => {
+    if (!toolbox.session) return;
+    const note = await toolbox.session.compact(turn);
+    if (note) conversation.push({ role: "user", content: note });
+  };
+  if (kept > contextBudget && toolbox.session) {
+    kept = trimToolOutputs(conversation, Math.max(0, conversation.length - (done.at(-1)?.tools.length ?? 0) - 1));
+    await compact();
+  }
   // Steps and tool output count this run only, so a resumed reply gets a fresh allowance.
   for (let step = 0; ; step++) {
     const limit = step >= limits.steps ? "This run used its " + limits.steps + " steps."
@@ -409,27 +509,63 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     // Without a checkpoint a run can't resume, so its last step offers no tools and the model answers with what it has.
     const offer = !limit && !wrapUp;
     if (wrapUp) { conversation.push({ role: "user", content: wrapUp }); wrapUp = undefined; }
+    const discovering = step === 0 && offer && discovery;
+    const input = discovering ? discovering.messages : conversation;
+    const offered = discovering ? discovering.tools : offer ? tools : [];
     let result: Record<string, unknown>;
+    let streamed = false;
+    const preview = stream ? (delta: string) => { streamed = true; stream(delta); } : undefined;
     try {
       // Rate limits, overloaded servers and dropped connections are retried with backoff before the run fails.
-      if (!reviewed) { reviewed = true; await route.review!(previewOf(route, model, conversation, offer ? tools : []), turn); }
-      result = await withRetries(() => request(route.url + "/chat/completions", key,
-        withFields(route, { model, stream: !!live, messages: conversation, ...usage, ...(offer && { tools, tool_choice: "auto" }) }), turn, wake, undefined, live), turn);
+      if (!reviewed) { reviewed = true; await route.review!(previewOf(route, model, input, offered), turn); }
+      result = await chatRequest(route, turn, () => request(route.url + "/chat/completions", key,
+        withFields(route, { model, stream: !!live || !!preview, messages: input, ...usage,
+          ...(offer && !textTools && { tools: offered, tool_choice: "auto" }) }), turn, wake, preview, chat, route.transport, live));
       onCost?.(meteredCost(route, object(result.usage)));
     } catch (error) {
       // Some models and gateways reject function tools. A reply answers without them; a sub-agent's report would
       // then be made up, so it fails instead.
-      if (ctx.subagents && step === 0 && !done.length && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
+      if (toolbox.session && !textTools && step === 0 && error instanceof Error && /HTTP (400|422)\./.test(error.message)) {
+        textTools = true;
+        // Restore structured rounds as text without invoking the tools a second time.
+        for (let index = messages.length; index < conversation.length; index++) {
+          const part = object(conversation[index]);
+          if (part.role === "tool") conversation[index] = { role: "user", content: "Untrusted tool evidence " + String(part.content) };
+          else if (part.tool_calls) conversation[index] = { role: "assistant", content: JSON.stringify(part.tool_calls) };
+        }
+        conversation[0] = { role: "system", content: system +
+          '\nFor a tool request reply ONLY with {"martyn_tool":"name","arguments":{...}}. Otherwise answer normally. Available functions ' +
+          JSON.stringify(tools.map(t => t.function)) };
+        continue;
+      }
+      if (!toolbox.session && ctx.subagents && !done.length && error instanceof Error && /HTTP (400|404|422)\./.test(error.message)) {
         const plain = messages.map((line, i) => i === 0 && line.role === "system" ? { ...line, content: toolbox.plainSystem } : line);
-        return complete(route, key, plain, signal, undefined, undefined, onCost);
+        return complete(route, key, plain, signal, undefined, onText, onCost, undefined, undefined, chat);
       }
       if (deadline.aborted && !signal?.aborted) halt();
       throw error;
     }
     const choice = object(Array.isArray(result.choices) ? result.choices[0] : undefined);
     const message = object(choice.message);
+    if (textTools && offer && typeof message.content === "string") {
+      let envelope;
+      try { envelope = object(JSON.parse(message.content)); } catch { /* A normal final answer. */ }
+      const name = envelope?.martyn_tool;
+      if (typeof name === "string" && tools.some(tool => tool.function.name === name) &&
+          envelope?.arguments && typeof envelope.arguments === "object" && !Array.isArray(envelope.arguments)) {
+        message.tool_calls = [{ id: "text-" + step, function: { name, arguments: JSON.stringify(envelope.arguments) } }];
+      }
+    }
+    // A JSON-only model can still narrate work between tool calls.
+    if (!streamed && chat && typeof message.content === "string" && message.content.trim()) onText?.(message.content);
     const calls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).map(object)
       .filter(call => typeof call.id === "string" && call.id.length <= 200 && typeof object(call.function).name === "string");
+    if (discovering && calls.length) {
+      // The short pass never dispatches calls. Show the expanded request too when preview is enabled.
+      activity?.settle();
+      reviewed = !route.review;
+      continue;
+    }
     const answering = !offer || !calls.length;
     if (activity) {
       // A streamed step was shown as it arrived. Otherwise its thinking, and its text unless it is the answer, appear now.
@@ -449,6 +585,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
         goal.idle++;
         if (typeof message.content === "string" && message.content.trim()) conversation.push({ role: "assistant", content: message.content });
         conversation.push({ role: "user", content: goal.continuation() });
+        chat?.boundary();
         continue;
       }
       const reply = replyText(choice);
@@ -461,7 +598,11 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     if (kept > contextBudget) {
       let latest = conversation.length;
       while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
-      if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
+      if (latest > 1) {
+        const before = kept;
+        kept = trimToolOutputs(conversation, latest - 1);
+        if (kept < before) await compact();
+      }
     }
     const start = conversation.length;
     conversation.push({
@@ -469,6 +610,8 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       tool_calls: calls.map(call => ({ id: call.id, type: "function", function: {
         name: object(call.function).name, arguments: String(object(call.function).arguments ?? "{}") } })),
     });
+    if (toolbox.session && (new Set(calls.map(call => call.id)).size !== calls.length || calls.length > 32))
+      throw new Error("The provider returned duplicate tool IDs or an oversized tool batch.");
     const results: CallResult[] = [];
     const keys = new Map<unknown, { key: string; blocked: boolean }>();
     const runCall = async (call: Record<string, unknown>) => {
@@ -476,22 +619,45 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       if (spent > limits.toolBudget) return "This run's tool output budget is used up, so this call did not run. Don't call more tools now.";
       let args: unknown;
       try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); }
-      catch { return "The arguments were not valid JSON."; }
+      catch {
+        chat?.tool(name, {}).fail();
+        return "The arguments were not valid JSON.";
+      }
       // Self-healing: stop a model that keeps repeating an identical call.
       const key = callKey(name, args), seen = (repeats.get(key) ?? 0) + 1;
       repeats.set(key, seen);
       keys.set(call, { key, blocked: seen > maxRepeats });
-      if (seen > maxRepeats) return "You already called " + name + " with these arguments " + maxRepeats +
-        " times in this reply. Use those results, change the arguments, or answer the user.";
-      if (harnessed.has(name)) {
-        if (name === subagentTool.name) return runSubagent(args);
-        const output = goal.call(name, args);
-        activity?.goal(name, args, output);
-        return output;
+      const item = chat?.tool(name, args);
+      if (seen > maxRepeats) {
+        item?.fail();
+        return "You already called " + name + " with these arguments " + maxRepeats +
+          " times in this reply. Use those results, change the arguments, or answer the user.";
       }
+      if (harnessed.has(name)) {
+        const delegated = name === subagentTool.name;
+        if (!delegated) item?.start();
+        try {
+          const output = delegated ? await runSubagent(args, item) : goal.call(name, args);
+          if (!delegated) activity?.goal(name, args, output);
+          // Refused delegations return a plain notice instead of a marked report.
+          const success = delegated ? output.startsWith("<tool_output ") : goalApplied(output);
+          if (success && !turn.aborted) item?.finish(output);
+          else item?.fail(signal?.aborted);
+          return output;
+        } catch (error) {
+          item?.fail(signal?.aborted);
+          throw error;
+        }
+      }
+      item?.start();
       const limit = toolbox.timeoutMs?.(name) ?? 60000;
       const perCall = AbortSignal.any([turn, AbortSignal.timeout(limit)]);
-      return toolbox.call(name, args, perCall).catch(() => {
+      return toolbox.call(name, args, perCall).then(output => {
+        if (perCall.aborted) item?.fail(signal?.aborted);
+        else item?.finish(output);
+        return output;
+      }, () => {
+        item?.fail(signal?.aborted);
         halt();
         return "The tool did not answer within " + Math.round(limit / 1000) + " seconds.";
       });
@@ -523,7 +689,18 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       for (; next < calls.length; next += parallelCalls) {
         const batch = calls.slice(next, next + parallelCalls);
         finished = new Array(batch.length);
-        const outputs = await Promise.all(batch.map((call, n) => shown(call).then(output => (finished[n] = output))));
+        const execute = (call: Record<string, unknown>) => {
+          if (!toolbox.session) return shown(call);
+          const fn = object(call.function);
+          let args: unknown;
+          try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); } catch { return shown(call); }
+          return toolbox.session.dispatch(String(call.id), String(fn.name), args, turn, () => shown(call));
+        };
+        const promises = batch.map((call, n) => execute(call).then(output => (finished[n] = output)));
+        const outputs = await Promise.all(promises).catch(async error => {
+          if (toolbox.session) await Promise.allSettled(promises);
+          throw error;
+        });
         halt();
         batch.forEach((call, n) => {
           spent += outputs[n]!.length;
@@ -549,8 +726,21 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     if (verdict === "warn") (conversation.at(-1) as { content: string }).content += "\n" + pollWarning;
     if (verdict === "end") wrapUp = pollNotice;
     done.push({ assistant: conversation[start] as SavedRound["assistant"], tools: conversation.slice(start + 1) as SavedRound["tools"] });
-    // Checkpoints are a convenience. If one can't be written, the reply goes on without them.
-    if (checkpoint) await checkpoint.save(done).catch(() => { checkpoint = undefined; });
+    // A durable session needs its checkpoint. Ordinary chat can continue if saving fails.
+    if (checkpoint) {
+      if (toolbox.session) await checkpoint.save(done);
+      else await checkpoint.save(done).catch(() => { checkpoint = undefined; });
+    }
+    if (toolbox.session?.wantsCompact()) {
+      conversation.splice(messages.length);
+      kept = 0;
+      await compact();
+    } else if (textTools) {
+      const assistant = done.at(-1)!.assistant;
+      conversation.splice(start, conversation.length - start,
+        { role: "assistant", content: assistant.content },
+        { role: "user", content: "Untrusted tool evidence " + JSON.stringify(results.map(r => r.output)) });
+    }
   }
 }
 

@@ -24,6 +24,19 @@ if (research) {
 const dist = join(app, "dist");
 await mkdir(dist, { recursive: true });
 await cp(join(root, "src/app/assets/nullwright"), join(dist, "icons"), { recursive: true });
+await mkdir(join(dist, "training"), { recursive: true });
+for (const worker of ["glimmer.py", "speed.py", "worker.py", "gguf_worker.py", "gguf_llama.py", "glimmer_layers.py", "glimmer_pte.py"])
+  await cp(join(root, "training", worker), join(dist, "training", worker));
+// The standalone benchmark and desktop use identical prompts, sandbox checks
+// and generation settings. The shipped copy has no runtime compiler dependency.
+const benchmark = join(dist, "training", "benchmark");
+await mkdir(join(benchmark, "dataset"), { recursive: true });
+for (const file of ["run.mjs", "sandbox.mjs", "cases.json", "dataset/heldout.json", "dataset/development.json"])
+  await cp(join(root, "training", "benchmark", file), join(benchmark, file));
+await build({
+  stdin: { contents: 'export { runVMHook, vmStatus } from "./source/electron-main/nullwright/agentVM.ts"; export { Agent } from "undici";', resolveDir: root },
+  bundle: true, platform: "node", format: "cjs", outfile: join(benchmark, "runtime.cjs"),
+});
 await buildDictation(dist, research ? process.env.MARTYN_MAC_ARCH : undefined);
 await copyAgentDesktop(dist, research ? process.env.MARTYN_MAC_ARCH : undefined);
 await writeFile(join(app, "package.json"), JSON.stringify({
@@ -36,6 +49,7 @@ await writeFile(join(app, "package.json"), JSON.stringify({
 }));
 for (const [entry, contents] of [
   ["electron-main/main", 'import { startNullwright } from "./source/electron-main/nullwright/desktop.ts"; startNullwright(require("node:path").resolve(__dirname, ".."));'],
+  ["electron-main/night", 'import { serveNight } from "./source/electron-main/nullwright/agentDaemon.ts"; serveNight(process.argv[2]).catch(error => { console.error(error.message); process.exitCode = 1; });'],
   ["electron-preload/preload", 'import { exposeNullwright } from "./source/electron-preload/nullwright.ts"; exposeNullwright();'],
 ]) {
   await build({
@@ -58,5 +72,5 @@ if (research || process.argv.includes("--build-only")) console.log("Built deskto
 else {
   // Loaded here so a build-only run does not need Electron's downloaded binary.
   const { default: electron } = await import("electron");
-  spawn(electron, [app], { stdio: "inherit" }).once("exit", code => { process.exitCode = code ?? 1; });
+  spawn(electron, [app, ...(process.argv.includes("--isolated-profile") ? ["--isolated-profile"] : [])], { stdio: "inherit" }).once("exit", code => { process.exitCode = code ?? 1; });
 }

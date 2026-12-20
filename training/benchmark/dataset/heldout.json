@@ -1,0 +1,110 @@
+[
+  {
+    "id": "fresh-patch-verdict",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def patch_verdict(jsonl):",
+    "prompt": "Read a string of complete Martyn AgentJournal JSONL events in order. Return (command, exit code) for the most recent pinned check on the current patch, or None if there is none. Every tool result carrying a patch, even an empty patch, invalidates all earlier checks. Unpinned checks and results without a patch leave the verdict alone.",
+    "tests": "import json\ndef journal(*items):\n    return ''.join(json.dumps(item) + '\\n' for item in items)\ndef check(c, code, pinned=True):\n    return {'type':'check','pinned':pinned,'check':{'command':c,'exitCode':code,'pinned':pinned,'output':'','truncated':False}}\nok = check('test',0)\nbad = check('lint',2)\nresult = {'type':'result','node':'solver','call_id':'c','elapsed':4,'truncated':False,'output':'done'}\nassert patch_verdict('') is None\nassert patch_verdict(journal(ok,check('preview',1,False),result)) == ('test',0)\nassert patch_verdict(journal(ok,dict(result,patch=''))) is None\nassert patch_verdict(journal(ok,dict(result,patch='+x'),check('preview',0,False))) is None\nassert patch_verdict(journal(ok,bad)) == ('lint',2)\nassert patch_verdict(journal(ok,dict(result,patch='updated'),bad,ok)) == ('test',0)",
+    "reference": "def patch_verdict(jsonl):\n    import json\n    verdict = None\n    for line in jsonl.splitlines():\n        e = json.loads(line)\n        if e['type'] == 'result' and 'patch' in e:\n            verdict = None\n        elif e['type'] == 'check' and e['pinned']:\n            v = e['check']\n            verdict = (v['command'], v['exitCode'])\n    return verdict"
+  },
+  {
+    "id": "fresh-excerpt-time",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def excerpt_time(jsonl, node):",
+    "prompt": "For a given node, audit a string of complete Martyn AgentJournal JSONL events. Match tool calls to their later results by call ID even if results arrive out of order. Return a dict mapping tool name to total elapsed milliseconds for calls where the arguments or the result were flagged as truncated. Count each qualifying call once, including zero-duration calls. Ignore calls without a result and results without a preceding call.",
+    "tests": "import json\ndef raw(*rows):\n    return ''.join(json.dumps(row) + '\\n' for row in rows)\ndef call(key,name,clip=False,node='A'):\n    return dict(type='tool',node=node,call_id=key,name=name,args='{}',truncated=clip)\ndef end(key,time,clip=False,node='A'):\n    return dict(type='result',node=node,call_id=key,elapsed=time,output='{}',truncated=clip)\nassert excerpt_time('', 'A') == {}\nassert excerpt_time(raw(call('q','read',True),end('missing',100,True)), 'A') == {}\npairs=raw(call('a','read',True),call('b','scan'),end('b',3,True),end('a',4))\nassert excerpt_time(pairs,'A') == {'scan':3,'read':4}\nassert excerpt_time(pairs,'B') == {}\nassert excerpt_time(pairs+raw(call('c','scan',True),end('c',1,True),call('d','read'),end('d',80)), 'A') == {'scan':4,'read':4}\nassert excerpt_time(raw(call('e','fmt',False,'B'),end('e',0,True,'B'),call('f','cat',True),end('f',8)), 'B') == {'fmt':0}",
+    "reference": "def excerpt_time(jsonl, node):\n    import json\n    pending, totals = {}, {}\n    for line in jsonl.splitlines():\n        e = json.loads(line)\n        if e.get('node') != node:\n            continue\n        if e['type'] == 'tool':\n            pending[e['call_id']] = e\n        elif e['type'] == 'result':\n            call = pending.pop(e['call_id'], None)\n            if call and (call['truncated'] or e['truncated']):\n                name = call['name']\n                totals[name] = totals.get(name, 0) + e['elapsed']\n    return totals"
+  },
+  {
+    "id": "fresh-round-resume",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def resume_depths(jsonl):",
+    "prompt": "Reconstruct checkpoint sizes from a string of complete Martyn AgentJournal JSONL events. Each saved round adds one to its node. A compact event whose data requests a reset clears the rounds for that node only. Other events, including ordinary compactions and completed steps, leave counts intact. Return a dict mapping each node with at least one remaining round to its count.",
+    "tests": "import json\ndef stream(*events):\n    return ''.join(json.dumps(e) + '\\n' for e in events)\na = {'type':'round','node':'a','round':{'assistant':{},'tools':[]}}\nb = dict(a,node='b')\nclear = {'type':'compact','node':'a','data':{'reset':True}}\ndone = {'type':'step','step':{'id':'a','role':'Writer','state':'done','model':'x'}}\nassert resume_depths('') == {}\nassert resume_depths(stream(clear,done)) == {}\nassert resume_depths(stream(a,b,a,done)) == {'a':2,'b':1}\nassert resume_depths(stream(a,b,a,clear)) == {'b':1}\nassert resume_depths(stream(a,dict(clear,data={}),dict(clear,data={'reset':False}))) == {'a':1}\nassert resume_depths(stream(a,clear,clear,b,a,b,done)) == {'a':1,'b':2}",
+    "reference": "def resume_depths(jsonl):\n    import json\n    sizes = {}\n    for line in jsonl.splitlines():\n        event = json.loads(line)\n        if event['type'] == 'round':\n            node = event['node']\n            sizes[node] = sizes.get(node, 0) + 1\n        elif event['type'] == 'compact' and (event.get('data') or {}).get('reset') is True:\n            sizes.pop(event['node'], None)\n    return sizes"
+  },
+  {
+    "id": "fresh-journal-tail",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def intact_tail(jsonl):",
+    "prompt": "Read a Martyn AgentJournal JSONL string after a crash. Process only LF-terminated lines, skip empty lines, and ignore any unterminated final fragment even if it parses. Each complete nonempty line is a JSON event. The first event must have a null parent and each later event must point to the previous event ID. Return (number of events, last event ID), using None as the ID for an empty journal. Return None instead of a tuple for a broken link.",
+    "tests": "import json\ndef entry(i,parent):\n    return json.dumps({'id':i,'parent':parent,'type':'memory','text':'note','at':15}) + '\\n'\na=entry('a',None)\nb=entry('b','a')\nc=entry('c','b')\nassert intact_tail('') == (0,None)\nassert intact_tail(a[:-1]) == (0,None)\nassert intact_tail(a+b+c[:-1]) == (2,'b')\nassert intact_tail('\\n'+a+'\\n'+b+c+'{\"id\":') == (3,'c')\nassert intact_tail(b) is None\nassert intact_tail(a+b+entry('d','a')) is None",
+    "reference": "def intact_tail(jsonl):\n    import json\n    count, tail = 0, None\n    for line in jsonl.split('\\n')[:-1]:\n        if not line:\n            continue\n        row = json.loads(line)\n        if row['parent'] != tail:\n            return None\n        tail = row['id']\n        count += 1\n    return count, tail"
+  },
+  {
+    "id": "fresh-unblock-owners",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentSession.ts",
+    "signature": "def notify_owners(run, finished):",
+    "prompt": "Given a Martyn AgentRecord dict and the ID of an unfinished task about to complete, return the list of owners to notify. Consider only pending tasks directly blocked by that ID whose other prerequisites are all completed. Skip unassigned tasks. Keep each owner once in order of first qualifying task. Leave the record unchanged.",
+    "tests": "from copy import deepcopy\ndef task(id, owner, blockers, status='pending'):\n    return dict(id=id,subject='work',description='',blockedBy=blockers,status=status,owner=owner)\nroot = task('1','Dev',[],'in_progress')\ndone = task('2','QA',[],'completed')\nrun = {'tasks':[root,done,task('3','Ada',['1','2']),task('4','Lin',['1','3']),task('5','',['1']),task('6','Max',['2']),task('7','Bo',['1']),task('8','Ada',['1'])]}\nsaved = deepcopy(run)\nassert notify_owners(run,'1') == ['Ada','Bo']\nassert notify_owners(run,'3') == []\nassert run == saved\nassert notify_owners({'tasks':[root]},'1') == []\nnext_run = deepcopy(run)\nnext_run['tasks'][0]['status'] = 'completed'\nassert notify_owners(next_run,'3') == ['Lin']",
+    "reference": "def notify_owners(run, finished):\n    done = {t['id'] for t in run['tasks'] if t['status'] == 'completed'}\n    owners = {}\n    for t in run['tasks']:\n        if t['status'] != 'pending' or not t['owner']:\n            continue\n        deps = set(t['blockedBy'])\n        if finished in deps and deps - {finished} <= done:\n            owners[t['owner']] = None\n    return list(owners)"
+  },
+  {
+    "id": "fresh-fork-transitions",
+    "domain": "records",
+    "source": "source/shared/agentRun.ts",
+    "signature": "def fork_transitions(runs):",
+    "prompt": "The input is an unordered list of exported Martyn AgentRecord dicts with globally unique run IDs. Count direct forks where both records completed and the child used a different model from its parent. Return a dict keyed by (parent model, child model) tuples, with the number of such forks as values. Ignore roots and missing parents. Do not follow links beyond one generation.",
+    "tests": "def run(k,model,parent=None,status='completed'):\n    r = dict(id=k,model=model,status=status)\n    if parent is not None:\n        r['parent'] = {'thread':'thread-'+parent,'run':parent}\n    return r\na = run('a','small')\nb = run('b','large','a')\nc = run('c','small','b')\nassert fork_transitions([]) == {}\nassert fork_transitions([a,b,run('d','small','a')]) == {('small','large'):1}\nassert fork_transitions([c,b,run('d','large','a'),a]) == {('small','large'):2,('large','small'):1}\nassert fork_transitions([b,c]) == {('large','small'):1}\nassert fork_transitions([a,dict(b,status='failed'),c]) == {}\nassert fork_transitions([run('a','small',status='running'),b]) == {}",
+    "reference": "def fork_transitions(runs):\n    models = {r['id']: r['model'] for r in runs if r['status'] == 'completed'}\n    counts = {}\n    for r in runs:\n        parent = r.get('parent', {}).get('run')\n        if r['id'] in models and parent in models and models[parent] != r['model']:\n            key = models[parent], r['model']\n            counts[key] = counts.get(key, 0) + 1\n    return counts"
+  },
+  {
+    "id": "fresh-recheck-queue",
+    "domain": "records",
+    "source": "source/shared/agentRun.ts",
+    "signature": "def recheck_queue(runs):",
+    "prompt": "Given a list of exported Martyn AgentRecord dicts, return a list of run IDs whose patches need verification before review. Include only completed runs with a nonempty unapplied diff and no rejected feedback. A run needs verification if it has no pinned check or its last pinned check has a nonzero exit code. Other checks do not count. Preserve input order.",
+    "tests": "def check(code,pinned=True):\n    return dict(exitCode=code,command='test',output='',pinned=pinned,truncated=False)\nok = check(0)\nbad = check(1)\ndemo = dict(id='x',status='completed',diff='+safe',checks=[])\nassert recheck_queue([]) == []\nassert recheck_queue([demo,dict(demo,id='y',feedback='accepted',checks=[ok,bad])]) == ['x','y']\nassert recheck_queue([dict(demo,checks=[bad,ok,check(2,False)])]) == []\nassert recheck_queue([dict(demo,checks=[bad,check(0,False)])]) == ['x']\nassert recheck_queue([dict(demo,applied=True),dict(demo,id='b',status='failed'),dict(demo,id='c',feedback='rejected')]) == []\nassert recheck_queue([dict(id='w',status='completed',checks=[]),dict(demo,diff='')]) == []\nassert recheck_queue([dict(demo,id='b',checks=[check(0,False)]),dict(demo,id='a',applied=False)]) == ['b','a']",
+    "reference": "def recheck_queue(runs):\n    queue = []\n    for r in runs:\n        if r['status'] != 'completed' or not r.get('diff') or r.get('applied') or r.get('feedback') == 'rejected':\n            continue\n        last = next((c for c in reversed(r['checks']) if c['pinned']), None)\n        if last is None or last['exitCode'] != 0:\n            queue.append(r['id'])\n    return queue"
+  },
+  {
+    "id": "fresh-lesson-score",
+    "domain": "records",
+    "source": "source/shared/agentLearning.ts",
+    "signature": "def lesson_deltas(lessons, model):",
+    "prompt": "The input is a list of Martyn Lesson exports as dicts. For each currently shared lesson, find its newest history revision containing an evaluation by the requested model. Use the model on the evaluation, not the author. Return a dict mapping lesson ID to the signed change in passed pins (after minus before) for that evaluation. Include unchanged scores and omit lessons without a match. Revision history is oldest first.",
+    "tests": "def version(m,old,new):\n    return {'model':'author','evaluation':{'model':m,'before':old,'after':new,'pins':['p','q','r'],'total':3}}\ndef lesson(k,*versions):\n    return {'id':k,'state':'shared','history':list(versions),'model':'author'}\na = lesson('a',version('local',1,3),version('other',3,1),{'model':'local'})\nb = lesson('b',version('local',2,2))\nc = lesson('c',version('local',0,2),version('local',1,2))\nassert lesson_deltas([], 'local') == {}\nassert lesson_deltas([a,b,c], 'local') == {'a':2,'b':0,'c':1}\nassert lesson_deltas([a,b,c], 'other') == {'a':-2}\nassert lesson_deltas([a,b,c], 'author') == {}\nassert lesson_deltas([dict(a,state='rolled-back'),dict(b,state='session'),c], 'local') == {'c':1}\nassert lesson_deltas([lesson('d',{'model':'local'})], 'local') == {}",
+    "reference": "def lesson_deltas(lessons, model):\n    result = {}\n    for lesson in lessons:\n        if lesson['state'] == 'shared':\n            for revision in reversed(lesson['history']):\n                ev = revision.get('evaluation')\n                if ev and ev['model'] == model:\n                    result[lesson['id']] = ev['after'] - ev['before']\n                    break\n    return result"
+  },
+  {
+    "id": "fresh-history-search",
+    "domain": "general",
+    "source": "frontend/src/bounty/chat/history.ts",
+    "signature": "def search_threads(rows, query, archived, project):",
+    "prompt": "Each thread dict has id, archived (bool), pinned (bool), updated (integer), title (string), optional projectId and turns. Each turn dict has a prompt and optional response, both strings. Keep threads matching archived exactly and, unless project is None, having projectId equal to project. Strip whitespace from query and match it as a case-insensitive substring of any one title, prompt or response. Empty query matches all. Return thread IDs, pinned first then newest updated first within each group. Preserve input order on ties and do not modify rows.",
+    "tests": "from copy import deepcopy\na = dict(id='a',title='Test Plan',archived=False,pinned=False,updated=70,turns=[],projectId='p')\nb = dict(a,id='b',pinned=True,updated=1,title='Notes',turns=[{'prompt':'start'},{'prompt':'list','response':'TESTS'}])\nc = dict(a,id='c',title='Draft',turns=[{'prompt':'TeSt code'}],projectId='q')\nd = dict(a,id='d',archived=True)\ne = dict(id='e',title='Other',turns=[],archived=False,pinned=False,updated=80)\nrows = [a,c,d,b,e]\nold = deepcopy(rows)\nassert search_threads(rows,' TEST  ',False,None) == ['b','a','c']\nassert search_threads(rows,'test',False,'p') == ['b','a']\nassert search_threads(rows,'test',True,None) == ['d']\nassert search_threads(rows,'   ',False,None) == ['b','e','a','c']\nassert search_threads(rows,'startlist',False,None) == []\nassert rows == old",
+    "reference": "def search_threads(rows, query, archived, project):\n    text = query.strip().lower()\n    selected = []\n    for r in rows:\n        if r['archived'] != archived or (project is not None and r.get('projectId') != project):\n            continue\n        if text in r['title'].lower() or any(text in t['prompt'].lower() or text in t.get('response','').lower() for t in r['turns']):\n            selected.append(r)\n    selected.sort(key=lambda r: (not r['pinned'], -r['updated']))\n    return [r['id'] for r in selected]"
+  },
+  {
+    "id": "fresh-cache-share",
+    "domain": "general",
+    "source": "source/shared/sessionCost.ts",
+    "signature": "def token_totals(turns):",
+    "prompt": "Summarize usage for a list of chat turn dicts. Ignore turns with inherited=True. Each turn may contain costs, a list of response dicts. A response may include tokens, a dict with input and optionally cached, both nonnegative integers. Return a tuple of three totals, (all input, input for responses that reported cached, cached). A reported zero counts as a report. Cached tokens are already included in input. Missing data contributes zero. Include even pending turns.",
+    "tests": "def turn(*entries,**extra):\n    return {'costs':list(entries),**extra}\na = {'tokens':{'input':100,'cached':80}}\nb = {'tokens':{'input':70}}\nc = {'tokens':{'input':9,'cached':0}}\nassert token_totals([]) == (0,0,0)\nassert token_totals([turn(a,b),turn(a,c)]) == (279,209,160)\nassert token_totals([turn(a,inherited=True),turn(b,inherited=False)]) == (70,0,0)\nassert token_totals([{},turn(),turn({},c)]) == (9,9,0)\nassert token_totals([turn(b,a,status='pending')]) == (170,100,80)",
+    "reference": "def token_totals(turns):\n    total = eligible = cached = 0\n    for turn in turns:\n        if turn.get('inherited'):\n            continue\n        for cost in turn.get('costs', []):\n            data = cost.get('tokens')\n            if not data:\n                continue\n            total += data['input']\n            if 'cached' in data:\n                eligible += data['input']\n                cached += data['cached']\n    return total, eligible, cached"
+  },
+  {
+    "id": "fresh-tool-registry",
+    "domain": "general",
+    "source": "source/electron-main/nullwright/agentTools.ts",
+    "signature": "def tool_registry(groups):",
+    "prompt": "Each entry in groups is None or a dict with instruction (string) and tools (a list of descriptor dicts with string name). Ignore missing groups and groups with no tools. Return None if none remain. Otherwise return (descriptors, instructions). In the descriptors list, keep only the first descriptor for each case-sensitive tool name, in first appearance order, even for duplicates within a group. Join all remaining group instructions in order with LF, including instructions from groups offering only duplicate names. Preserve empty instruction strings.",
+    "tests": "def group(text,*tools):\n    return {'instruction':text,'tools':list(tools)}\na = {'name':'read','version':1}\nb = {'name':'read','version':2}\nc = {'name':'Read','version':2}\nd = {'name':'write','version':1}\nassert tool_registry([]) is None\nassert tool_registry([None,group('skip')]) is None\nassert tool_registry([group('A',a,b,c),group('B',b,d)]) == ([a,c,d],'A\\nB')\nassert tool_registry([group('A',a),None,group('skip'),group('B',b)]) == ([a],'A\\nB')\nassert tool_registry([group('',b),group('next',a),group('',c)]) == ([b,c],'\\nnext\\n')",
+    "reference": "def tool_registry(groups):\n    tools, notes = {}, []\n    for group in groups:\n        if group and group['tools']:\n            notes.append(group['instruction'])\n            for item in group['tools']:\n                tools.setdefault(item['name'], item)\n    return (list(tools.values()), '\\n'.join(notes)) if notes else None"
+  },
+  {
+    "id": "fresh-section-check",
+    "domain": "general",
+    "source": "frontend/src/bounty/chat/markdown.ts",
+    "signature": "def missing_sections(tokens, required):",
+    "prompt": "Check required section names against parsed Markdown. Each token is a (kind, text) string pair. An h2 starts a section, an h1 clears it, and deeper headings leave it unchanged. Only a nonblank paragraph, fence, or code token fills the current section. Other tokens do nothing. Match names by Unicode NFC normalization, trimming and collapsing whitespace to single spaces, then lowercasing. A section is present if any matching occurrence is filled. Return a list of missing names exactly as given in required, keeping order and duplicates. Names are nonblank.",
+    "tests": "tokens=[('h1','Title'),('h2',' Plan '),('h3','Draft'),('paragraph','do it'),('h2','Notes'),('fence','   '),('h1','More'),('code','x')]\nassert missing_sections(tokens,['plan','Notes','Other','Notes']) == ['Notes','Other','Notes']\nassert missing_sections([('h2','Cafe\\u0301\\n Details'),('fence','code')],['CAFÉ  details']) == []\nassert missing_sections([('h2','A'),('h2','B'),('code','x'),('h2','A'),('paragraph','y')],['A','B']) == []\nassert missing_sections([('h2','A'),('h3','Title'),('rule','---')], ['a']) == ['a']\nassert missing_sections([('paragraph','intro')], ['Intro']) == ['Intro']\nassert missing_sections([],[]) == []",
+    "reference": "def missing_sections(tokens, required):\n    from unicodedata import normalize\n    def key(text):\n        return ' '.join(normalize('NFC', text).split()).lower()\n    active = None\n    filled = set()\n    for kind, text in tokens:\n        if kind == 'h2':\n            active = key(text)\n        elif kind == 'h1':\n            active = None\n        elif active and kind in ('paragraph', 'fence', 'code') and text.strip():\n            filled.add(active)\n    return [name for name in required if key(name) not in filled]"
+  }
+]

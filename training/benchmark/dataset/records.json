@@ -1,0 +1,146 @@
+[
+  {
+    "id": "record-tool-window",
+    "domain": "records",
+    "source": "frontend/src/bounty/chat/agents/Runs.tsx",
+    "signature": "def tool_window(run):",
+    "prompt": "Report the coverage of a Martyn AgentRecord's recent tool activity. Return (number of earlier calls no longer visible, number of visible excerpts). Count each truncated call once. Clamp the missing count at zero for inconsistent snapshots.",
+    "answer": "def tool_window(run):\n    calls = run['recentTools']\n    missing = max(0, run['toolCalls'] - len(calls))\n    return missing, sum(call['truncated'] for call in calls)",
+    "tests": "calls = [{'truncated': False}, {'truncated': True}]\nassert tool_window({'toolCalls': 7, 'recentTools': calls}) == (5, 1)\nassert tool_window({'toolCalls': 0, 'recentTools': []}) == (0, 0)\nassert tool_window({'toolCalls': 1, 'recentTools': calls}) == (0, 1)\nassert tool_window({'toolCalls': 2, 'recentTools': calls}) == (0, 1)"
+  },
+  {
+    "id": "record-tool-latency",
+    "domain": "records",
+    "source": "source/shared/agentRun.ts",
+    "signature": "def mean_tool_ms(run):",
+    "prompt": "From the recent tool entries of a Martyn AgentRecord, return a dictionary mapping each node to its mean recorded tool duration in milliseconds. Ignore unfinished calls. Include zero durations and calls with truncated output.",
+    "answer": "def mean_tool_ms(run):\n    totals, counts = {}, {}\n    for call in run['recentTools']:\n        if 'elapsed' in call:\n            node = call['node']\n            totals[node] = totals.get(node, 0) + call['elapsed']\n            counts[node] = counts.get(node, 0) + 1\n    return {node: total / counts[node] for node, total in totals.items()}",
+    "tests": "calls = [dict(node='a', elapsed=7), dict(node='b'), dict(node='a', elapsed=0), dict(node='c', elapsed=3, truncated=True)]\nassert mean_tool_ms({'recentTools': calls}) == {'a': 3.5, 'c': 3}\nassert mean_tool_ms({'recentTools': []}) == {}\nassert mean_tool_ms({'recentTools': calls[1:2]}) == {}\nassert mean_tool_ms({'recentTools': calls[2:3]}) == {'a': 0}"
+  },
+  {
+    "id": "record-unfinished-calls",
+    "domain": "records",
+    "source": "frontend/src/bounty/chat/agents/Runs.tsx",
+    "signature": "def unfinished_calls(run):",
+    "prompt": "Build a status list for the Martyn AgentRecord tool activity pane. Return (call ID, label) tuples in display order for recent calls with no elapsed time recorded. Label them 'in progress' while the run is running, otherwise 'no recorded result'.",
+    "answer": "def unfinished_calls(run):\n    label = 'in progress' if run['status'] == 'running' else 'no recorded result'\n    return [(call['id'], label) for call in run['recentTools'] if 'elapsed' not in call]",
+    "tests": "run = {'status': 'running', 'recentTools': [{'id':'x'}, {'id':'y', 'elapsed':0}, {'id':'z'}]}\nassert unfinished_calls(run) == [('x','in progress'),('z','in progress')]\nrun['status'] = 'interrupted'\nassert unfinished_calls(run) == [('x','no recorded result'),('z','no recorded result')]\nassert unfinished_calls({'status':'completed', 'recentTools':[]}) == []"
+  },
+  {
+    "id": "record-check-window",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def check_evidence(run):",
+    "prompt": "Build the bounded verifier evidence for a Martyn AgentRecord reflection. Keep the last four checks in chronological order. Return a list of dicts containing just exitCode and pinned, and never include command text or output.",
+    "answer": "def check_evidence(run):\n    return [{'exitCode': check['exitCode'], 'pinned': check['pinned']}\n            for check in run['checks'][-4:]]",
+    "tests": "checks = [dict(exitCode=i, pinned=i%2==0, command='test', output='details') for i in range(6)]\nassert check_evidence({'checks':checks}) == [dict(exitCode=i, pinned=i%2==0) for i in range(2,6)]\nassert check_evidence({'checks':checks[:1]}) == [{'exitCode':0,'pinned':True}]\nassert check_evidence({'checks':[]}) == []\nassert checks[2]['output'] == 'details'"
+  },
+  {
+    "id": "record-training-label",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def training_label(run):",
+    "prompt": "Classify a Martyn AgentRecord for local training. Return None for unfinished or unsuccessful runs (status other than completed), missing answers, or no pinned check. Otherwise return a boolean. Only a zero exit from the last pinned check with no rejected feedback is a positive training label. Ignore ordinary checks.",
+    "answer": "def training_label(run):\n    if run['status'] != 'completed' or not run.get('answer'):\n        return None\n    for check in reversed(run['checks']):\n        if check['pinned']:\n            return check['exitCode'] == 0 and run.get('feedback') != 'rejected'\n    return None",
+    "tests": "checks = [dict(pinned=True,exitCode=1),dict(pinned=True,exitCode=0),dict(pinned=False,exitCode=3)]\nrun = dict(status='completed', answer='worked', checks=checks)\nassert training_label(run) is True\nassert training_label(dict(run,feedback='rejected')) is False\nassert training_label(dict(run,checks=checks[:1])) is False\nassert training_label(dict(run,checks=checks[-1:])) is None\nassert training_label(dict(run,answer='')) is None\nassert training_label(dict(run,status='stopped')) is None"
+  },
+  {
+    "id": "record-solution",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def solution_output(run):",
+    "prompt": "Find the training target in a Martyn AgentRecord. Return the output of the last done step whose ID is not 'reflection'. If that step has no nonempty output, return None. Do not fall back to previous outputs or use the displayed answer.",
+    "answer": "def solution_output(run):\n    for step in reversed(run['steps']):\n        if step['state'] == 'done' and step['id'] != 'reflection':\n            return step.get('output') or None\n    return None",
+    "tests": "steps = [dict(id='plan',state='done',output='plan'),dict(id='solve',state='done',output='fix'),dict(id='repair',state='failed'),dict(id='reflection',state='done',output='review')]\nassert solution_output(dict(steps=steps,answer='decorated')) == 'fix'\nassert solution_output(dict(steps=steps[-2:])) is None\nassert solution_output(dict(steps=[])) is None\nassert solution_output(dict(steps=steps+[dict(id='last',state='done')])) is None"
+  },
+  {
+    "id": "record-repair-roles",
+    "domain": "records",
+    "source": "source/shared/agentRun.ts",
+    "signature": "def repair_roles(run):",
+    "prompt": "Return a list of distinct (role, model) pairs needing review from a Martyn AgentRecord. Include failed steps and done steps that explicitly failed verification. Skip running steps, unspecified verification on successful steps, and the 'reflection' step. Preserve first qualifying occurrence.",
+    "answer": "def repair_roles(run):\n    pairs = []\n    for step in run['steps']:\n        if step['id'] == 'reflection':\n            continue\n        if step['state'] == 'failed' or (step['state'] == 'done' and step.get('verified') is False):\n            pairs.append((step['role'], step['model']))\n    return list(dict.fromkeys(pairs))",
+    "tests": "a = dict(id='1',role='solver',model='main',state='done')\nb = dict(a,id='2',verified=False)\nc = dict(a,id='3',state='failed',role='planner')\nassert repair_roles({'steps':[a,b,c,dict(c,id='4',role='solver')]}) == [('solver','main'),('planner','main')]\nassert repair_roles({'steps':[a,dict(b,state='running'),dict(c,id='reflection')]}) == []\nassert repair_roles({'steps':[b,dict(b,id='5',model='local')]}) == [('solver','main'),('solver','local')]\nassert repair_roles({'steps':[]}) == []"
+  },
+  {
+    "id": "record-ready-tasks",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentSession.ts",
+    "signature": "def ready_tasks(run):",
+    "prompt": "Compute the ready queue for a Martyn AgentRecord. Return the IDs of pending tasks whose direct dependencies are all completed. A dependency missing from the export is unresolved. Keep task list order.",
+    "answer": "def ready_tasks(run):\n    done = {task['id'] for task in run['tasks'] if task['status'] == 'completed'}\n    return [task['id'] for task in run['tasks']\n            if task['status'] == 'pending' and done.issuperset(task['blockedBy'])]",
+    "tests": "tasks = [dict(id='1',status='completed',blockedBy=[]),dict(id='2',status='pending',blockedBy=['1']),dict(id='3',status='pending',blockedBy=['2','1'])]\nassert ready_tasks({'tasks':tasks}) == ['2']\nassert ready_tasks({'tasks':tasks[1:]}) == []\nassert ready_tasks({'tasks':tasks+[dict(id='4',status='pending',blockedBy=[])]}) == ['2','4']\nassert ready_tasks({'tasks':[dict(tasks[1],status='in_progress',blockedBy=[])]}) == []"
+  },
+  {
+    "id": "record-compact-handoff",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentSession.ts",
+    "signature": "def handoff(run, reset):",
+    "prompt": "Create the session compaction handoff from a Martyn AgentRecord and a boolean reset flag. Return a dict with memory (default empty string), reset, and tasks. Include all unfinished tasks as lists of ID, subject and a copy of the blocker list, preserving order. Leave the record unchanged.",
+    "answer": "def handoff(run, reset):\n    tasks = [[t['id'], t['subject'], t['blockedBy'].copy()]\n             for t in run['tasks'] if t['status'] != 'completed']\n    return {'memory': run.get('memory', ''), 'reset': reset, 'tasks': tasks}",
+    "tests": "task = dict(id='2',subject='review',status='in_progress',blockedBy=['1'])\nrun = dict(memory='notes',tasks=[dict(task,id='1',status='completed',blockedBy=[]),task,dict(task,id='3',status='pending')])\nresult = handoff(run,True)\nassert result == {'memory':'notes','reset':True,'tasks':[['2','review',['1']],['3','review',['1']]]}\nresult['tasks'][0][2].append('4')\nassert task['blockedBy'] == ['1']\nassert handoff({'tasks':[]},False) == {'memory':'','reset':False,'tasks':[]}"
+  },
+  {
+    "id": "record-apply-review",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def may_apply(run, root, reviewed):",
+    "prompt": "Check the run-side prerequisites for applying a reviewed Martyn AgentRecord patch. Return True only if the run completed, there is an approved project root, and the exact nonempty diff under review matches the current unapplied patch. A missing applied flag means false. Do not normalize whitespace.",
+    "answer": "def may_apply(run, root, reviewed):\n    return bool(root and run['status'] == 'completed' and reviewed\n                and run.get('diff') == reviewed and not run.get('applied'))",
+    "tests": "run = dict(status='completed',diff='+ 2\\n')\nassert may_apply(run,'/work','+ 2\\n') is True\nassert may_apply(run,'/work','+ 2') is False\nassert may_apply(dict(run,applied=True),'/work',run['diff']) is False\nassert may_apply(run,None,run['diff']) is False\nassert may_apply(dict(run,status='running'),'/work',run['diff']) is False\nassert may_apply(dict(run,diff=''),'/work','') is False"
+  },
+  {
+    "id": "record-fork-index",
+    "domain": "records",
+    "source": "source/shared/agentRun.ts",
+    "signature": "def fork_index(runs):",
+    "prompt": "Index a sequence of Martyn AgentRecord exports for the fork browser. Map each parent (thread ID, run ID) tuple to its direct child run IDs, oldest first by timestamp with ties in input order. Omit roots and do not reorder the input.",
+    "answer": "def fork_index(runs):\n    children = {}\n    for run in sorted(runs, key=lambda r: r['at']):\n        parent = run.get('parent')\n        if parent:\n            key = (parent['thread'], parent['run'])\n            children.setdefault(key, []).append(run['id'])\n    return children",
+    "tests": "a = dict(id='a',at=10,parent={'thread':'one','run':'r'})\nb = dict(a,id='b',at=4)\nc = dict(a,id='c',parent={'thread':'two','run':'r'})\nruns = [a,c,b,dict(a,id='d'),dict(id='r',at=0)]\nassert fork_index(runs) == {('one','r'):['b','a','d'],('two','r'):['c']}\nassert runs[0]['id'] == 'a'\nassert fork_index(runs[-1:]) == {}\nassert fork_index([]) == {}"
+  },
+  {
+    "id": "record-hint-rank",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentLearning.ts",
+    "signature": "def hint_ids(lessons, topic, model):",
+    "prompt": "Rank Martyn Lesson exports for the prompt. Keep only session or shared lessons and drop off-topic verifier observations. Award four points for a topic match, two for the selected model and one for non-verifier sources. Return up to eight lesson IDs ordered by descending score then newest first. Break ties by input order.",
+    "answer": "def hint_ids(lessons, topic, model):\n    ranked = []\n    for item in lessons:\n        if item['state'] not in ('session', 'shared'):\n            continue\n        verifier = item['source'] == 'verifier'\n        if verifier and item['topic'] != topic:\n            continue\n        score = 4 * (item['topic'] == topic) + 2 * (item['model'] == model) + (not verifier)\n        ranked.append((score, item['at'], item['id']))\n    ranked.sort(key=lambda row: row[:2], reverse=True)\n    return [row[2] for row in ranked[:8]]",
+    "tests": "a = dict(id='a',state='session',source='agent',topic='testing',model='m',at=1)\nb = dict(a,id='b',source='verifier',state='shared',at=5)\nc = dict(a,id='c',model='n',at=9)\nassert hint_ids([b,c,a],'testing','m') == ['a','b','c']\nassert hint_ids([b,c,a],'other','m') == ['a','c']\nassert hint_ids([dict(a,state='pending'),dict(b,state='rolled-back')],'testing','m') == []\nassert hint_ids([dict(a,id=i,at=i//2) for i in range(10)],'testing','m') == [8,9,6,7,4,5,2,3]"
+  },
+  {
+    "id": "record-pin-dependencies",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentLearning.ts",
+    "signature": "def protected_pins(lessons):",
+    "prompt": "Given Martyn Lesson exports, return a set of pin IDs that cannot be removed because a currently shared lesson references them in its evaluation. Ignore earlier revisions and handle missing evaluations.",
+    "answer": "def protected_pins(lessons):\n    pins = set()\n    for lesson in lessons:\n        if lesson['state'] == 'shared' and lesson.get('evaluation'):\n            pins.update(lesson['evaluation']['pins'])\n    return pins",
+    "tests": "a = {'state':'shared','evaluation':{'pins':['x','y']}}\nb = {'state':'shared','evaluation':{'pins':['y','z']}}\nassert protected_pins([a,b]) == {'x','y','z'}\nassert protected_pins([dict(a,state='rolled-back',history=[a]),{'state':'shared'}]) == set()\nassert protected_pins([dict(b,state='session'),a]) == {'x','y'}\nassert protected_pins([]) == set()"
+  },
+  {
+    "id": "record-verifier-window",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentLearning.ts",
+    "signature": "def verifier_window(lesson, next_code):",
+    "prompt": "Compute the verifier statistics that would result from appending next_code to a Martyn Lesson. Use the last nine chronological history entries with a recorded exit code plus the new code. Return (failed count, total count, just recovered). Nonzero codes fail. A recovery requires a failed preceding attempt followed by a pass.",
+    "answer": "def verifier_window(lesson, next_code):\n    codes = [v['exitCode'] for v in lesson['history'] if 'exitCode' in v][-9:]\n    recovered = bool(codes and codes[-1] != 0 and next_code == 0)\n    codes.append(next_code)\n    return sum(code != 0 for code in codes), len(codes), recovered",
+    "tests": "assert verifier_window({'history':[]},0) == (0,1,False)\nassert verifier_window({'history':[{'exitCode':2},{'state':'shared'}]},0) == (1,2,True)\nassert verifier_window({'history':[{'exitCode':1}]+[{'exitCode':0}]*9},3) == (1,10,False)\nassert verifier_window({'history':[{'exitCode':0},{'exitCode':-1}]},1) == (2,3,False)"
+  },
+  {
+    "id": "record-promotion",
+    "domain": "records",
+    "source": "source/electron-main/nullwright/agentLearning.ts",
+    "signature": "def evaluation_state(lesson, evaluation):",
+    "prompt": "Resolve a Martyn Lesson evaluation after all pins ran. The input state is pending, session or shared. A perfect candidate becomes shared. A failed recheck of a shared lesson rolls it back. A session lesson also rolls back if its pass count decreased. Otherwise keep the input state. Return the resulting Martyn state string.",
+    "answer": "def evaluation_state(lesson, evaluation):\n    state = lesson['state']\n    if evaluation['after'] == evaluation['total']:\n        return 'shared'\n    if state == 'shared' or (state == 'session' and evaluation['after'] < evaluation['before']):\n        return 'rolled-back'\n    return state",
+    "tests": "evaluation = dict(before=2,after=1,total=3)\nassert evaluation_state({'state':'session'},evaluation) == 'rolled-back'\nassert evaluation_state({'state':'pending'},evaluation) == 'pending'\nassert evaluation_state({'state':'shared'},dict(evaluation,before=1)) == 'rolled-back'\nassert evaluation_state({'state':'session'},dict(evaluation,before=1)) == 'session'\nassert evaluation_state({'state':'pending'},dict(evaluation,after=3)) == 'shared'"
+  },
+  {
+    "id": "record-timeline",
+    "domain": "records",
+    "source": "source/shared/agentLearning.ts",
+    "signature": "def state_changes(lesson):",
+    "prompt": "Turn a Martyn Lesson into a state transition timeline. The chronological history already includes the current revision. Return (timestamp, old state, new state) tuples whenever the state changes, skipping the initial revision and edits that keep the same state.",
+    "answer": "def state_changes(lesson):\n    history = lesson['history']\n    return [(new['at'], old['state'], new['state'])\n            for old, new in zip(history, history[1:]) if old['state'] != new['state']]",
+    "tests": "history = [dict(at=i,state=s) for i,s in enumerate(['pending','session','session','shared','rolled-back'])]\nassert state_changes({'history':history,'state':'rolled-back'}) == [(1,'pending','session'),(3,'session','shared'),(4,'shared','rolled-back')]\nassert state_changes({'history':history[:1]}) == []\nassert state_changes({'history':history[1:3]}) == []\nassert state_changes({'history':[]}) == []"
+  }
+]

@@ -1,0 +1,96 @@
+.notes-game {
+  position: relative;
+  box-sizing: border-box;
+  height: 684px;
+  background: #000;
+  color: #ededee;
+  font: 12px/1.5 var(--mono);
+}
+@media (max-width: 767px) {
+  .notes-game { display: none }
+}
+.notes-stage {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 420px;
+  place-items: center;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.notes-stage:focus-visible { outline: 1px solid #888; outline-offset: -2px }
+.notes-stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, #111 0.8px, transparent 1px) 0 0 / 18px 18px;
+  mask-image: linear-gradient(transparent, black 16%, black 84%, transparent);
+}
+.notes-hud, .notes-lives { display: flex; align-items: center }
+.notes-hud { position: absolute; top: 9px; right: 32px; color: #a6a6ab; gap: 9px }
+.notes-lives { gap: 6px }
+.notes-lives i {
+  width: 11px;
+  height: 11px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #fff9;
+}
+.notes-lives .notes-lost { opacity: .16; box-shadow: none }
+.notes-score { font-size: 15px; color: #fff; margin-left: 19px }
+.notes-prompt {
+  position: relative;
+  padding: 10px 20px;
+  border-radius: 24px;
+  border: 1px solid #222;
+  background: #000b;
+  font-size: 14px;
+}
+.notes-stage:is(:hover, :focus-visible) .notes-prompt { border-color: #777; color: white }
+.notes-stage[data-playing] .notes-prompt {
+  position: absolute;
+  inset: 11px auto auto 32px;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  color: #aaa;
+}
+.notes-board {
+  width: min(1120px, 100% - 64px);
+  margin: 24px auto 0;
+  border: 1px solid #222;
+  box-shadow: 0 0 20px #ffffff0a;
+  background: #030303;
+  box-sizing: border-box;
+  border-radius: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(8px, 3.33vw, 48px);
+  height: 216px;
+  padding: 18px 12px 12px;
+}
+.notes-board h3 { margin: 0 12px 20px; color: #c0c0c8; font: 400 14px/21px var(--sans, sans-serif) }
+.notes-board ol { list-style: none; margin: 0; padding: 0 }
+.notes-board :is(p, li) {
+  font: inherit;
+  color: #e4e4e8;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  height: 36px;
+  margin: 0;
+}
+.notes-board :is(p, li) + :is(p, li) { border-top: 1px solid #131313 }
+.notes-board :is(kbd, b) { margin-left: auto; color: #a2a2ac; font: inherit }
+.notes-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+@media (max-width: 960px) {
+  .notes-board :is(p, li) { font-size: 11px; gap: 6px; padding: 0 6px }
+  .notes-board h3 { margin-inline: 6px }
+}

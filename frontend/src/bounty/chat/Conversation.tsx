@@ -28,6 +28,10 @@ import type { Chats } from "./useChats";
 import type { Editing } from "./Management";
 import { resumableTools, type Permission, type Turn } from "./history";
 import type { RequestOptions } from "./requests";
+import { AgentsView } from "./AgentsView";
+import type { LibraryItem } from "../../../../source/shared/agentLibrary";
+import type { AgentOptions } from "../../../../source/shared/agentRun";
+import { workflowLabels } from "../../../../source/shared/agentWorkflow";
 import { Answer } from "./Answer";
 import { Review } from "./Review";
 import { ChromeMark } from "../brand/ChromeMark";
@@ -58,6 +62,14 @@ const commands = [
   ["artifacts","Show report artifacts"], ["new","Start a new chat"], ["settings","Open settings"],
   ["find_skill","Find a skill on skills.sh"], ["help","Show shortcuts"],
 ].map(([name]) => ({ name, description: "", key: ("cmd." + name) as MessageKey }));
+const agentCommands = [
+  ["agents", "Configure an agent run"], ["tree", "Review or fork agent runs"], ["library", "Browse agent skills and plugins"],
+  ["learn", "Review lessons and train locally"], ["advisor", "Select an advisor for this task"],
+  ["team", "Coordinate an agent team"], ["orchestrator", "Delegate focused questions"], ["sage", "Verify a patch in isolation"],
+  ["neuromas", "Route work across model layers"], ["freehand", "Use a minimal tool set"],
+].map(([name, description]) => ({ name, description }));
+type AgentTab = "setup" | "runs" | "library" | "learning";
+const agentLabel = (mode: AgentOptions["mode"]) => mode === "solo" ? "Solo" : mode === "freehand" ? "Freehand" : workflowLabels[mode];
 const features = { Research: Search, Artifact: FilePlus2, Council: Users, Swarm: Workflow };
 const actions = Object.keys(features) as Feature[];
 
@@ -72,6 +84,9 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   // Clean Slate belongs to the chat; a new chat keeps the choice until its first message.
   // A sent chat keeps its own choice (off when it was never set); the draft's applies only before the first message.
   const cleanSlate = thread ? thread.cleanSlate ?? false : draftSlate;
+  const runRestriction = !chatPrefs ? "Waiting for chat privacy settings."
+    : privateMode ? "Agent runs can use external tools and other models. Turn off Private mode to run an agent."
+    : cleanSlate ? "Agent runs use project memory. Turn off Clean Slate to run an agent." : "";
   const model = options.find(m => m.id === selectedId);
   const proofreading = !!model && !chatProviders.includes(model.provider);
   const limit = proofreading ? summaryLimit : turnLimit;
@@ -84,6 +99,16 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const [menu, setMenu] = useState<Menu>();
   const [feature, setFeature] = useState<Feature>();
   const mode: ChatMode = feature === "Council" || feature === "Swarm" || feature === "Research" ? feature : "Default";
+  const [agentTab, showAgents] = useState<AgentTab>();
+  const [queued, arm] = useState<{ scope: string; options: AgentOptions }>();
+  const [preset, setPreset] = useState<AgentOptions>();
+  const agentScope = chats.projectId ? "project-" + chats.projectId : "thread-" + chats.currentId;
+  const agentKey = chats.currentId + ":" + agentScope;
+  const agent = queued?.scope === agentKey ? queued.options : undefined;
+  const previousAgent = thread?.turns.findLast(t => t.agent && !t.inherited)?.agent;
+  function openAgents(page: AgentTab, initial?: AgentOptions) {
+    setMenu(undefined); setReview(undefined); setPreset(initial); showAgents(page);
+  }
   const [skillName,setSkillName] = useState("");
   const [review,setReview] = useState<RequestOptions>();
   const [notes,setNotes] = useState<Note[]>([]);
@@ -99,7 +124,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     resumableJournal(pending, readerKey(model, modelEffort(model)));
   // Tool rounds a failed or stopped chat reply saved on this model. The main process keeps them for a day.
   const [savedRounds, setSavedRounds] = useState(0);
-  const toolCandidate = !!model && !thread?.archived && permission !== "Plan" && resumableTools(pending);
+  const resumeAgent = !!pending?.agent && !!model && !thread?.archived && permission !== "Plan" && resumableTools(pending);
+  const toolCandidate = !pending?.agent && !!model && !thread?.archived && permission !== "Plan" && resumableTools(pending);
   useEffect(() => {
     setSavedRounds(0);
     if (!toolCandidate || !pending || !model) return;
@@ -111,9 +137,28 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const skills = useSkills();
   const bar = useContext(BarSlot);
   const skill = skills.find(s => s.name === skillName);
-  const available = [...commands,...skills];
+  // Resolve namespaced library shortcuts only on demand. A normal chat never scans a user's plugins.
+  const [shortcuts, setShortcuts] = useState<{ scope: string; items: LibraryItem[] }>();
+  const needsLibrary = chats.ready && /^\/[\w.-]+:/.test(draft);
+  useEffect(() => {
+    if (!needsLibrary) return;
+    let live = true;
+    void bridge.agentLibrary(agentScope).then(catalog => {
+      if (live) setShortcuts({ scope: agentScope, items: catalog.items });
+    }, err => { if (live) setNotice(message(err)); });
+    return () => { live = false; };
+  }, [bridge, agentScope, needsLibrary]);
+  const available: { name: string; description: string; key?: MessageKey; instruction?: LibraryItem }[] =
+    [...commands, ...agentCommands, ...skills.filter(s => !agentCommands.some(c => c.name === s.name))];
+  if (needsLibrary && shortcuts?.scope === agentScope) {
+    const existing = new Set(available.map(item => item.name));
+    for (const item of shortcuts.items) {
+      const name = (item.plugin ? item.name : "skill:" + item.name).toLowerCase();
+      if (!existing.has(name)) available.push({ name, instruction: item, description: item.source + " · " + item.kind });
+    }
+  }
   const query = draft.match(/^\/([^\s]*)/)?.[1].toLowerCase() || "";
-  const matches = available.filter(c => c.name.includes(query));
+  const matches = available.filter(c => c.name.includes(query)).sort((a, b) => Number(b.name === query) - Number(a.name === query));
   const mention = draft.match(/(?:^|\s)@([^@\n]{0,80})$/)?.[1];
   const choices = menu === "notes" ? notes.filter(n => provenance(n).toLowerCase().includes(mention?.toLowerCase() || "")).slice(0,12) : [];
   useEffect(() => {
@@ -128,18 +173,18 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const show = (kind:Menu) => { setReview(undefined); setMenu(menu === kind ? undefined : kind); setIndex(0); };
   function chooseMode(value:Permission) {
     chats.setPermission(value); setMenu(undefined); setReview(undefined);
-    if (value === "Plan") { setFeature(undefined); setSkillName(""); }
+    if (value === "Plan") { arm(undefined); setFeature(undefined); setSkillName(""); }
     focus();
   }
   function chooseFeature(value:Feature) {
     if (proofreading) { setNotice(t("chat.chooseModelFeature")); return; }
     if (permission === "Plan") chats.setPermission("Manual");
-    setFeature(value); setMenu(undefined); setReview(undefined); focus();
+    arm(undefined); setFeature(value); setMenu(undefined); setReview(undefined); focus();
   }
   function chooseSkill(value:Skill) {
     if (proofreading) { setNotice(t("chat.chooseModelSkill")); return; }
     if (permission === "Plan") chats.setPermission("Manual");
-    setSkillName(value.name); setMenu(undefined); focus();
+    arm(undefined); setSkillName(value.name); setMenu(undefined); focus();
   }
   function change(text:string) {
     chats.changeDraft(text); setReview(undefined); setNotice(""); setIndex(0);
@@ -159,11 +204,27 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     if (project) edit({type:"project", project});
     else edit({type:"project"});
   }
-  function runCommand(name:string) {
+  function runCommand(name:string, instruction?: LibraryItem) {
+    if (instruction) {
+      if ((agent?.skills?.length ?? 0) >= 4 && !agent?.skills?.includes(instruction.id)) {
+        setNotice("Select up to four instructions in Agents."); return;
+      }
+      const rest = draft.replace(/^\/[^\s]*\s*/, "");
+      if (rest !== draft) chats.changeDraft(rest);
+      const selected = [...new Set([...agent?.skills ?? [], instruction.id])];
+      return openAgents("setup", { mode: "solo", coding: false, ...agent, skills: selected });
+    }
     const rest = draft.replace(/^\/[^\s]*\s*/, "");
     if (rest !== draft) chats.changeDraft(rest);
     setMenu(undefined); setReview(undefined); focus();
     if (name === "find_skill") { prepareSkillSearch(rest === draft ? "" : rest); return settings("skills"); }
+    if (name === "agents") return openAgents("setup");
+    if (name === "tree") return openAgents("runs");
+    if (name === "library") return openAgents("library");
+    if (name === "learn") return openAgents("learning");
+    if (name === "advisor") return openAgents("setup", { mode: "solo", coding: false, askAdvisor: true });
+    if (name === "team" || name === "orchestrator" || name === "freehand" || name === "sage" || name === "neuromas")
+      return openAgents("setup", { mode: name, coding: name === "sage" });
     const custom = skills.find(s => s.name === name);
     if (custom) return chooseSkill(custom);
     const task = actions.find(k => k.toLowerCase() === name);
@@ -231,25 +292,38 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   }, [index, menu]);
 
   useEffect(() => {
-    if (busy) { setSkillName(""); setFeature(undefined); setReview(undefined); }
+    if (busy) { arm(undefined); setSkillName(""); setFeature(undefined); setReview(undefined); }
   }, [busy]);
   async function deliver(request: RequestOptions) {
-    if (!model || !(request.resumeId ? canResume || savedRounds > 0 : allowed)) return;
+    if (runRestriction && (request.agent || (request.resumeId && pending?.agent))) return;
+    if (!model || !(request.resumeId ? canResume || resumeAgent || savedRounds > 0 : allowed)) return;
     try {
       await chats.send(model, { ...request, cleanSlate });
     } catch(err) { setNotice(message(err)); setReview(undefined); }
   }
   function submit() {
     if (review) return;
-    const named = draft.match(/^\/([\w:-]+)(?:\s|$)/)?.[1]?.toLowerCase();
-    if (named && available.some(c=>c.name===named)) return runCommand(named);
+    const named = draft.match(/^\/([\w.:-]+)(?:\s|$)/)?.[1]?.toLowerCase();
+    if (named) {
+      const choices = available.filter(c => c.name === named);
+      if (choices.length > 1 && choices.some(c => c.instruction)) {
+        setNotice("Several instructions match. Choose the source under Agents → Library."); return;
+      }
+      if (choices.length) return runCommand(named, choices[0].instruction);
+      if (needsLibrary) {
+        setNotice(shortcuts?.scope === agentScope ? "Unknown instruction. Check Agents → Library." : "Opening the library…"); return;
+      }
+    }
     if (!allowed || !model) return;
+    if (agent && (proofreading || model.source === "sponsored" || permission === "Plan")) {
+      setNotice("Choose a connected chat model outside Plan mode for Agents."); return;
+    }
     if (proofreading) {
       setMenu(undefined); setNotice("");
       return void deliver({ permission, kind: "Chat", sources: [], council: [] });
     }
     const kind: Turn["kind"] = permission === "Plan" ? "Plan" : feature || "Chat";
-    const request: RequestOptions = {permission, kind, sources:[], council:[], ...(skill && {skill})};
+    const request: RequestOptions = {permission, kind, sources:[], council:[], ...(skill && {skill}), ...(agent && {agent})};
     setMenu(undefined); setNotice("");
     if (kind === "Swarm" || kind === "Research" || kind === "Council" || (permission === "Manual" && (skill || kind === "Artifact"))) return setReview(request);
     void deliver(request);
@@ -268,6 +342,17 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const shelf = menu === "commands" || menu === "help" || menu === "notes";
   return <section className={"conversation" + (!thread ? " fresh" : "") + (bar ? " headless" : "")}
     onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if (!thread?.archived && !review && !dock.current?.querySelector("[data-voice-busy]")) void attach(Array.from(e.dataTransfer.files));}}>
+    {agentTab && chats.ready && <AgentsView key={agentKey} bridge={bridge} scope={agentScope} thread={chats.currentId} runRestriction={runRestriction}
+      tab={agentTab} models={options.filter(m => chatProviders.includes(m.provider))} model={proofreading ? undefined : model}
+      initial={preset ?? agent ?? previousAgent} close={() => { showAgents(undefined); focus(); }}
+      choose={options => {
+        if (permission === "Plan") { setNotice("Leave Plan mode before using Agents."); showAgents(undefined); return; }
+        setFeature(undefined); setSkillName(""); arm({ scope: agentKey, options }); showAgents(undefined); focus();
+      }}
+      fork={id => {
+        showAgents(undefined);
+        void chats.fork(chats.currentId, id).then(child => { if (child) chats.open(child); }).catch(err => setNotice(message(err)));
+      }}/>}
     {thread && <>
       {/* The title, its menu and its cues sit in the window's top strip, beside the panel buttons. */}
       {bar ? createPortal(<header className="threadHead barHead">
@@ -291,7 +376,14 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
           openFinding(id, title);
         }}/>}
         <div className="transcript">
-          {thread.turns.map(t => <Answer key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}/>)}
+          {thread.turns.map(t => <Answer key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}
+            learning={!cleanSlate && t.learnable && !t.inherited && (t.status === "answered" || t.status === "verified") ? bridge : undefined}/>)}
+          {pending?.agent && !pending.inherited && <div className="actions">
+            <button className="secondary" onClick={() => openAgents("runs")}><Workflow/>{agentLabel(pending.agent.mode)} · {busy ? "View progress" : "Review run"}</button>
+            {resumeAgent && <button className="secondary" disabled={!!runRestriction} onClick={() => void deliver({ kind: "Chat", sources: [], council: [], permission, resumeId: pending.id })}>
+              <RotateCcw/>Resume agent</button>}
+            {resumeAgent && runRestriction && <small role="status">{runRestriction}</small>}
+          </div>}
           {pending && canResume && <button className="secondary" onClick={() => {
             setMenu(undefined); setNotice("");
             setReview({ kind: "Research", sources: pending.sources!, council: [], permission, resumeId: pending.id });
@@ -317,14 +409,18 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
         <div className="chatBox" inert={!!review && !!model}>
           <input ref={attachment} hidden type="file" multiple accept=".txt,.md,.markdown" onChange={e=>{void attach(Array.from(e.target.files || [])); e.target.value="";}}/>
           <Composer key={chats.projectId} bridge={bridge} input={input} onChange={change}
-            prompt={draft} modelId={model?.id} canSend={allowed} onSend={submit}
+            prompt={draft} modelId={model?.id} canSend={allowed && !(agent && runRestriction)} onSend={submit}
             onStop={busy ? () => chats.stop(pending) : undefined}
             menuOpen={menu === "plus" || menu === "permission"} onAdd={() => show("plus")}
-            controls={<ModePicker mode={mode} choose={value => {
+            controls={<><button type="button" className="subtle mpTrigger" aria-label="Agents" title="Agents" disabled={!chats.ready} onClick={() => openAgents(busy ? "runs" : "setup")}>
+              <Workflow/><span className="mpName">Agents</span></button>
+              <ModePicker mode={mode} choose={value => {
+              arm(undefined);
               if (value === "Default") { setFeature(undefined); setReview(undefined); focus(); }
               else chooseFeature(value);
-            }}/>}
-            selection={!proofreading && (feature === "Artifact" || skill) && <div className="taskLabels">
+            }}/></>}
+            selection={(agent || (!proofreading && (feature === "Artifact" || skill))) && <div className="taskLabels">
+              {agent && <button type="button" onClick={() => arm(undefined)}>{agentLabel(agent.mode)} · {agent.coding ? "Isolated coding" : "Read only"}<X/></button>}
               {feature === "Artifact" && <button type="button" onClick={()=>setFeature(undefined)}>{t(featureKey[feature])}<X/></button>}
               {skill && <SkillChip name={skill.name} remove={()=>setSkillName("")}/>}
             </div>}>
@@ -339,7 +435,10 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
                   if (e.key === "Enter" || e.key === "Tab") {
                     e.preventDefault();
                     if (menu === "notes") insertNote(choices[index] ?? choices[0]);
-                    else runCommand(matches[index]?.name ?? matches[0].name);
+                    else {
+                      const match = matches[index] ?? matches[0];
+                      runCommand(match.name, match.instruction);
+                    }
                     return;
                   }
                 }
@@ -357,6 +456,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
               <button role="menuitem" onClick={vault}><Network/>{t("nav.vault")}</button>
               <hr/>
               <button role="menuitem" onClick={() => { show("commands"); focus(); }}><Slash/>{t("chat.slashCommands")}<kbd>/</kbd></button>
+              <button role="menuitem" onClick={() => openAgents("library")}><Workflow/>Agent library<ChevronRight/></button>
               <button role="menuitem" onClick={() => settings("skills")}><BookOpen/>{t("settings.skills")}<ChevronRight/></button>
               <button role="menuitem" onClick={() => settings("plugins")}><Puzzle/>{t("settings.plugins")}<ChevronRight/></button>
               <button role="menuitem" onClick={() => settings("connectors")}><Plug/>{t("settings.connectors")}<ChevronRight/></button>
@@ -391,8 +491,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
             </> : <>
               <h3>{t("chat.commandsAndSkills")}</h3>
               {!matches.length && <p>{t("chat.noCommands")}</p>}
-              {matches.map((c,i)=><button key={c.name} aria-selected={index===i} onClick={()=>runCommand(c.name)}>
-                <b>/{c.name}</b><small>{"key" in c ? t(c.key) : c.description}</small>
+              {matches.map((c,i)=><button key={c.instruction?.id ?? c.name} aria-selected={index===i} onClick={()=>runCommand(c.name, c.instruction)}>
+                <b>/{c.name}</b><small>{c.key ? t(c.key) : c.description}</small>
               </button>)}
             </>}
           </div>}
@@ -418,7 +518,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
               }}/>
           </ComposerFooter>
         </div>
-        {notice && <p role="alert">{notice}</p>}
+        {agent && runRestriction ? <p role="status">{runRestriction}</p> : notice && <p role="alert">{notice}</p>}
         {!thread && !review && !proofreading && localStorage.getItem("suggestions")!=="off" && <div className="chatPrompts">
           {actions.map(name=>{const Icon=features[name];return <button className="subtle" key={name} aria-pressed={feature===name} onClick={()=>chooseFeature(name)}><Icon/>{t(featureKey[name])}</button>;})}
         </div>}

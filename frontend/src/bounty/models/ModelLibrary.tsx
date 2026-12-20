@@ -6,6 +6,9 @@ import { message } from "../reports";
 import { RankBadge, useRankings } from "./Rankings";
 import { compareModels, describe, metrics, noLimits, scores, sortFields, within, type SortField } from "./comparison";
 import { supportsLogin, useProviderLogin } from "./useProviderLogin";
+import { HubInstaller, type HubControls } from "./HubInstaller";
+import { HubBrowser } from "./HubBrowser";
+import { hubRepo } from "../../../../source/shared/gguf";
 import { ModelFilter } from "./ModelFilter";
 import { ProviderLogo } from "../ProviderLogo";
 import { currentModel, included, isFree, matchesModel, modelContext, preferences, toggle, visibleModels } from "./selection";
@@ -40,13 +43,27 @@ export function includeForChat(model: Model) {
 }
 
 type Props = {
-  deploy: (repo: string) => void; sponsored: Model[]; connections: Connection[]; bridge: NullwrightBridge;
+  controls: HubControls; sponsored: Model[]; connections: Connection[]; bridge: NullwrightBridge;
   update: (next: Connection) => void; checkingProviders: boolean; openProviders: () => void;
 };
 // Catalogs only cover some providers, and may be empty while accounts load.
 const providers = (Object.keys(names) as Provider[]).sort((a, b) => names[a].localeCompare(names[b]));
 const features = ["Reasoning", "Vision", "Tools", "Dedicated", "CVP · Defense Access"];
-export function ModelLibrary({ connections, bridge, sponsored, update, deploy, checkingProviders, openProviders }: Props) {
+export function ModelLibrary(props: Props) {
+  const [browse, setBrowse] = useState(true);
+  return <>
+    <div className="actions modelViews">
+      <h1 className="grow">Models</h1>
+      <div className="segments" role="group" aria-label="Model catalogs">
+        <button type="button" aria-pressed={browse} onClick={() => setBrowse(true)}><ProviderLogo provider="huggingface" size={15}/>Hugging Face</button>
+        <button type="button" aria-pressed={!browse} onClick={() => setBrowse(false)}>Model picker</button>
+      </div>
+    </div>
+    {browse ? <HubBrowser bridge={props.bridge} {...props.controls}/> : <PickerLibrary {...props}/>}
+  </>;
+}
+
+function PickerLibrary({ connections, bridge, sponsored, update, controls, checkingProviders, openProviders }: Props) {
   const prefs = usePreferences();
   const rankings = useRankings();
   const login = useProviderLogin(bridge);
@@ -161,8 +178,8 @@ export function ModelLibrary({ connections, bridge, sponsored, update, deploy, c
     setAdded(false); setFree(false); setLimit(40);
   }
   return <>
-    <h1>Models</h1>
     <p>Choose models for the picker. Select Needs key to sign in or add a key. Shared free models work without one.</p>
+    <div className="group"><HubInstaller {...controls}/></div>
     <div className="modelLibrary group">
       <label className="search"><Search/>
         <input autoFocus aria-label="Search models" placeholder="Search by name, model ID or provider" value={query} onChange={e => { setQuery(e.target.value); setLimit(40); }}/>
@@ -237,7 +254,10 @@ export function ModelLibrary({ connections, bridge, sponsored, update, deploy, c
             </div>
             {isFree(model) && <span className="mpFree">Free</span>}
             {model.endpointState && <span className="hfStatus" data-state={model.endpointState}>{endpointStatus(model.endpointState)}</span>}
-            {recipe && <button className="secondary" disabled={pending || !!recipe.unavailable} onClick={() => deploy(recipe.repo)}
+            {model.provider === "huggingface" && hubRepo(model.modelId) && <button className="subtle" type="button"
+              disabled={controls.hub.busy} onClick={() => void controls.hub.check(model.modelId!)}
+              title={"Check local GGUF options for " + model.modelId}>Run locally</button>}
+            {recipe && <button className="secondary" disabled={pending || !!recipe.unavailable} onClick={() => controls.deploy(recipe.repo)}
               title={recipe.unavailable || "Review a private Hugging Face endpoint"}>{recipe.unavailable ? "Unavailable" : "Deploy"}</button>}
             {catalogOnly ? null : active ? <button disabled={pending} className={chosen ? "secondary" : "subtle"} aria-pressed={chosen}
               title={(chosen ? "Remove " : "Add ") + model.label + (chosen ? " from picker" : " to picker")}
