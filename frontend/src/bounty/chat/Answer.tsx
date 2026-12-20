@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { SkillChip } from "./SkillChip";
-import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
-import { names, modelLabel } from "../../../../source/shared/nullwright";
+import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText, GraduationCap, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
+import { names, modelLabel, type NullwrightBridge } from "../../../../source/shared/nullwright";
+import { LearningFeedback } from "../Learning";
 import { ProviderLogo } from "../ProviderLogo";
 import { saveVaultOutput } from "../vault/store";
 import { citationCheck, citationLine, readingUsage } from "./literatureReview";
@@ -18,6 +19,7 @@ import { MonitorAlert } from "./MonitorAlert";
 import { parseWakePrompt } from "../../../../source/shared/monitors";
 
 type Props = {
+  learning?: NullwrightBridge;
   turn: Turn; full: boolean; planOnly:boolean; report:(summary:string)=>void;
   view: (panel:Panel)=>void; reuse:(text:string)=>void;
 };
@@ -58,8 +60,9 @@ function LiveReply({ turn, show }: { turn: Turn; show: () => void }) {
   </>;
 }
 
-export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
+export function Answer({turn, full, report, view, reuse, planOnly, learning}:Props) {
   const [copy, setCopy] = useState("Copy");
+  const [feedback, setFeedback] = useState<boolean>();
   const [readInline, setReadInline] = useState(false);
   const [saving, setSaving] = useState("");
   const {title, content: document} = turnArtifact(turn);
@@ -132,8 +135,13 @@ export function Answer({turn, full, report, view, reuse, planOnly}:Props) {
           <ThreadTip label={saving || "Save to vault"}><button className="icon" aria-label={saving || "Save to vault"} disabled={!!saving} onClick={save}>
             {saving === "Saved to vault" ? <Check/> : saving === "Save failed" ? <TriangleAlert/> : <NotebookPen/>}</button></ThreadTip>
         </>}
+        {learning && <button className={turn.learning?.length ? "subtle learningSources" : "icon learningToggle"}
+          title="Teach Glimmer" aria-label="Teach Glimmer" aria-expanded={!!feedback} onClick={() => setFeedback(!feedback)}>
+          <GraduationCap/>{!!turn.learning?.length && <span>{turn.learning.length} local {turn.learning.length === 1 ? "source" : "sources"}</span>}
+        </button>}
         <span className="replyFeedback" role="status">{copy !== "Copy" ? copy : saving}</span>
       </div>
+      {learning && feedback !== undefined && <div hidden={!feedback}><LearningFeedback bridge={learning} turn={turn}/></div>}
     </>}
     {turn.status === "pending" && <LiveReply turn={turn} show={activity}/>}
     {turn.detail && <div className="turnError"><TriangleAlert/><p className="failed" role="status">{turn.detail}</p>

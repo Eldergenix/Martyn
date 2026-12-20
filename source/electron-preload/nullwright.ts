@@ -75,12 +75,26 @@ export function exposeNullwright() {
     disconnect: provider => ipcRenderer.invoke("nullwright:disconnect", provider),
     refresh: provider => ipcRenderer.invoke("nullwright:refresh", provider),
     startLocalModel: id => ipcRenderer.invoke("nullwright:startLocalModel", id),
+    inspectHubModel: repo => ipcRenderer.invoke("nullwright:inspectHubModel", repo),
+    searchHubModels: input => ipcRenderer.invoke("nullwright:searchHubModels", input),
+    cancelHubSearch: () => { void ipcRenderer.invoke("nullwright:cancelHubSearch").catch(() => {}); },
+    installHubModel: request => ipcRenderer.invoke("nullwright:installHubModel", request),
+    cancelHubInstall: () => ipcRenderer.invoke("nullwright:cancelHubInstall"),
+    openEndpointSetup: repo => ipcRenderer.invoke("nullwright:openEndpointSetup", repo),
+    onHubProgress: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, progress: import("../shared/gguf.js").HubProgress) => listener(progress);
+      ipcRenderer.on("nullwright:hubProgress", receive);
+      return () => { ipcRenderer.removeListener("nullwright:hubProgress", receive); };
+    },
     localSystem: () => ipcRenderer.invoke("nullwright:localSystem"),
     localBenchmarks: id => ipcRenderer.invoke("nullwright:localBenchmarks", id),
     openLocalLink: url => ipcRenderer.invoke("nullwright:openLocalLink", url),
     testLocalModel: id => ipcRenderer.invoke("nullwright:testLocalModel", id),
     cancelLocalTest: id => ipcRenderer.invoke("nullwright:cancelLocalTest", id),
     chatSettings: () => ipcRenderer.invoke("nullwright:chatSettings"),
+    learning: action => ipcRenderer.invoke("nullwright:learning", action),
+    learn: task => ipcRenderer.invoke("nullwright:learn", task),
+    forgetLearningThread: thread => ipcRenderer.invoke("nullwright:forgetLearningThread", thread),
     setChatSettings: change => ipcRenderer.invoke("nullwright:setChatSettings", change),
     onChatSettings: listener => {
       const receive = (_event: Electron.IpcRendererEvent, value: import("../shared/chatSettings.js").ChatSettings) => listener(value);
@@ -95,7 +109,12 @@ export function exposeNullwright() {
       return () => { ipcRenderer.removeListener("nullwright:requestPreview", receive); ipcRenderer.removeListener("nullwright:requestPreviewDone", finish); };
     },
     answerRequestPreview: (id, send) => ipcRenderer.invoke("nullwright:answerRequestPreview", id, send),
-    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread, onActivity) => {
+    agentNight: (scope, thread, action) => ipcRenderer.invoke("nullwright:agentNight", scope, thread, action),
+    agentState: (scope, thread, action) => ipcRenderer.invoke("nullwright:agentState", scope, thread, action),
+    agentForget: (thread, stage) => ipcRenderer.invoke("nullwright:agentForget", thread, stage),
+    agentLibrary: (scope, source, plugin) => ipcRenderer.invoke("nullwright:agentLibrary", scope, source, plugin),
+    agentRead: (scope, id, reference) => ipcRenderer.invoke("nullwright:agentRead", scope, id, reference),
+    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread, onActivity, onLearning, agent) => {
       const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
         if (requestId === id) onText?.(delta);
       };
@@ -108,7 +127,12 @@ export function exposeNullwright() {
       if (onText) ipcRenderer.on("nullwright:replyText", receive);
       if (onActivity) ipcRenderer.on("nullwright:replyActivity", step);
       if (onCost) ipcRenderer.on("nullwright:replyCost", record);
-      try { return await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission, thread, !!onActivity); }
+      try {
+        const result = await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission, thread, !!onActivity, !!onLearning, agent);
+        if (typeof result === "string") return result;
+        onLearning?.(result.sources);
+        return result.answer;
+      }
       finally {
         if (onText) ipcRenderer.removeListener("nullwright:replyText", receive);
         if (onCost) ipcRenderer.removeListener("nullwright:replyCost", record);

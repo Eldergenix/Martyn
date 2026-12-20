@@ -1,3 +1,4 @@
+import { glimmerRepo } from "../../../../source/shared/gguf";
 import { useSyncExternalStore } from "react";
 import { catalogEntry, localCatalog, type LocalCatalogEntry } from "../../../../source/shared/localModels";
 import type { Model } from "../../../../source/shared/nullwright";
@@ -35,4 +36,4 @@ export function toggleLocal(id: string): boolean {
 
 /** Whether one of the installed local models is this catalog model. */
 export const installedAs = (entry: LocalCatalogEntry, installed: Model[]) =>
-  installed.find(model => model.provider === "local" && catalogEntry(model.modelId ?? model.label)?.id === entry.id);
+  installed.find(model => model.provider === "local" && model.modelId !== glimmerRepo && catalogEntry(model.modelId ?? model.label)?.id === entry.id);

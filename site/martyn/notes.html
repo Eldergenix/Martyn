@@ -1,0 +1,30 @@
+<section class="notes-game" aria-label="Collect the notes" lang="en" dir="ltr" hidden>
+  <button type="button" class="notes-stage" aria-label="Start Collect the notes" aria-describedby="notes-help">
+    <canvas aria-hidden="true"></canvas>
+    <span class="notes-hud" aria-hidden="true">
+      Lives <span class="notes-lives"><i></i><i></i><i></i></span><span class="notes-score">00000</span>
+    </span>
+    <span class="notes-prompt">Press SPACE to play</span>
+  </button>
+  <div class="notes-board">
+    <div>
+      <h3>Personal bests</h3>
+      <ol class="notes-records" aria-label="Best runs on this device"></ol>
+    </div>
+    <div id="notes-help">
+      <h3>Controls</h3>
+      <p>Start or pause <kbd>Space</kbd></p>
+      <p>Move up <kbd>↑</kbd></p>
+      <p>Move down <kbd>↓</kbd></p>
+      <p>Choose a lane <kbd>Click</kbd></p>
+    </div>
+    <div>
+      <h3>Collect the notes</h3>
+      <p>Match each note’s lane.</p>
+      <p>Catch a note to score a point.</p>
+      <p>Three misses end your run.</p>
+      <p>Scores stay on this device.</p>
+    </div>
+  </div>
+  <span class="notes-status" role="status"></span>
+</section>

@@ -141,6 +141,7 @@ test("OpenRouter validates before saving, routes text chats and cancels without 
   };
   const calls = [];
   let hold = false;
+  const started = Promise.withResolvers();
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const endpoint = url.slice("https://openrouter.ai/api/v1".length);
     calls.push({ url, options });
@@ -150,7 +151,11 @@ test("OpenRouter validates before saving, routes text chats and cancels without 
       { id: "lab/text:free", architecture: { input_modalities: ["text"], output_modalities: ["text"] } },
       { id: "lab/picture", architecture: { output_modalities: ["image"] } },
     ] });
-    if (hold) return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)));
+    if (hold) {
+      started.resolve();
+      options.signal.throwIfAborted();
+      return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)));
+    }
     return Response.json({ choices: [{ message: { content: "Answer" } }], usage: { cost: 0 } });
   });
   const store = new Providers(path, vault);
@@ -177,6 +182,7 @@ test("OpenRouter validates before saving, routes text chats and cancels without 
   const requestId = crypto.randomUUID();
   const pending = store.chat(requestId, id, messages, "");
   await assert.rejects(store.chat(requestId, id, messages, ""), /duplicate/);
+  await started.promise;
   store.stop(requestId);
   await assert.rejects(pending, /Stopped/);
   await store.disconnect("openrouter");

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { forgetThreadPanels } from "../usePanelTabs";
+import { learningModel } from "../../../../source/shared/learning";
+import { completedTask, importHistory } from "./completedTask";
 import { recordActivity } from "./replyActivity";
 import { previewReply } from "./replyPreview";
 import { chatProviders, summaryLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
@@ -57,6 +59,9 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       const group = last.startsWith("new:") ? last.slice(4) : "";
       open(records.current.get(last), rows.projects.some(p => p.id === group) ? group : "", false, true);
       setThreads(rows.threads); setProjects(rows.projects); setReady(true);
+      void importHistory(bridge, records.current).catch(() => {
+        if (alive) setIssue("Couldn’t finish importing older Glimmer lessons. Your chats are saved.");
+      });
     }).catch(() => setIssue("Cannot open local chat history. Check storage before sending."));
     return () => { alive = false; };
   }, []);
@@ -107,10 +112,14 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (id === currentId && patch.projectId !== undefined) setProjectId(patch.projectId);
     void save({ ...current, ...patch }).catch(() => setIssue("Chat changes could not be saved on this device."));
   }
-  async function fork(id: string) {
+  async function fork(id: string, through?: string) {
     const source = records.current.get(id);
     if (!source) return;
-    const child = forkThread(source);
+    const index = through ? source.turns.findIndex(t => t.id === through && t.agent && t.response) : source.turns.length - 1;
+    if (through && index < 0) throw new Error("This run is unavailable in the active conversation.");
+    const child = forkThread(through ? { ...source, turns: source.turns.slice(0, index + 1) } : source);
+    const parent = source.turns.slice(0, index + 1).findLast(t => t.agent && !t.inherited);
+    if (parent) child.agentParent = { thread: id, run: parent.id };
     await persist(child);
     publish(child);
     return child;
@@ -119,8 +128,14 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     const source = records.current.get(id);
     if (!source || deleting.current.has(id) || source.turns.some(turn => turn.status === "pending")) return;
     deleting.current.add(id);
-    try { await deleteThread(id); }
+    try {
+      // A project folder may remain granted after this chat disappears. Remove its
+      // schedule first and refuse deletion while the daemon still owns a run.
+      await bridge.agentForget(id, "schedule");
+      await deleteThread(id);
+    }
     finally { deleting.current.delete(id); }
+    void bridge.forgetLearningThread(id).catch(() => setIssue("Couldn’t remove this chat’s Glimmer lessons."));
     revisions.current.delete(id);
     records.current.delete(id);
     setThreads(Array.from(records.current.values()));
@@ -131,7 +146,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       if (localStorage.getItem(reservation) === id) localStorage.removeItem(reservation);
       if (selected.current === id) open(undefined, source.projectId);
       localStorage.removeItem("nullwright:branch:" + id);
-      await Promise.all([forgetThreadPanels(id), bridge.chatFolder("thread-" + id, "forget")]);
+      await Promise.all([forgetThreadPanels(id), bridge.chatFolder("thread-" + id, "forget"),
+        bridge.agentForget(id)]);
     }
     catch { setIssue("Chat deleted. Some saved panel data could not be removed."); }
   }
@@ -165,9 +181,11 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       const unseen = viewing.current !== id || !document.hasFocus();
       await save({ ...current, turns, updated: Date.now(),
         unread: unseen && !!result.response && result.status !== "stopped" ? "reply" : false });
-      if (result.status !== "answered" || result.kind !== "Artifact") return;
-      // The artifact viewer reads the saved turn. Only a separate read after commit can verify it.
-      result = checkSavedDocument(result, await readSavedTurn(id, turnId));
+      if (result.status !== "answered") return;
+      if (result.kind === "Artifact") result = checkSavedDocument(result, await readSavedTurn(id, turnId));
+      const task = completedTask(current, result);
+      if (task) void bridge.learn(task).catch(() => setIssue("Couldn’t save a local Glimmer lesson. The chat is saved."));
+      if (result.kind !== "Artifact") return;
     } catch {
       setIssue("Couldn’t confirm that the latest message was saved. Copy it before closing.");
       if (!result.response || result.status === "stopped") return;
@@ -204,18 +222,24 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       archived: false, title: prompt.replace(/\s+/g, " ").slice(0, 70), modelId: model.id,
     };
     if (current.archived || current.turns.at(-1)?.status === "pending") return;
+    const previous = current.turns.findLast(t => t.agent && !t.inherited);
+    const parent = previous ? { thread: chatId, run: previous.id } : current.agentParent;
+    const agent = resume ? resume.agent : options.agent && { ...options.agent, parent };
+    if (agent && (proofreading || options.kind !== "Chat" || options.skill || options.permission === "Plan" || model.id.startsWith("sponsored:")))
+      throw new Error("Agents require a connected chat model outside Plan mode.");
     const costs: NonNullable<Turn["costs"]> = [...resume?.costs ?? []];
     const recordCost = (entry: typeof costs[number]) => { costs.push(entry); };
+    const slate = options.cleanSlate ?? current.cleanSlate ?? false;
     const turn: Turn = {
+      learnable: !slate && !proofreading && !review?.journal.sourcesOnly && (!resume || !!resume.learnable),
       id: resume?.id ?? crypto.randomUUID(), prompt, status: "pending", model: model.label, provider: model.provider, startedAt: Date.now(),
       ...(review && { journal: review.journal, readings: review.readings, costs: [...costs] }),
       ...(model.endpointState === "scaledToZero" && { progress: "Waking the Hugging Face endpoint. This can take several minutes" }),
-      kind: options.kind, sources: options.sources, ...(options.skill && { skill: options.skill.name }),
+      kind: options.kind, ...(agent && { agent }), sources: options.sources, ...(options.skill && { skill: options.skill.name }),
       // A resumed reply keeps the steps its earlier run showed until the new run records them again.
       ...(resume?.activity && { activity: resume.activity }),
       ...(options.kind === "Artifact" && { requiredSections: options.requiredSections ?? [] }),
     };
-    const slate = options.cleanSlate ?? current.cleanSlate ?? false;
     const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(), cleanSlate: slate,
       turns: [...(resume ? current.turns.slice(0, -1) : current.turns), turn] };
     const pending = save(next);
@@ -266,7 +290,10 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         if (stopping.current.has(turn.id)) throw new Error("Stopped before synthesis.");
       }
       const sourcesOnly = review?.journal.sourcesOnly;
-      const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared);
+      // Agent workflows can fan out to other models. Local recall stays on direct Glimmer calls.
+      const recall = turn.learnable && !agent && !wake && learningModel(model.id) && !resume && !options.skill &&
+        (options.kind === "Chat" || options.kind === "Plan" || options.kind === "Artifact");
+      const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared, !!recall);
       const chatProject = wake ? projects.find(p => p.id === current.projectId) : project;
       // Clean Slate sends no project memory: councils, swarms and replies see only this chat.
       const notes = sourcesOnly || next.cleanSlate ? "" : chatProject?.notes ?? "";
@@ -305,10 +332,12 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         await previewReply(turn.id, async write => {
           // The chat's folder, chosen in the composer's project menu, is where the agent works.
           const scope = next.projectId ? "project-" + next.projectId : "thread-" + next.id;
+          let learning: string[] | undefined;
           const response = await bridge.chat(turn.id, model.id, lines, notes, effort, write, recordCost,
-            options.kind === "Research" ? "journal" : undefined, scope, options.permission, next.id, live.receive);
+            options.kind === "Research" ? "journal" : undefined, scope, options.permission, next.id, live.receive,
+            recall ? sources => { learning = sources; } : undefined, agent);
           const activity = live.take();
-          await finish(next.id, turn.id, { status: "answered", response, costs, ...(activity && { activity }) });
+          await finish(next.id, turn.id, { status: "answered", response, costs, ...(learning && { learning }), ...(activity && { activity }) });
           return response;
         });
       }

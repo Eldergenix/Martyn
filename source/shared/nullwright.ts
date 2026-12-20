@@ -2,6 +2,9 @@ const allClouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", 
 export type Cloud = typeof allClouds[number];
 export const clouds: readonly Cloud[] = allClouds;
 export type CustomAccount = `custom@${string}`;
+// The local adapter catalog uses the custom wire format. This non-UUID account
+// can be refreshed but cannot be saved or disconnected as a user endpoint.
+export const managedGlimmer = "custom@martyn-local";
 export type Account = Cloud | CustomAccount;
 export type GatewayOptions = { endpoint?: string; modelIds?: string[] };
 export type Local = "claude" | "codex";
@@ -66,7 +69,7 @@ export type SourceExcerpt = {
   title: string; text: string; url?: string;
   index?: JournalIndex; journal?: string; year?: number | undefined; authors?: string;
 };
-export type ChatLine = { role: "user" | "assistant"; content: string };
+export type ChatLine = { role: "user" | "assistant"; content: string; localOnly?: true };
 export const chatProviders: readonly Provider[] = ["claude", "codex", "local", "openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"];
 export const turnLimit = 12000;
 export const contextLimit = 48000;
@@ -90,6 +93,7 @@ export function obliterationTarget(model: Pick<Model, "provider" | "modelId" | "
   return repo && obliterationRepo.test(repo) ? repo : undefined;
 }
 
+import type { AgentBridge, AgentOptions } from "./agentRun.js";
 import type { ViewerBridge, ViewerBounds } from './viewer.js';
 import type { ExtensionsBridge } from './extensions.js';
 import type { SandboxSettingsBridge } from './sandboxCredentials.js';
@@ -106,7 +110,7 @@ export type ChatFolder = {
 };
 export type BranchSource = { scope: string; folderId: string; branch: string };
 
-export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexBridge, SandboxSettingsBridge, AgentControlBridge, MonitorsBridge, SecurityBridge {
+export interface NullwrightBridge extends AgentBridge, ViewerBridge, ExtensionsBridge, ArtexBridge, SandboxSettingsBridge, AgentControlBridge, MonitorsBridge, SecurityBridge {
   chatFolder(scope: string, action?: "choose" | "forget"): Promise<ChatFolder | undefined>;
   branchFiles(source: BranchSource): Promise<string[]>;
   branchCommits(source: BranchSource): Promise<Commit[]>;
@@ -151,6 +155,13 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   refresh(provider: Account | Local | OnDevice): Promise<Connection>;
   /** Starts the runtime of a model installed on this computer. Resolves once it is serving. */
   startLocalModel(id: string): Promise<void>;
+  inspectHubModel(repo: string): Promise<import("./gguf.js").HubPlan>;
+  searchHubModels(input: import("./gguf.js").HubSearch): Promise<import("./gguf.js").HubPage>;
+  cancelHubSearch(): void;
+  installHubModel(request: import("./gguf.js").HubInstall): Promise<Connection>;
+  cancelHubInstall(): Promise<void>;
+  onHubProgress(listener: (progress: import("./gguf.js").HubProgress) => void): () => void;
+  openEndpointSetup(repo: string): Promise<void>;
   /** This computer's memory, free disk and platform, to tell which local models it can run. */
   localSystem(): Promise<import("./localModels.js").LocalSystem>;
   /** A local catalog model's public benchmarks and ranking. */
@@ -162,6 +173,9 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
   cancelLocalTest(id: string): Promise<void>;
   /** Private mode, request preview and local reasoning effort, kept and enforced by the main process. */
   chatSettings(): Promise<import("./chatSettings.js").ChatSettings>;
+  learning(action?: import("./learning.js").LearningAction): Promise<import("./learning.js").LearningStatus>;
+  learn(task: import("./learning.js").LearningTask): Promise<void>;
+  forgetLearningThread(thread: string): Promise<void>;
   setChatSettings(change: Partial<import("./chatSettings.js").ChatSettings>): Promise<import("./chatSettings.js").ChatSettings>;
   onChatSettings(listener: (value: import("./chatSettings.js").ChatSettings) => void): () => void;
   /** A request waiting to be sent, while request preview is on; done is called with its id once it's answered or dropped. */
@@ -176,7 +190,10 @@ export interface NullwrightBridge extends ViewerBridge, ExtensionsBridge, ArtexB
     /** The conversation's id, which keeps what its replies have read when it moves to another project. */
     thread?: string,
     /** Receives the reply's activity as it happens: thinking, text between tool calls, each call, goals and sub-agents. */
-    onActivity?: (event: import("./activity.js").ActivityEvent) => void): Promise<string>;
+    onActivity?: (event: import("./activity.js").ActivityEvent) => void,
+    /** Only present on direct Glimmer turns that permit local recall. */
+    onLearning?: (sources: string[]) => void,
+    agent?: AgentOptions): Promise<string>;
   cancelChat(requestId: string): Promise<void>;
   /** Tool rounds saved by a failed or stopped reply on this model, which a resume can reuse. */
   toolProgress(requestId: string, model: string): Promise<number>;

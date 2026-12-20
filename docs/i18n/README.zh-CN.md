@@ -33,7 +33,7 @@
 
 **安装前须知**
 
-Martyn 0.18.7 的两个 Mac 版本均已使用 Developer ID 签名并通过 Apple 公证。Windows 安装程序未签名，系统可能会显示警告。[核对 SHA-256 校验和](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
+Martyn 0.18.8 的两个 Mac 版本均已使用 Developer ID 签名并通过 Apple 公证。Windows 安装程序未签名，系统可能会显示警告。[核对 SHA-256 校验和](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)。
 
 ## 创建第一个项目
 

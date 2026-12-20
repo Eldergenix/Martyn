@@ -5,14 +5,16 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Radar, KeyRound, Cloud, Container, Monitor, Moon, Sun, RefreshCw, Check, X, Boxes, BookOpen, Plug, Puzzle, Mic, MessageCircle, Languages, ShieldCheck } from "lucide-react";
 import type { ApprovalGrant } from "../../../source/shared/agentControl";
 import { locales, systemLocale, useI18n } from "./i18n";
-import { names, type Account, type Cloud as CloudId, type Connection, type Model, type NullwrightBridge } from "../../../source/shared/nullwright";
+import { managedGlimmer, names, type Account, type Cloud as CloudId, type Connection, type Model, type NullwrightBridge } from "../../../source/shared/nullwright";
 import { message } from "./reports";
 
 import { supportsLogin, useProviderLogin } from "./models/useProviderLogin";
+import type { HubControls } from "./models/HubInstaller";
 import { Deployments } from "./models/Deployments";
 import { ModelLibrary, includeForChat } from "./models/ModelLibrary";
 import { LocalModels } from "./models/LocalModels";
 import { useChatSettings } from "./chat/chatSettings";
+import { LearningSettings } from "./Learning";
 import type { ChatSettings as ChatSettingsValue } from "../../../source/shared/chatSettings";
 import { Extensions } from "./extensions/Extensions";
 import { Monitors } from "./Monitors";
@@ -27,6 +29,7 @@ const sections = [
 export type SettingsSection = (typeof sections)[number][0];
 export type Theme = "system" | "light" | "dark";
 type Props = {
+  hub: HubControls["hub"];
   bridge: NullwrightBridge; sponsored: Model[]; connections: Connection[]; theme: Theme; changeTheme: (theme: Theme) => void;
   section: SettingsSection; step: (s: SettingsSection) => void; attach: (text:string) => void;
   choose: (id: string) => void; back: () => void; update: (next: Connection) => void; loading: boolean;
@@ -35,7 +38,13 @@ export function Settings(props: Props) {
   const [deployRepo, setDeployRepo] = useState("");
   const { t } = useI18n();
   const { section } = props;
-  const providers = props.connections.slice();
+  const providers = props.connections.filter(c => c.account !== managedGlimmer);
+  const local = props.connections.find(c => c.provider === "local");
+  const controls: HubControls = {
+    hub: props.hub, installed: local?.models ?? [],
+    deploy: repo => { setDeployRepo(repo); props.step("deployments"); },
+    choose: model => { includeForChat(model); props.choose(model.id); },
+  };
   // Keep the Add endpoint row even for a saved single-server configuration.
   if (providers.some(c => c.provider === "custom" && !c.account && c.connected)) {
     providers.push({ provider: "custom", connected: false, models: [], detail: "Add another OpenAI-compatible server" });
@@ -50,11 +59,11 @@ export function Settings(props: Props) {
       </nav>
     </aside>
     <section className="settingsPage"><div className="tools drag"/><div className="scroll"><div className="settingsColumn">
-      {section === "models" ? <ModelLibrary deploy={repo => { setDeployRepo(repo); props.step("deployments"); }}
+      {section === "models" ? <ModelLibrary controls={controls}
         checkingProviders={props.loading} openProviders={() => props.step("providers")}
         update={props.update} sponsored={props.sponsored} bridge={props.bridge} connections={props.connections}/> :
         section === "deployments" ? <Deployments initial={deployRepo} bridge={props.bridge} account={props.connections.find(c => c.provider === "huggingface")}
-          update={props.update} providers={() => props.step("providers")} choose={model => { includeForChat(model); props.choose(model.id); }}/> :
+          update={props.update} providers={() => props.step("providers")} choose={controls.choose}/> :
         section === "sandboxes" ? <Sandboxes bridge={props.bridge}/> :
         section === "monitors" ? <Monitors bridge={props.bridge}/> :
         section === "voice" ? <VoiceSettings bridge={props.bridge}/> :
@@ -81,7 +90,7 @@ export function Settings(props: Props) {
             {providers.filter(c => c.provider !== "local" && (c.provider === "claude" || c.provider === "codex") === (section === "Subscriptions")).map(c =>
               <ProviderRow key={c.account ?? (c.provider === "custom" && !c.connected ? "add-custom" : c.provider)} info={c} bridge={props.bridge} update={props.update}/>)}
           </div>)}
-        <LocalModels bridge={props.bridge} info={props.connections.find(c => c.provider === "local")} update={props.update}/>
+        <LocalModels controls={controls} bridge={props.bridge} info={local} update={props.update}/>
       </>}
     </div></div></section>
   </div>;
@@ -274,6 +283,7 @@ function ChatSettings({ bridge }: { bridge: NullwrightBridge }) {
       </label>
       {failed && <p role="alert">{failed}</p>}
     </div>
+    <LearningSettings bridge={bridge}/>
     <div className="group"><header><h2>{t("chatSettings.localContext")}</h2>
       <p>{t("chatSettings.localContextHint")}</p>
     </header></div>

@@ -2,16 +2,23 @@ import { desktopUpdates, installerFor } from "./updates.js";
 import { randomUUID } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, nativeTheme, session, shell, powerMonitor } from "electron";
+import { existsSync } from "node:fs";
 import { join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { clouds, type ChatLine } from "../../shared/nullwright.js";
+import { clouds, managedGlimmer, type ChatLine } from "../../shared/nullwright.js";
+import { openLocalGlimmer } from "./agentGlimmer.js";
+import { activatedKinds } from "./glimmerActivation.js";
 import { createPanelWindows } from "./panelWindows.js";
 import { createViewer, exportArtifact } from "./viewer.js";
 import { importVault } from "./vault.js";
+import { LocalLearning } from "./learning.js";
+import { GlimmerTuning } from "./glimmerTuning.js";
+import type { LearningAction, LearningTask } from "../../shared/learning.js";
 import { pullRequest, pullRequestURL, pullChanges } from "./pullRequest.js";
 import { listResources, readResource } from "./extensions.js";
+import { extensionTools } from "./extensionTools.js";
 import { literature } from "./literature.js";
 import { renderChart } from "./ChartCard.js";
 import { createDictation } from "./dictation.js";
@@ -20,8 +27,14 @@ import { localTools, type Mode, type Session } from "./localTools.js";
 import { findSkill } from "./skillSearch.js";
 import { sponsoredModels } from "./sponsored.js";
 import { benchmarkRanks, benchmarkDetails, localBenchmarks, localLink } from "./benchmarks.js";
+import { HubModels } from "./hfLocal.js";
+import { hubRepo, type HubInstall, type HubSearch } from "../../shared/gguf.js";
 import { localSystem } from "./localModels.js";
 import { providerLogin } from "./login.js";
+import { AgentService } from "./agentService.js";
+import { AgentRuntime } from "./agentRuntime.js";
+import type { AgentAction, AgentOptions } from "../../shared/agentRun.js";
+import type { LibrarySource } from "../../shared/agentLibrary.js";
 import { Providers } from "./providers.js";
 import { combine, serialized } from "./agentTools.js";
 import { desktopExecutable, desktopTools } from "./desktopControl.js";
@@ -48,7 +61,9 @@ import { artexLocalUrl, type ArtexModelDraft, type ArtexSignIn, type ArtexTaskDr
 export function startNullwright(dist: string) {
   app.setName("Martyn");
   // Keep the original profile so existing projects, keys and conversations stay available.
-  app.setPath("userData", join(app.getPath("appData"), "Nullwright"));
+  const isolated = !app.isPackaged && process.argv.includes("--isolated-profile");
+  app.setPath("userData", isolated ? join(dist, "..", "profile") : join(app.getPath("appData"), "Nullwright"));
+  if (isolated) app.setPath("sessionData", app.getPath("userData"));
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
   const html = join(dist, "renderer", "index.html");
   const appIcon = () => join(dist, "icons", nativeTheme.shouldUseDarkColors ? "dark.png" : "light.png");
@@ -335,6 +350,31 @@ export function startNullwright(dist: string) {
     });
     // Requests waiting for the user to send them, when request preview is on.
     const previews = new Map<string, (send: boolean) => void>();
+    const profile = app.getPath("userData");
+    let tuning: GlimmerTuning | undefined;
+    if (process.platform === "darwin" && ["env/bin/python", "current.json"].some(name => existsSync(join(profile, "glimmer-tuning", name)))) {
+      try {
+        tuning = new GlimmerTuning(profile, join(dist, "training"), {
+          idle: () => powerMonitor.getSystemIdleTime(),
+          busy: () => store.busyForTraining,
+          release: () => store.localModels.releaseIdleMuse(),
+          rewarm: () => { void store.startLocalModel("local:muse:glimmer_1_5").catch(() => {}); },
+        });
+      } catch { console.warn("Cannot read Glimmer tuning state. Using original weights."); }
+    }
+    const memory = new LocalLearning(profile, undefined, tuning);
+    app.on("before-quit", () => { void memory.close(); });
+    handle("learning", (action?: LearningAction) => memory.action(action, async () => {
+      const owner = win;
+      if (!owner || owner.isDestroyed()) return;
+      const picked = await dialog.showOpenDialog(owner, {
+        title: "Obsidian findings for Glimmer", properties: ["openDirectory"], buttonLabel: "Use this folder",
+        message: "Read local Markdown findings for Glimmer replies. Original notes are left untouched.",
+      });
+      if (!picked.canceled && win === owner && !owner.isDestroyed()) return picked.filePaths[0];
+    }));
+    handle("learn", (task: LearningTask) => memory.learn(task));
+    handle("forgetLearningThread", (id: string) => memory.forgetThread(id));
     const store = new Providers(app.getPath("userData"), safeStorage,
       // Unpackaged builds only. Release builds never read developer keys.
       app.isPackaged ? {} : {
@@ -350,6 +390,9 @@ export function startNullwright(dist: string) {
         // Created below; a chat cannot start before the window, so it exists by then.
         await artexAgentTools(artex),
       ]), {
+        async extensions(scope, signal) {
+          return extensionTools(app.getPath("userData"), await agents.library(scope), confirmAgent, signal);
+        },
         // Files and a shell in the chat's own folder.
         async localTools(scope, agent, tainted, sandboxes, mode, taint) {
           const root = await folders.path(scope);
@@ -395,7 +438,8 @@ export function startNullwright(dist: string) {
           });
           return picked.canceled || owner !== win ? undefined : picked.filePaths[0];
         },
-      });
+      }, { activatedKinds, openLocalGlimmer, folder: folders.path });
+    store.localModels.tuning = tuning;
     const obliterations = new Obliterations({
       folder: app.getPath("userData"),
       emit: run => { if (win && !win.isDestroyed()) win.webContents.send("nullwright:obliteration", run); },
@@ -461,7 +505,46 @@ export function startNullwright(dist: string) {
     handle("obliterations", () => obliterations.list());
     handle("obliterate", (repo: string) => obliterations.start(repo));
     handle("cancelObliteration", (repo: string) => obliterations.cancel(repo));
-    app.on("before-quit", () => { store.stopAll(); store.localModels.stopStarted(); });
+    const data = app.getPath("userData");
+    const hubModels = new HubModels(join(data, "gguf"), () => localSystem(data), () => store.huggingfaceToken(),
+      () => store.localModels.hasLlamaServer());
+    handle("inspectHubModel", (repo: string) => hubModels.inspect(repo));
+    handle("searchHubModels", (input: HubSearch) => hubModels.search(input));
+    handle("cancelHubSearch", () => hubModels.cancelSearch());
+    handle("installHubModel", async (request: HubInstall) => {
+      await hubModels.install(request, progress => {
+        if (win && !win.isDestroyed()) win.webContents.send("nullwright:hubProgress", progress);
+      });
+      return store.refresh("local");
+    });
+    handle("cancelHubInstall", () => hubModels.cancel());
+    handle("openEndpointSetup", (input: string) => {
+      const id = hubRepo(input);
+      if (!id) throw new Error("Choose a Hugging Face repository.");
+      return shell.openExternal("https://endpoints.huggingface.co/new?repository=" + encodeURIComponent(id));
+    });
+    const agents = new AgentRuntime(app.getPath("userData"), folders.path, confirmAgent, request => store.agentModel(request),
+      app.isPackaged ? undefined : join(dist, "..", "..", "agent-assets"));
+    const night = new AgentService(app.getPath("userData"), folders, () => store.nightModels());
+    handle("agentNight", night.state.bind(night));
+    handle("agentState", async (scope: string, thread: string, action?: AgentAction) => {
+      const active = night.active(thread);
+      if (active && action) throw new Error("Wait for the background job or cancel it in Overnight.");
+      const state = await agents.state(scope, thread, action);
+      const run = state.runs.find(row => row.id === active && row.status === "interrupted");
+      if (run) run.status = "running";
+      return state;
+    });
+    handle("agentForget", async (thread: string, stage?: "schedule") => {
+      night.forget(thread, stage === "schedule");
+      if (stage !== "schedule") await agents.forget(thread);
+    });
+    handle("agentLibrary", async (scope: string, source?: LibrarySource, plugin?: string) => {
+      const library = await agents.library(scope);
+      return source ? library.install(source, plugin) : library.list();
+    });
+    handle("agentRead", async (scope: string, id: string, reference?: string) => (await agents.library(scope)).read(id, reference));
+    app.on("before-quit", () => { agents.shutdown(); hubModels.cancelSearch(); hubModels.cancel(); store.stopAll(); store.localModels.stopStarted(); });
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
     handle("cancelDictation", dictation.cancel);
@@ -534,7 +617,7 @@ export function startNullwright(dist: string) {
     handle("signIn", login.signIn);
     handle("cancelSignIn", login.cancel);
     app.on("before-quit", () => login.cancel());
-    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), store.refresh("local"), ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id))]));
+    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), store.refresh("local"), ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id)), store.refresh(managedGlimmer)]));
     handle("refresh", store.refresh.bind(store));
     handle("startLocalModel", store.startLocalModel.bind(store));
     handle("testLocalModel", store.testLocalModel.bind(store));
@@ -557,16 +640,20 @@ export function startNullwright(dist: string) {
     });
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string, activity?: boolean) => {
+    handle("chat", async (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string, activity?: boolean, recall?: boolean, options?: AgentOptions) => {
       const owner = win;
       const emit = (name: string, value: unknown) => {
         if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
           owner.webContents.send("nullwright:" + name, id, value);
       };
-      return store.chat(id, model, messages, notes, effort,
+      let sources: string[] | undefined;
+      const answer = await store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
         meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope, permission, thread,
-        activity === true ? event => emit("replyActivity", event) : undefined);
+        activity === true ? event => emit("replyActivity", event) : undefined,
+        recall === true ? { memory, used: labels => { sources = labels; } } : undefined,
+        options && { runtime: agents, options });
+      return sources ? { answer, sources } : answer;
     });
     handle("stop", store.stop.bind(store));
     handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));

@@ -70,6 +70,47 @@ test("Retry-After accepts seconds and HTTP dates", () => {
   assert.equal(retryAfter(null), undefined);
 });
 
+test("ExecuTorch tolerates long active generations, stops a stalled stream and honors cancellation", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  let requests = 0, stream;
+  const local = {
+    ...route, provider: "custom", url: "http://127.0.0.1:8000/v1", model: "glimmer_1_5",
+    transport: async (_, { signal }) => {
+      requests++;
+      return new Response(new ReadableStream({ start(controller) {
+        signal.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+        stream = delta => controller.enqueue(new TextEncoder().encode("data: " +
+          (delta ? JSON.stringify({ choices: [{ delta }] }) : "[DONE]") + "\n\n"));
+      } }), { headers: { "content-type": "text/event-stream" } });
+    },
+  };
+  // The unattended route has no preview callback. Progress still matters.
+  const answer = complete(local, "", messages);
+  await tick();
+  t.mock.timers.tick(240000);
+  stream({ reasoning_content: "private" });
+  await tick();
+  t.mock.timers.tick(240000);
+  stream({ content: "done" });
+  stream(null);
+  assert.equal(await answer, "done");
+
+  const stalled = complete(local, "", messages);
+  await tick();
+  t.mock.timers.tick(210000);
+  stream({});
+  await tick();
+  t.mock.timers.tick(90001);
+  await assert.rejects(stalled, /no progress/);
+  const stop = new AbortController();
+  const cancelled = complete(local, "", messages, stop.signal);
+  await tick();
+  stop.abort();
+  await assert.rejects(cancelled, { name: "AbortError" });
+  assert.equal(requests, 3, "a stalled or cancelled stream must not be replayed");
+});
+
 // ── Goals ────────────────────────────────────────────────────────────────────
 
 test("An open goal keeps the reply going until the model closes it", async t => {

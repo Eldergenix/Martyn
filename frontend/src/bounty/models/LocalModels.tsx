@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, Download, FlaskConical, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowUpRight, Check, Cloud, Download, FlaskConical, Plus, RefreshCw, X } from "lucide-react";
 import { canRun, catalogEntry, localCatalog, makerNames, repoPage, type LocalBenchmarks, type LocalCatalogEntry, type LocalSystem, type LocalTest } from "../../../../source/shared/localModels";
 import { localEfforts, type LocalEffort } from "../../../../source/shared/chatSettings";
 import { useChatSettings } from "../chat/chatSettings";
@@ -7,13 +7,14 @@ import type { Connection, NullwrightBridge } from "../../../../source/shared/nul
 import { ProviderLogo } from "../ProviderLogo";
 import { message } from "../reports";
 import { installedAs, toggleLocal, useAddedLocal } from "./localCatalog";
+import { HubInstaller, type HubControls } from "./HubInstaller";
 import { MakerLogo } from "./MakerLogo";
 
-type Props = { bridge: NullwrightBridge; info: Connection | undefined; update: (next: Connection) => void };
+type Props = { controls: HubControls; bridge: NullwrightBridge; info: Connection | undefined; update: (next: Connection) => void };
 type Scores = Record<string, LocalBenchmarks | "failed">;
 
 /** Settings → Providers → Local: models on this computer, and open models worth installing. */
-export function LocalModels({ bridge, info, update }: Props) {
+export function LocalModels({ controls, bridge, info, update }: Props) {
   const added = useAddedLocal();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -54,10 +55,6 @@ export function LocalModels({ bridge, info, update }: Props) {
   function toggle(id: string) {
     if (!toggleLocal(id)) setError("Could not save this choice. Check the app's storage and try again.");
   }
-  function get(entry: LocalCatalogEntry) {
-    setError("");
-    bridge.openLocalLink(repoPage(entry)).catch(err => setError(message(err)));
-  }
   return <div className="group localModels">
     <header><h2>Local</h2><p>Models on this computer from Muse Inference, Ollama, LM Studio, llama.cpp or MLX, which Martyn starts
       when you pick one, and from vLLM or Jan while they run. They appear in the model picker on their own. The models run
@@ -92,17 +89,17 @@ export function LocalModels({ bridge, info, update }: Props) {
       </ul>}
       {error && <p role="alert">{error}</p>}
       <label className="row localEffort"><div className="grow"><strong>Reasoning effort</strong>
-        <p>Sent to local models in the form each runtime reads. A server that rejects it gets the request again without it.</p></div>
+        <p>Auto uses Low for faster Glimmer 1.5 replies and the model default elsewhere. Choose Model default for Glimmer’s full reasoning effort.</p></div>
         <select value={prefs?.localEffort ?? "default"} disabled={!prefs}
           onChange={e => { setError(""); setPrefs({ localEffort: e.target.value as LocalEffort }).catch(err => setError(message(err))); }}>
-          {localEfforts.map(value => <option key={value} value={value}>{value === "default" ? "Model default" : value[0]!.toUpperCase() + value.slice(1)}</option>)}
+          {localEfforts.map(value => <option key={value} value={value}>{value === "default" ? "Auto" : value === "model" ? "Model default" : value[0]!.toUpperCase() + value.slice(1)}</option>)}
         </select>
       </label>
     </section>
+    <HubInstaller {...controls}/>
     <section className="provider localCatalog">
-      <header><h3>Models you can install</h3><p>Open models that run well on a Mac with 36 GB of memory, as of December 2026.
-        Get opens the official download page when this computer can run the model. Install it with Ollama, LM Studio or
-        Muse Inference, then refresh. Choose a name for its benchmarks.</p></header>
+      <header><h3>Models you can install</h3><p>Choose a model to see its benchmarks and original weights.
+        Check fit looks up GGUF downloads for this computer. Deploy opens a review of inference options.</p></header>
       <ul aria-label="Local models to install">
         {localCatalog.map(entry => {
           const present = installedAs(entry, installed);
@@ -126,10 +123,11 @@ export function LocalModels({ bridge, info, update }: Props) {
               {fit && !present && (!fit.ok ? <small className="localWarn">{fit.reason}</small> : fit.note && <small>{fit.note}</small>)}
             </div>
             {present ? <span className="hfStatus" data-state="running">Installed</span> : <>
-              <button type="button" className="secondary" disabled={!fit?.ok} onClick={() => get(entry)}
-                title={!fit ? "Checking this computer…" : fit.ok ? "Open " + entry.repo + " on Hugging Face" : fit.reason}
-                aria-label={"Get " + entry.name + (fit && !fit.ok ? ", unavailable: " + fit.reason : "")}>
-                <Download aria-hidden="true"/>Get</button>
+              {fit && !fit.ok && <button type="button" className="secondary" title={fit.reason}
+                onClick={() => controls.deploy(entry.repo)}><Cloud aria-hidden="true"/>Deploy</button>}
+              <button type="button" className="secondary" disabled={controls.hub.busy} onClick={() => void controls.hub.check(entry.repo)}
+                title={"Check GGUF downloads for " + entry.repo} aria-label={"Check fit for " + entry.name}>
+                <Download aria-hidden="true"/>{fit && !fit.ok ? "Other sizes" : "Check fit"}</button>
               <button type="button" className="secondary" aria-pressed={chosen} onClick={() => toggle(entry.id)}
                 title={chosen ? "Remove from the model picker" : "Add to the model picker"}>
                 {chosen ? <><Check aria-hidden="true"/>In picker</> : <><Plus aria-hidden="true"/>Add to picker</>}

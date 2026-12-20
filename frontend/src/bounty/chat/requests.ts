@@ -3,6 +3,7 @@ import type { Permission, Turn } from "./history";
 import type { Skill } from "../extensions/skills";
 
 export type RequestOptions = {
+  agent?: Turn["agent"];
   permission: Permission;
   kind: NonNullable<Turn["kind"]>;
   sources: SourceExcerpt[];

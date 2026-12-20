@@ -259,7 +259,8 @@ export function PanelPage({ readOnly, bridge, rename, attach }: WithBridge & {
   </div>;
 }
 
-export function PanelChat({ bridge, selected, models, settings, attach }: WithBridge & {
+export function PanelChat({ bridge, selected, models, settings, attach, learningScope }: WithBridge & {
+  learningScope?: { thread: string; project: string };
   selected: string; models: Model[]; settings(): void; attach(text: string): void;
 }) {
   const [turns, setTurns] = useTabField<Turn[]>("sideTurns", []);
@@ -291,6 +292,8 @@ export function PanelChat({ bridge, selected, models, settings, attach }: WithBr
         delta => { if (current.current === id) setPartial(text => text + delta); });
       if (current.current !== id) return;
       setTurns(old => [...old, { id, prompt, response, provider: model.provider, model: model.label, status: "answered" }]);
+      if (learningScope) void bridge.learn({ ...learningScope, id, prompt, answer: response, model: model.provider + " · " + model.label })
+        .catch(() => setIssue("Couldn’t save the local Glimmer lesson."));
       setDraft("");
     } catch (error) { if (current.current === id) setIssue(message(error)); }
     finally { if (current.current === id) { current.current = ""; setPending(""); setPartial(""); } }

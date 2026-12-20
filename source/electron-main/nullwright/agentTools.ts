@@ -17,6 +17,14 @@ export type Confirm = (approval: Approval) => Promise<boolean>;
 
 /** Tools one reply may use, with what the system prompt should say about them. */
 export type AgentTools = {
+  /** Bound by the Agents runtime after tools are combined. Includes built-in goal and delegation calls. */
+  session?: {
+    freehand: boolean;
+    extended: boolean;
+    dispatch(id: string, name: string, args: unknown, signal: AbortSignal, run: () => Promise<string>): Promise<string>;
+    wantsCompact(): boolean;
+    compact(signal: AbortSignal): Promise<string>;
+  };
   tools: ToolSpec[];
   instruction: string;
   /** How long one call may run, including time the user spends on an approval. */

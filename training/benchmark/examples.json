@@ -1,0 +1,76 @@
+[
+  {
+    "id": "line-column", "domain": "editor",
+    "signature": "def location(source, offset):",
+    "prompt": "Convert a zero-based character offset, including the end of a file, to a one-based (line, column) pair. A newline belongs to the previous line. Raise ValueError for offsets outside the file.",
+    "answer": "def location(source, offset):\n    if not 0 <= offset <= len(source):\n        raise ValueError(offset)\n    line = source.count('\\n', 0, offset) + 1\n    return line, offset - source.rfind('\\n', 0, offset)",
+    "tests": "assert location('',0)==(1,1)\nassert location('ab\\nx',2)==(1,3)\nassert location('ab\\nx',3)==(2,1)\nassert location('ab\\nx',4)==(2,2)\ntry: location('abc',4)\nexcept ValueError: pass\nelse: raise AssertionError"
+  },
+  {
+    "id": "coalesce", "domain": "editor",
+    "signature": "def coalesce(spans):",
+    "prompt": "Combine touching or overlapping half-open (start, end) editor ranges. Ignore ranges with end <= start. Return the combined ranges as sorted tuples without modifying the input.",
+    "answer": "def coalesce(spans):\n    out = []\n    for start, end in sorted(spans):\n        if end <= start:\n            continue\n        if out and start <= out[-1][1]:\n            left, right = out[-1]\n            out[-1] = (left, max(right, end))\n        else:\n            out.append((start, end))\n    return out",
+    "tests": "spans = [(4,6),(0,4),(9,11),(3,4),(8,2)]\nassert coalesce(spans)==[(0,6),(9,11)]\nassert spans[0]==(4,6)\nassert coalesce([])==[]"
+  },
+  {
+    "id": "event-log", "domain": "telemetry",
+    "signature": "def elapsed(events):",
+    "prompt": "Compute total active duration per process from time-ordered (name, event, timestamp) records. 'begin' starts a span if idle, 'end' closes it. Ignore unpaired records and other events. Include processes with at least one closed span.",
+    "answer": "def elapsed(events):\n    starts, totals = {}, {}\n    for name, event, time in events:\n        if event == 'begin':\n            starts.setdefault(name, time)\n        elif event == 'end' and name in starts:\n            totals[name] = totals.get(name, 0) + time - starts.pop(name)\n    return totals",
+    "tests": "assert elapsed([('a','begin',1),('b','begin',2),('a','begin',3),('a','end',5),('a','end',6),('a','begin',7),('a','end',9)])=={'a':6}\nassert elapsed([])=={}"
+  },
+  {
+    "id": "ansi", "domain": "terminal",
+    "signature": "def strip_sgr(text):",
+    "prompt": "Remove terminal color sequences consisting of ESC then a literal left bracket, zero or more digits, colons or semicolons and an m. Preserve other escape sequences.",
+    "answer": "def strip_sgr(text):\n    import re\n    return re.sub(r'\\x1b\\[[0-9:;]*m', '', text)",
+    "tests": "assert strip_sgr('a\\x1b[31;1mred\\x1b[m\\x1b[2J')=='ared\\x1b[2J'\nassert strip_sgr('abc')=='abc'"
+  },
+  {
+    "id": "settings", "domain": "config",
+    "signature": "def overlay(base, patch):",
+    "prompt": "Apply a nested settings patch to a dictionary. None removes a key, a dictionary recursively updates an existing dictionary or starts a new one, and other values replace the previous value. Return an independent deep copy.",
+    "answer": "def overlay(base, patch):\n    from copy import deepcopy\n    result = deepcopy(base)\n    for key, value in patch.items():\n        if value is None:\n            result.pop(key, None)\n        elif isinstance(value, dict):\n            current = result.get(key)\n            result[key] = overlay(current if isinstance(current, dict) else {}, value)\n        else:\n            result[key] = deepcopy(value)\n    return result",
+    "tests": "a={'x':{'a':3,'b':4},'z':1}; b={'x':{'a':None,'k':[3]},'z':{'x':1}}\nout=overlay(a,b)\nassert out=={'x':{'b':4,'k':[3]},'z':{'x':1}}\nout['x']['k'].append(2)\nassert b['x']['k']==[3] and a['x']['a']==3"
+  },
+  {
+    "id": "retry-delay", "domain": "scheduler",
+    "signature": "def backoff(attempt, minimum, limit):",
+    "prompt": "Return an exponential retry delay starting at minimum for attempt 0. Double on each retry and saturate at limit. Arguments are integers. Reject nonpositive minimum, negative attempt or limit below minimum with ValueError. Handle very large attempts efficiently.",
+    "answer": "def backoff(attempt, minimum, limit):\n    if attempt < 0 or minimum <= 0 or limit < minimum:\n        raise ValueError('invalid retry parameters')\n    return min(limit, minimum << min(attempt, limit.bit_length()))",
+    "tests": "assert backoff(0,2,9)==2\nassert backoff(2,2,9)==8\nassert backoff(10**12,2,9)==9\ntry: backoff(-1,1,9)\nexcept ValueError: pass\nelse: raise AssertionError"
+  },
+  {
+    "id": "suffixes", "domain": "search",
+    "signature": "def extensions(paths):",
+    "prompt": "Count lowercase file extensions in a list of POSIX paths. Use the last dot of the basename, exclude the dot, and skip trailing dots, empty names and files where the only dot is at index zero.",
+    "answer": "def extensions(paths):\n    counts = {}\n    for path in paths:\n        name = path.rsplit('/', 1)[-1]\n        stem, _, suffix = name.rpartition('.')\n        if stem and suffix:\n            key = suffix.lower()\n            counts[key] = counts.get(key, 0) + 1\n    return counts",
+    "tests": "assert extensions(['dir.tmp/a.PY','.env','a.gz','a.tar.GZ','x.','path.x/noext','.k.py'])=={'py':2,'gz':2}\nassert extensions([])=={}"
+  },
+  {
+    "id": "ring", "domain": "cache",
+    "signature": "def lru(keys, capacity):",
+    "prompt": "Simulate an LRU cache over a sequence of string keys. Return the contents in least to most recent order. Nonpositive capacity gives an empty cache. Use O(capacity) extra space.",
+    "answer": "def lru(keys, capacity):\n    if capacity <= 0:\n        return []\n    from collections import OrderedDict\n    cache = OrderedDict()\n    for key in keys:\n        cache[key] = None\n        cache.move_to_end(key)\n        if len(cache) > capacity:\n            cache.popitem(last=False)\n    return list(cache)",
+    "tests": "assert lru('abac',2)==['a','c']\nassert lru('ab',0)==[]\nassert lru('abcba',3)==['c','b','a']"
+  },
+  {
+    "id": "pin-columns", "validation": true, "signature": "def indent(line):",
+    "prompt": "Count the number of leading ASCII spaces. Stop on tabs or other characters.",
+    "answer": "def indent(line):\n    return len(line) - len(line.lstrip(' '))",
+    "tests": "assert indent('  x')==2\nassert indent(' \\t x')==1\nassert indent('')==0"
+  },
+  {
+    "id": "pin-groups", "validation": true, "signature": "def group_by_project(rows):",
+    "prompt": "Group each row dictionary under the value of its 'project' field, retaining input order within each list. Skip rows missing the field. Return a plain dictionary.",
+    "answer": "def group_by_project(rows):\n    groups = {}\n    for row in rows:\n        if 'project' in row:\n            groups.setdefault(row['project'], []).append(row)\n    return groups",
+    "tests": "rows=[{'project':'x'}, {}, {'project':'x','v':1}]\nassert group_by_project(rows)=={'x':[rows[0],rows[2]]}"
+  },
+  {
+    "id": "pin-format", "validation": true, "signature": "def normalize_newlines(text):",
+    "prompt": "Replace CRLF and standalone carriage returns with LF, keeping all other characters exactly.",
+    "answer": "def normalize_newlines(text):\n    return text.replace('\\r\\n', '\\n').replace('\\r', '\\n')",
+    "tests": "assert normalize_newlines('a\\r\\nb\\r')=='a\\nb\\n'\nassert normalize_newlines('x\\n')=='x\\n'"
+  }
+]

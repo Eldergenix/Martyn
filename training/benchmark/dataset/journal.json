@@ -1,0 +1,146 @@
+[
+  {
+    "id": "journal-replay",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def replay(data):",
+    "prompt": "Read a Martyn AgentJournal JSONL byte string. Keep only newline-terminated records and skip empty lines. Return parsed events in append order. Require parent to be null for the first event and the preceding event's id thereafter. Raise ValueError for a broken chain.",
+    "answer": "def replay(data):\n    import json\n    events = []\n    parent = None\n    for line in data.split(b'\\n')[:-1]:\n        if not line:\n            continue\n        event = json.loads(line)\n        if event['parent'] != parent:\n            raise ValueError('broken journal chain')\n        events.append(event)\n        parent = event['id']\n    return events",
+    "tests": "a = b'{\"id\":\"a\",\"parent\":null}\\n'\nb = b'{\"id\":\"b\",\"parent\":\"a\"}\\n'\nassert replay(b'partial') == []\nassert replay(a + b[:-1]) == [{'id':'a','parent':None}]\nassert [e['id'] for e in replay(a + b'\\n' + b + b'\\xff')] == ['a','b']\nfor damaged in [b, a + a]:\n    try: replay(damaged)\n    except ValueError: pass\n    else: raise AssertionError"
+  },
+  {
+    "id": "journal-model-path",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def model_path(events):",
+    "prompt": "Given decoded Martyn AgentJournal events for a run, return its route history as a list of model names. Start with the original run model, then follow run status changes including resumes. Collapse adjacent repeats. Ignore models used only in individual steps.",
+    "answer": "def model_path(events):\n    models = []\n    for event in events:\n        if event['type'] == 'start':\n            model = event['record']['model']\n        elif event['type'] == 'status':\n            model = event['model']\n        else:\n            continue\n        if not models or models[-1] != model:\n            models.append(model)\n    return models",
+    "tests": "start = {'type':'start','record':{'model':'a'}}\nretry = {'type':'status','model':'b','status':'running'}\nassert model_path([]) == []\nassert model_path([start, {'type':'step','step':{'model':'x'}}]) == ['a']\nassert model_path([start, retry, dict(retry, status='failed'), dict(retry, model='a')]) == ['a','b','a']"
+  },
+  {
+    "id": "journal-status-card",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def status_card(events):",
+    "prompt": "Build the status portion of a run card from decoded Martyn AgentJournal events. Return the latest run status, model, detail and final answer as a tuple. Use the start record until the first status update. Missing or empty optional fields become None, never carry them over. Return None for no run.",
+    "answer": "def status_card(events):\n    for event in reversed(events):\n        if event['type'] in ('start', 'status'):\n            row = event['record'] if event['type'] == 'start' else event\n            return row['status'], row['model'], row.get('detail') or None, row.get('answer') or None\n    return None",
+    "tests": "start = {'type':'start','record':{'model':'a','status':'running'}}\nfail = {'type':'status','model':'a','status':'failed','detail':'offline'}\nassert status_card([]) is None\nassert status_card([start]) == ('running','a',None,None)\nassert status_card([start,fail]) == ('failed','a','offline',None)\ndone = {'type':'status','model':'b','status':'completed','answer':'ok','detail':''}\nassert status_card([start,fail,done,{'type':'feedback','accepted':True}]) == ('completed','b',None,'ok')"
+  },
+  {
+    "id": "journal-step-outputs",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def step_outputs(events):",
+    "prompt": "Collect finished work from a Martyn AgentJournal event list. Use each step's last snapshot but keep first appearance order. Return (step ID, output) pairs for done steps with nonempty output. Exclude the reflection step and explicitly failed verifications.",
+    "answer": "def step_outputs(events):\n    steps = {}\n    for event in events:\n        if event['type'] == 'step':\n            step = event['step']\n            steps[step['id']] = step\n    return [(key, row['output']) for key, row in steps.items()\n            if key != 'reflection' and row['state'] == 'done'\n            and row.get('output') and row.get('verified') is not False]",
+    "tests": "def step(key, **changes):\n    return {'type':'step','step':dict({'id':key,'state':'done','output':key.upper()}, **changes)}\nassert step_outputs([step('a',state='running'),step('b'),step('a',output='new')]) == [('a','new'),('b','B')]\nassert step_outputs([step('x'),step('x',state='failed')]) == []\nassert step_outputs([step('reflection'),step('c',verified=False),step('d',output=''),step('e',verified=True)]) == [('e','E')]\nassert step_outputs([{'type':'memory','text':'x'}]) == []"
+  },
+  {
+    "id": "journal-pending-tools",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def pending_tools(events, node):",
+    "prompt": "For one node of a Martyn AgentJournal, list the names of tool calls that still have unknown outcomes. Use the decoded event list in invocation order. Match results by call identity even when they arrive out of order. Preserve repeated names.",
+    "answer": "def pending_tools(events, node):\n    pending = {}\n    for event in events:\n        if event.get('node') != node:\n            continue\n        if event['type'] == 'tool':\n            pending[event['call_id']] = event['name']\n        elif event['type'] == 'result':\n            pending.pop(event['call_id'], None)\n    return list(pending.values())",
+    "tests": "call = {'type':'tool','node':'a','call_id':'1','name':'read_file'}\nother = dict(call, call_id='2', name='list')\nresult = {'type':'result','node':'a','call_id':'2'}\nassert pending_tools([call,other,result],'a') == ['read_file']\nassert pending_tools([call,other,dict(call,call_id='3')],'a') == ['read_file','list','read_file']\nassert pending_tools([call,result,dict(call,node='b',call_id='4')],'b') == ['read_file']\nassert pending_tools([result,{'type':'base','commit':'x'}],'a') == []"
+  },
+  {
+    "id": "journal-preview",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def tool_preview(tool, result):",
+    "prompt": "Build one Martyn AgentJournal recent-tools card from a tool event and its matching result or None. Return a new dict with node, name, id from call_id, args limited to 500 characters and truncated. For a result include elapsed and output limited to 1000 characters. Flag truncation if either input event flagged it or either string was clipped. Assume ASCII.",
+    "answer": "def tool_preview(tool, result):\n    args = tool['args']\n    card = dict(node=tool['node'], name=tool['name'], id=tool['call_id'],\n                args=args[:500], truncated=tool['truncated'] or len(args) > 500)\n    if result is not None:\n        output = result['output']\n        card.update(elapsed=result['elapsed'], output=output[:1000])\n        card['truncated'] |= result['truncated'] or len(output) > 1000\n    return card",
+    "tests": "call = dict(type='tool',node='n',call_id='c',name='shell',args='{}',truncated=False)\nresult = dict(type='result',node='n',call_id='c',elapsed=0,output='a'*1000,truncated=False)\ncard = dict(node='n',id='c',name='shell',args='{}',truncated=False)\nassert tool_preview(call,None) == card\nassert tool_preview(call,result) == dict(card,elapsed=0,output='a'*1000)\nassert tool_preview(call,dict(result,output='a'*1001)) == dict(card,elapsed=0,output='a'*1000,truncated=True)\nassert tool_preview(dict(call,args='z'*501),result)['args'] == 'z'*500\nassert tool_preview(dict(call,args='z'*501),result)['truncated']\nassert tool_preview(dict(call,truncated=True),result)['truncated']\nassert tool_preview(call,dict(result,truncated=True))['truncated']\nassert 'id' not in call"
+  },
+  {
+    "id": "journal-pinned-check",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def current_verifier(events):",
+    "prompt": "Recover the active pinned verifier from decoded Martyn AgentJournal events. A tool result carrying a changed patch invalidates previous checks, even for an empty patch. Return the newest still-valid pinned (command, exit code) pair, or None. Ignore ordinary checks.",
+    "answer": "def current_verifier(events):\n    for event in reversed(events):\n        if event['type'] == 'result' and 'patch' in event:\n            break\n        if event['type'] == 'check' and event['pinned']:\n            check = event['check']\n            return check['command'], check['exitCode']\n    return None",
+    "tests": "pin = {'type':'check','pinned':True,'check':{'command':'verify','exitCode':0,'pinned':True}}\nmanual = {'type':'check','pinned':False,'check':{'command':'quick','exitCode':1,'pinned':False}}\nedit = {'type':'result','patch':''}\nassert current_verifier([pin,manual,{'type':'result'}]) == ('verify',0)\nassert current_verifier([pin,edit,manual]) is None\nassert current_verifier([pin,edit,dict(pin,check={'command':'retry','exitCode':2,'pinned':True})]) == ('retry',2)\nassert current_verifier([manual]) is None"
+  },
+  {
+    "id": "journal-feedback",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def feedback_counts(journals):",
+    "prompt": "Summarize reviewer decisions over a list of decoded Martyn AgentJournal event lists, one per run. Count each run once using only the latest user feedback. Return (accepted count, rejected count, unrated count). Applying a patch or passing a verifier is not a review.",
+    "answer": "def feedback_counts(journals):\n    accepted = rejected = unrated = 0\n    for events in journals:\n        vote = next((e['accepted'] for e in reversed(events) if e['type'] == 'feedback'), None)\n        if vote is None:\n            unrated += 1\n        elif vote:\n            accepted += 1\n        else:\n            rejected += 1\n    return accepted, rejected, unrated",
+    "tests": "yes = {'type':'feedback','accepted':True}\nno = {'type':'feedback','accepted':False}\nassert feedback_counts([]) == (0,0,0)\nassert feedback_counts([[yes,no],[yes],[no,yes],[]]) == (2,1,1)\nassert feedback_counts([[{'type':'applied'}],[{'type':'check','check':{'exitCode':0}}],[no,no]]) == (0,1,2)"
+  },
+  {
+    "id": "journal-rounds",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def saved_rounds(events, node):",
+    "prompt": "Replay a Martyn AgentJournal event list for one node. Return its saved tool round objects in order, discarding older rounds only when that node records a compaction with a reset. Ignore unrelated events.",
+    "answer": "def saved_rounds(events, node):\n    rounds = []\n    for event in events:\n        if event.get('node') != node:\n            continue\n        if event['type'] == 'round':\n            rounds.append(event['round'])\n        elif event['type'] == 'compact' and (event.get('data') or {}).get('reset'):\n            rounds.clear()\n    return rounds",
+    "tests": "a = {'type':'round','node':'a','round':{'assistant':{'content':'a'},'tools':[]}}\nb = dict(a,round={'assistant':{'content':'b'},'tools':[]})\nreset = {'type':'compact','node':'a','data':{'reset':True}}\nassert saved_rounds([a,reset,b],'a') == [b['round']]\nassert saved_rounds([a,dict(reset,node='b'),dict(reset,data={}),b],'a') == [a['round'],b['round']]\nassert saved_rounds([a,reset,dict(b,node='b')],'a') == []\nassert saved_rounds([{'type':'plan-approved'}],'a') == []"
+  },
+  {
+    "id": "journal-meter",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def meter(events):",
+    "prompt": "Compute the Martyn AgentJournal usage totals as (input tokens, reported USD, estimated USD). Read usage events' data, summing tokens.input when present for every kind. Cached input is already included. Count usd only in the matching reported or estimated bucket. Ignore subscription equivalents.",
+    "answer": "def meter(events):\n    tokens = reported = estimated = 0\n    for event in events:\n        if event['type'] != 'usage':\n            continue\n        data = event['data']\n        tokens += data.get('tokens', {}).get('input', 0)\n        if data['kind'] == 'reported':\n            reported += data['usd']\n        elif data['kind'] == 'estimated':\n            estimated += data['usd']\n    return tokens, reported, estimated",
+    "tests": "a = {'type':'usage','data':{'kind':'reported','usd':0.25,'tokens':{'input':30,'cached':28}}}\nb = {'type':'usage','data':{'kind':'estimated','usd':0.5}}\nc = {'type':'usage','data':{'kind':'subscription','equivalent':7,'tokens':{'input':4}}}\nassert meter([a,b,c]) == (34,0.25,0.5)\nassert meter([b,a,a,{'type':'memory'}]) == (60,0.5,0.5)\nassert meter([{'type':'usage','data':{'kind':'free'}}]) == (0,0,0)\nassert meter([]) == (0,0,0)"
+  },
+  {
+    "id": "journal-training-link",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def checkpoint_link(events):",
+    "prompt": "Find the checkpoint link for the most recent training report displayed by a Martyn AgentJournal run. Return its checkpoint directory only for a promoted report. A newer rejection, preparation or rollback must hide the previous link. Return None if unavailable.",
+    "answer": "def checkpoint_link(events):\n    for event in reversed(events):\n        if event['type'] == 'training':\n            report = event['report']\n            return report.get('checkpoint') if report['status'] == 'promoted' else None\n    return None",
+    "tests": "saved = {'type':'training','report':{'status':'promoted','checkpoint':'job/adapter','directory':'job'}}\nassert checkpoint_link([saved,{'type':'applied'}]) == 'job/adapter'\nfor state in ('rolled-back','prepared','rejected'):\n    assert checkpoint_link([saved,dict(saved,report=dict(saved['report'],status=state))]) is None\nassert checkpoint_link([dict(saved,report={'status':'promoted'})]) is None\nassert checkpoint_link([]) is None"
+  },
+  {
+    "id": "journal-ready",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentSession.ts",
+    "signature": "def ready_tasks(events, owner):",
+    "prompt": "Use the latest task board snapshot in a decoded Martyn AgentJournal. Return IDs of pending tasks assigned to the given owner where every blocker is completed, in board order. Unknown blockers are unresolved. With no snapshot return an empty list.",
+    "answer": "def ready_tasks(events, owner):\n    tasks = next((e['tasks'] for e in reversed(events) if e['type'] == 'tasks'), [])\n    done = {t['id'] for t in tasks if t['status'] == 'completed'}\n    return [t['id'] for t in tasks if t['owner'] == owner\n            and t['status'] == 'pending' and done.issuperset(t['blockedBy'])]",
+    "tests": "task = {'id':'a','owner':'dev','status':'pending','blockedBy':[]}\nboard = {'type':'tasks','tasks':[task,dict(task,id='b',blockedBy=['c']),dict(task,id='c',owner='qa',status='completed'),dict(task,id='d',blockedBy=['x'])]}\nassert ready_tasks([board],'dev') == ['a','b']\nassert ready_tasks([board],'qa') == []\nassert ready_tasks([board,dict(board,tasks=[])],'dev') == []\nassert ready_tasks([{'type':'status','status':'running'}],'dev') == []\nassert ready_tasks([dict(board,tasks=[dict(task,status='in_progress')])],'dev') == []"
+  },
+  {
+    "id": "journal-difficulty",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentRuntime.ts",
+    "signature": "def difficult_nodes(events):",
+    "prompt": "Analyze routing from decoded Martyn AgentJournal context entries. Return a dict mapping model names to the node IDs sent to that model with hard difficulty. Use each node only once per model, in first hard occurrence order. Omit models with no hard entries.",
+    "answer": "def difficult_nodes(events):\n    result = {}\n    for event in events:\n        if event['type'] != 'context':\n            continue\n        data = event['data']\n        if data['difficulty'] == 'hard':\n            nodes = result.setdefault(data['model'], [])\n            if event['node'] not in nodes:\n                nodes.append(event['node'])\n    return result",
+    "tests": "a = {'type':'context','node':'solver','data':{'model':'m','difficulty':'hard'}}\neasy = dict(a,data={'model':'fast','difficulty':'easy'})\nb = dict(a,node='review')\nassert difficult_nodes([a,b,a]) == {'m':['solver','review']}\nassert difficult_nodes([easy,{'type':'status','model':'m'}]) == {}\nassert difficult_nodes([a,dict(a,data={'model':'alt','difficulty':'hard'})]) == {'m':['solver'],'alt':['solver']}"
+  },
+  {
+    "id": "journal-hook-failures",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentSession.ts",
+    "signature": "def hook_failures(events):",
+    "prompt": "Audit Martyn AgentJournal hook events. Return (node, lifecycle event, reason) tuples in journal order for unsuccessful hooks. In data, exitCode 2 means 'denied', other nonzero codes mean 'failed', and truncated output with code 0 means 'truncated'. Use data.event as the lifecycle event.",
+    "answer": "def hook_failures(events):\n    failures = []\n    for e in events:\n        if e['type'] != 'hook':\n            continue\n        data = e['data']\n        code = data['exitCode']\n        if code or data['truncated']:\n            reason = 'denied' if code == 2 else 'failed' if code else 'truncated'\n            failures.append((e['node'], data['event'], reason))\n    return failures",
+    "tests": "def hook(code, clipped=False):\n    return {'type':'hook','node':'a','data':{'event':'PreToolUse','exitCode':code,'truncated':clipped}}\nassert hook_failures([hook(0),hook(2,True)]) == [('a','PreToolUse','denied')]\nassert hook_failures([hook(1),hook(0,True)]) == [('a','PreToolUse','failed'),('a','PreToolUse','truncated')]\nassert hook_failures([{'type':'usage','data':{}},hook(0)]) == []"
+  },
+  {
+    "id": "journal-patch-preview",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def patch_preview(events):",
+    "prompt": "Build a read-only patch preview from one decoded Martyn AgentJournal. Return (base commit, latest full patch) if both exist and the run has no applied marker. A later tool result with an empty patch clears the preview. Ordinary results leave it unchanged. Return None otherwise.",
+    "answer": "def patch_preview(events):\n    base = patch = None\n    for event in events:\n        if event['type'] == 'base':\n            base = event['commit']\n        elif event['type'] == 'result' and 'patch' in event:\n            patch = event['patch']\n        elif event['type'] == 'applied':\n            return None\n    return (base, patch) if base and patch else None",
+    "tests": "base = {'type':'base','commit':'abc'}\nchange = {'type':'result','patch':'diff'}\nassert patch_preview([base,change,{'type':'result','output':'ok'}]) == ('abc','diff')\nassert patch_preview([base,change,dict(change,patch='new')]) == ('abc','new')\nassert patch_preview([base,change,dict(change,patch='')]) is None\nassert patch_preview([base,change,{'type':'applied'}]) is None\nassert patch_preview([change]) is None"
+  },
+  {
+    "id": "journal-notebook",
+    "domain": "journal",
+    "source": "source/electron-main/nullwright/agentJournal.ts",
+    "signature": "def notebook_at(events, cutoff):",
+    "prompt": "Restore the working notebook of a Martyn AgentJournal at a given millisecond cutoff. Return the last memory text appended at or before the cutoff, or None if absent. Ties use append order. Ignore compaction summaries and do not assume the wall clock always advances.",
+    "answer": "def notebook_at(events, cutoff):\n    for event in reversed(events):\n        if event['type'] == 'memory' and event['at'] <= cutoff:\n            return event['text']\n    return None",
+    "tests": "first = {'type':'memory','at':8,'text':'build'}\nsecond = dict(first,at=10,text='test')\nassert notebook_at([first,second],7) is None\nassert notebook_at([first,second],8) == 'build'\nassert notebook_at([first,second,dict(second,text='fix')],10) == 'fix'\nassert notebook_at([second,first,{'type':'compact','at':9,'data':{'memory':'summary'}}],10) == 'build'"
+  }
+]
