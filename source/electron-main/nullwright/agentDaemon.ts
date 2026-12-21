@@ -48,7 +48,7 @@ async function execute(home: string, job: Work, queue: NightQueue, signal: Abort
     if (request.model !== route.id) throw new Error("Background model changed.");
     if (managed && !local) {
       queue.progress(id, "Starting Glimmer on this Mac");
-      local = await openGlimmer(home, job, signal);
+      local = await openGlimmer(home, job, signal, text => queue.progress(id, text));
       queue.progress(id, local.evidence + " · " + isolation);
     }
     return complete({ ...route, label: route.model, provider: "custom", background: true, ...(local && { model: local.model, url: "http://localhost/v1", transport: local.transport }) }, "",
@@ -112,6 +112,7 @@ export async function serveNight(home: string) {
       } catch (error) {
         const detail = redact(error instanceof Error ? error.message : "Background job failed.");
         if (cancel.signal.aborted) queue.finish(job.id, "cancelled", "Cancelled");
+        else if (/^Pinned check failed · exit /.test(detail)) queue.finish(job.id, "unverified", detail);
         // An OS shutdown leaves the durable job in progress for the next supervisor.
         else if (!stop.signal.aborted) {
           const defer = job.attempts < 4 && /Could not reach the provider|busy in another window|Glimmer is already in use|Endpoint unavailable/.test(detail);

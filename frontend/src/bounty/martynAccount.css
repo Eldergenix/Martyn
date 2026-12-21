@@ -1,0 +1,67 @@
+.nw .ma-tray {
+  --pj-text: var(--fg); --pj-muted: var(--muted);
+  flex-wrap: nowrap; border-top: 1px solid light-dark(#00000014,#ffffff15);
+  gap: 2px; margin: 6px -8px -8px; padding: 6px 0 0;
+}
+.nw .ma-trigger {
+  display: flex; justify-content: flex-start; align-items: center; padding: 0 10px 0 4px; gap: 4px;
+  height: 32px; min-width: 0; flex: 1; color: var(--fg); font: inherit; border-radius: 8px;
+}
+.nw .ma-avatar { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: light-dark(#e6e3db,#444); color: var(--fg); font-size: 10px; font-weight: 550; }
+.nw .ma-avatar.martyn-avatar { background: transparent; overflow: hidden; }
+.nw .ma-trigger .ma-avatar { margin-inline: 4px; }
+.nw .ma-avatar svg { width: 13px; height: 13px; }
+.nw .ma-trigger .ma-name { overflow: hidden; font-size: 14px; mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent); padding-inline-end: 12px; margin-inline-end: -12px; }
+.nw .ma-trigger small { font-size: 12px; margin-top: 1px; }
+.nw .ma-trigger > svg { margin-inline-start: auto; width: 12px; height: 12px; }
+.nw .ma-settings { flex: none; }
+.nw .ma-sign { color: var(--fg); font-size: 13px; height: 30px; padding-inline: 8px; flex: none; }
+.nw .ma-tray .pj-command-menu { position-area: top span-right; min-width: min(272px,100vw - 16px); transform-origin: bottom left; }
+[dir=rtl] .nw .ma-tray .pj-command-menu { position-area: top span-left; }
+.nw .ma-caption { padding: 8px 10px; display: grid; gap: 2px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.nw .ma-caption strong { color: var(--fg); font-size: 14px; }
+.nw .ma-profile, .nw .ma-account-row { display: flex; align-items: center; gap: 12px; padding: 16px 0; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.nw .ma-profile { padding: 24px 0; flex-wrap: wrap; }
+.nw .ma-profile > div { flex: 1; min-width: min(140px,100%); }
+.nw .ma-profile .ma-avatar { width: 44px; height: 44px; font-size: 17px; }
+.nw .ma-settings-page .martyn-profile-editor .martyn-avatar > :is(svg,img) {
+  display: block; width: 100%; height: 100%; margin: 0; object-fit: cover;
+}
+.nw .ma-settings-page p, .nw .ma-dialog p { line-height: 1.5; font-size: 14px; overflow-wrap: anywhere; }
+.nw .ma-settings-page strong { font-size: 14px; overflow-wrap: anywhere; }
+.nw .ma-profile p { user-select: text; }
+.nw dialog.ma-dialog {
+  width: min(400px,100vw - 32px); max-height: calc(100dvh - 32px); box-sizing: border-box;
+  padding: 28px; margin: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--surface);
+  color: var(--fg); box-shadow: var(--float); overflow: auto; animation: nw-in .15s ease;
+}
+.nw dialog.ma-dialog::backdrop { background: #0006; }
+.nw dialog.ma-dialog h1 { margin-block-end: 16px; }
+.nw dialog.ma-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.nw dialog.ma-dialog[data-login=true] {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0;
+  padding: 44px 32px 32px; background: light-dark(#faf9f5,#191919);
+}
+.nw dialog.ma-dialog[data-login=true]::before { content: ""; position: fixed; inset: 0 48px auto 0; height: 44px; -webkit-app-region: drag; }
+.nw .ma-close { position: absolute; top: 10px; inset-inline-end: 12px; }
+.nw .ma-login { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; text-align: center; }
+.nw .ma-login img { width: 44px; height: 44px; border-radius: 12px; }
+.nw dialog .ma-login h1 { font: 500 30px/38px Georgia,serif; margin: 32px 0 24px; letter-spacing: -.025em; }
+.nw .ma-card { width: min(384px,100%); box-sizing: border-box; border-radius: 32px; border: 1px solid light-dark(#dedbd1,#383838);
+  background: light-dark(#fff,#212121); padding: 28px; display: grid; gap: 12px; }
+.nw .ma-card > button { width: 100%; border-radius: 10px; min-height: 40px; font-size: 14px; gap: 8px; }
+.nw .ma-card > button.primary { color: light-dark(#fff,#222); background: light-dark(#292824,#eee); }
+.nw .ma-card > button.primary:hover { opacity: .88; }
+.nw .ma-card > button.secondary { border: 1px solid light-dark(#d7d5cc,#484848); color: var(--fg); }
+.nw .ma-card > p:last-child { margin-top: 8px; }
+.nw .ma-code { font: 500 24px/36px ui-monospace,monospace; user-select: text; letter-spacing: .08em; }
+.nw .ma-or { display: flex; gap: 12px; color: var(--muted); align-items: center; font-size: 13px; }
+.nw .ma-or::before, .nw .ma-or::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.nw .ma-login .ma-link { text-underline-offset: 3px; text-decoration: underline; padding: 0 2px; color: var(--fg); font-size: 14px; }
+.nw .ma-login > .ma-link { margin-top: 24px; color: var(--muted); font-size: 13px; }
+@media (max-width: 420px) {
+  .nw dialog.ma-dialog[data-login=true] { padding-inline: 8px; }
+  .nw .ma-card { padding: 24px; }
+  .nw .ma-account-row { flex-wrap: wrap; }
+}

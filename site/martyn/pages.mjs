@@ -46,27 +46,31 @@ export function downloads(t) {
     <div class="download-meta"><a href="${latest}">${t.release} ↗</a><a href="${latest}/download/SHA256SUMS.txt">${t.checksums} ↓</a></div>
   </section>`;
 }
+export const extra = [
+  [
+    "Do I need a separate API key?",
+    "You can use an existing Claude Code or Codex sign-in. For NotHoly, Lysios, Hugging Face or another API provider, add your own key in Settings. Provider plans and charges apply separately.",
+  ],
+  [
+    "Does a pentest start without my approval?",
+    "No. Agents can read ARTEX results, but a test starts only after you approve its scope. Sandboxes and desktop sessions also ask first. Test only systems you are authorized to assess.",
+  ],
+  [
+    "How do I validate a finding?",
+    "Choose Council and select two to four models. Each reviews the others before the first model writes a synthesis. Retest with ARTEX after the fix lands.",
+  ],
+  [
+    "Which languages does the interface support?",
+    "The desktop app has 18 display languages. Choose one in Settings. Arabic and Urdu use right-to-left layouts.",
+  ],
+];
 export function faq(t, code) {
-  const extra = [
-    [
-      "Do I need a separate API key?",
-      "You can use an existing Claude Code or Codex sign-in. For an API provider, add your own key in Settings. Provider plans, quotas and usage charges apply separately.",
-    ],
-    [
-      "How do I compare answers?",
-      "Choose Council and select two to four models. Review the providers before sending your question. The first model summarizes the answers and peer reviews. You can also switch models within a single conversation.",
-    ],
-    [
-      "Can I read a source while I write?",
-      "Open a document beside the chat. You can read PDFs and Word files, filter a CSV or TSV, and keep a checklist in a split pane.",
-    ],
-    [
-      "Which languages does the interface support?",
-      "The desktop app has 18 display languages. Choose one in Settings. Arabic and Urdu use right-to-left layouts.",
-    ],
-  ];
-  return `<section class="faq wrap" id="faq"><h2>${t.faq}</h2><div>
-    ${[...t.questions, ...(code === "en" ? extra : [])].map(([q, a], i) => `<details${i === 0 ? " open" : ""}><summary><span>0${i + 1}</span>${q}${icon("ChevronDown")}</summary><p>${a}</p></details>`).join("")}
+  const search = code === "en"
+    ? `<label class="question-filter">${icon("Search", 18)}<input type="search" placeholder="Search questions" aria-label="Search questions" aria-controls="answers"></label>`
+    : "";
+  return `<section class="faq wrap" id="faq">${search}<h2>${t.faq}</h2><div id="answers">
+    ${[...t.questions, ...(code === "en" ? extra : [])].map(([q, a], i) => `<details${i === 0 && !search ? " open" : ""}><summary><span>0${i + 1}</span>${q}${icon("ChevronDown")}</summary><p>${a}</p></details>`).join("")}
+    ${search ? '<p hidden role="status">No matching questions. Try a different search.</p>' : ""}
     ${more(t.guide, github + "/blob/main/docs/i18n/README." + code + ".md")}</div></section>`;
 }
 
@@ -102,8 +106,8 @@ export function library(home = false) {
     <div class="stories">${stories
       .map(
         ([tag, title, desc, url, img]) => `<a href="${url}">
-      <div class="cover"><img loading="lazy" src="/${img}" alt=""></div>
-      <small>${tag}</small><h3>${title}</h3><p>${desc}</p><span>${url === "/tour/" ? "Watch" : "Read"}</span></a>`,
+      <div class="feature-story"><div class="cover"><img loading="${home ? "lazy" : "eager"}" src="/${img}" alt=""></div>
+      <small>${tag}</small><h3>${title}</h3></div><p>${desc}</p><span>${url === "/tour/" ? "Watch" : "Read"}</span></a>`,
       )
       .join("")}</div>
     ${rows
@@ -118,38 +122,55 @@ export function library(home = false) {
 
 const about = {
   title: "About Martyn AI",
-  deck: "Martyn is a local-first desktop workspace for AI conversations, linked notes and editable reports. It runs on macOS, Windows and Linux.",
+  deck: "Martyn is a local-first desktop workspace for AI penetration testing, red teaming and model fine-tuning. It runs on macOS, Windows and Linux.",
   sections: [
     {
-      title: "A question with a source",
-      body: "A table says one thing. An interview suggests another. Keep both open as you work through a question, and pull the passages you need into the conversation. The desktop tour follows a field study from its first notes to a short report.",
+      title: "Autonomous AI pentesting",
+      body: "Install ARTEX in Docker or connect your own server. Run goal or coverage tests, map the attack surface and retest fixes. NotHoly adds CVE, advisory and passive recon lookups. Every test waits for you to approve its scope.",
       steps: [],
     },
     {
-      title: "Choose a model for the job",
-      body: "Connect Claude Code or Codex with your existing sign-in, supply an API key, or configure a compatible endpoint. Switch models in a conversation to get another perspective. Council collects answers and asks the participants to review each other’s reasoning.",
+      title: "Deploy Hugging Face models",
+      body: "Connect Hugging Face to launch a model on an Inference Endpoint that scales to zero when idle, or download a GGUF build from the Hub and run it locally. Sign in to Claude Code or Codex, or add any provider key.",
       steps: [],
     },
     {
-      title: "What stays on your computer",
-      body: "Martyn keeps your chat history and notes locally. A request to a hosted model can send messages, project memory and included attachments to that provider. Council shares the question and responses with each selected provider. Check the destination and remove sensitive excerpts before sending.",
+      title: "Automated fine-tuning",
+      body: "Martyn turns your verified agent runs into training data and fits LoRA adapters while your computer is idle. Each adapter is scored on held-out tasks. Only one that beats the current baseline is promoted, and you can roll back at any time.",
       steps: [],
     },
     {
-      title: "Keep a record you can edit",
-      body: "Turn a response into a Markdown draft and compare versions as you revise. Keep the sources beside the draft so you can check a quotation, correct a figure or return to an unresolved question. Export a copy when you’re ready to share it.",
+      title: "Uncensored and private models",
+      body: "Use NotHoly, Abliteration, Lysios and Hinoki for security work, or run OBLITERATUS to remove refusals from an open-weight model and verify the result. Keys use your system keychain; chats and findings stay local.",
       steps: [],
     },
   ],
 };
 
+function guideHeader(guide) {
+  const index = guides.indexOf(guide);
+  const next = guides[(index + 1) % guides.length];
+  return `<div class="banner guide-header">
+    <canvas data-motion="dots" aria-hidden="true"></canvas>
+    <div class="guide-meta"><a href="/guides/">Guides</a>Martyn AI</div>
+    <h1>${escape(guide.title)}</h1>
+    <p>${escape(guide.deck)}</p>
+    <div class="article-actions">
+      <a href="/tour/">Desktop tour ${icon("ArrowUpRight", 15)}</a>
+      <button type="button" data-copy-link aria-label="Copy guide link" title="Copy guide link">${icon("Copy", 14)}${icon("Check", 14)}</button>
+      <a href="/guides/${next.slug}/" aria-label="Next guide, ${escape(next.title)}" title="${escape(next.title)}">${icon("ArrowRight", 16)}</a>
+      <span role="status"></span>
+    </div>
+  </div>`;
+}
+
 function article(guide) {
   const isAbout = guide === about;
   return (
-    banner(escape(guide.title), isAbout ? more("Watch the tour", "/tour/", true) : "") +
-    `<article class="reading ${isAbout ? "about" : ""}">
-    ${isAbout ? "<h2>What is Martyn?</h2>" : ""}<p>${escape(guide.deck)}</p>
-    <aside class="toc"><nav aria-label="On this page">${guide.sections.map(({ title }, i) => `<a href="#step-${i + 1}">${escape(title)}</a>`).join("")}</nav></aside>
+    (isAbout ? banner(escape(guide.title), more("Watch the tour", "/tour/", true)) : guideHeader(guide)) +
+    `<article class="reading ${isAbout ? "about" : "guide"}">
+    ${isAbout ? `<h2>What is Martyn?</h2><p>${escape(guide.deck)}</p>` : ""}
+    <aside class="toc">${isAbout ? "" : '<div class="ticks" aria-hidden="true">' + "<i></i>".repeat(guide.sections.length) + "</div>"}<nav aria-label="On this page">${guide.sections.map(({ title }, i) => `<a href="#step-${i + 1}"${i ? "" : ' aria-current="location"'}>${escape(title)}</a>`).join("")}</nav></aside>
     ${guide.sections
       .map(
         (
@@ -165,7 +186,7 @@ function article(guide) {
 
 export function pages(t) {
   const end = callout(
-    "Ready to try Martyn?",
+    "Start your first AI pentest",
     "Available for macOS, Windows and Linux.",
     "Download Martyn",
     "/download/",
@@ -194,8 +215,9 @@ export function pages(t) {
     [
       "faq",
       t.faq,
-      "Find answers about installing Martyn, using providers, importing notes, local storage and export.",
-      banner("FAQ") + faq(t, "en") + end,
+      "Answers about AI pentesting, Hugging Face deployment, automated fine-tuning, uncensored models and privacy.",
+        `<div class="banner questions-header"><canvas data-motion="dots" aria-hidden="true"></canvas>
+        <h1>FAQ</h1><p>Answers about AI pentesting, Hugging Face deployment, automated fine-tuning, uncensored models and privacy.</p></div>` + faq(t, "en") + end,
     ],
     ...[about, ...guides].map((g) => [
       g === about ? "about" : "guides/" + g.slug,

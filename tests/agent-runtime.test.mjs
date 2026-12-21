@@ -100,7 +100,8 @@ test("chat defers installation and connection to approval and keeps Plan tool-fr
 });
 
 test("an interrupted chat restarts from durable results, then reuses its user's correction", async t => {
-  const f = await fixture(t, [call("TaskCreate", { subject: "Read example" }), 409, answer("Recovered"), answer("Revised")]);
+  const f = await fixture(t, [call("TaskCreate", { subject: "Read example" }), 409,
+    call("TaskUpdate", { id: "1", status: "completed" }), answer("Recovered"), answer("Revised")]);
   const id = randomUUID();
   await assert.rejects(f.run(f.restart(), id), /HTTP 409/);
   const next = f.restart();
@@ -111,10 +112,11 @@ test("an interrupted chat restarts from durable results, then reuses its user's 
   assert.equal(await f.run(next, id), "Recovered");
   assert.deepEqual(f.requests[2].messages.slice(-2), f.requests[1].messages.slice(-2));
   const corrected = await f.state(next, { type: "feedback", accepted: false, correction: "Use example headings", run: id });
-  assert.equal(corrected.runs[0].toolCalls, 1);
+  assert.equal(corrected.runs[0].toolCalls, 2);
+  assert.equal(corrected.runs[0].tasks[0].status, "completed");
   assert.equal(corrected.runs[0].tasks.length, 1);
   assert.equal(await f.run(f.restart(), randomUUID()), "Revised");
-  assert.match(f.requests[3].messages[0].content, /Use example headings/);
+  assert.match(f.requests[4].messages[0].content, /Use example headings/);
 });
 
 test("text-only Freehand preserves the notebook across compaction and restart", async t => {

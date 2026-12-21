@@ -50,6 +50,94 @@
     el.style.top = clamp(y - 12, 8, box.clientHeight - el.offsetHeight - 8) + "px";
   }
 
+  // The period menu moves DOM focus. The searchable region picker keeps focus
+  // on the text field while exposing the highlighted option to assistive tech.
+  function picker(root, initial, onPick) {
+    const button = root.querySelector(".demo-trigger");
+    const menu = root.querySelector(".demo-menu");
+    const input = menu.querySelector("input");
+    const options = Array.from(menu.querySelectorAll('[role="option"], [role="menuitemradio"]'));
+    const groups = root.querySelectorAll(".demo-choices");
+    let active = initial;
+    const state = { index: initial, options, button, pick };
+    function pick(index) {
+      state.index = index;
+      const label = options[index].textContent;
+      button.querySelector("span").textContent = label;
+      button.setAttribute("aria-label", (input ? "Choose region: " : "Period: ") + label);
+      if (!input) options.forEach((item,i) => item.setAttribute("aria-checked", String(index === i)));
+      close(!menu.hidden);
+      onPick(index);
+    }
+    function highlight(index) {
+      active = index;
+      if (!input) return options[index].focus({preventScroll:true});
+      options.forEach((item,i) => item.setAttribute("aria-selected", String(index === i)));
+      if (index === -1) input.removeAttribute("aria-activedescendant");
+      else {
+        input.setAttribute("aria-activedescendant", options[index].id);
+        options[index].scrollIntoView({block:"nearest",behavior:"instant"});
+      }
+    }
+    function filter() {
+      const query = input.value.trim().toLowerCase();
+      options.forEach((item,i) => {
+        const text = item.textContent + (i ? groups[i].textContent : "");
+        item.hidden = !text.toLowerCase().includes(query);
+      });
+      const first = options.findIndex(item => !item.hidden);
+      root.querySelector(".demo-empty").hidden = first >= 0;
+      highlight(first);
+    }
+    function close(restore = false) {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      if (restore) button.focus({preventScroll:true});
+    }
+    function open() {
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      if (input) {
+        input.value = "";
+        input.focus({preventScroll:true});
+        filter();
+      } else highlight(state.index);
+    }
+    button.addEventListener("click", () => menu.hidden ? open() : close());
+    input?.addEventListener("input", filter);
+    options.forEach((item,i) => {
+      item.addEventListener("click", () => pick(i));
+      if (input) {
+        item.addEventListener("pointerdown", e => e.preventDefault());
+        item.addEventListener("pointerenter", () => highlight(i));
+      }
+    });
+    const box = button.parentElement;
+    box.addEventListener("focusout", e => {
+      if (!box.contains(e.relatedTarget)) close();
+    });
+    document.addEventListener("pointerdown", e => {
+      if (!menu.hidden && !box.contains(e.target)) close();
+    });
+    box.addEventListener("keydown", e => {
+      const arrow = e.key === "ArrowDown" || e.key === "ArrowUp";
+      if (menu.hidden && !arrow) return;
+      if (!arrow && !["Home","End","Enter","Escape"].includes(e.key)) return;
+      if (input && ["Home","End"].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (menu.hidden) return open();
+      if (e.key === "Escape") return close(true);
+      if (e.key === "Enter") return active >= 0 && pick(active);
+      const visible = options.filter(item => !item.hidden);
+      if (!visible.length) return;
+      const position = visible.indexOf(options[active]);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? -1 : position + (e.key === "ArrowDown" ? 1 : -1);
+      highlight(options.indexOf(visible[(next + visible.length) % visible.length]));
+    });
+    return state;
+  }
+
   const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
   function activity(root) {
     const canvas = root.querySelector("canvas");
@@ -58,7 +146,9 @@
     const colors = chips.map(chip => chip.style.getPropertyValue("--dot"));
     const names = chips.map(chip => chip.firstChild.textContent);
     const bars = root.querySelector(".demo-bars");
-    const period = root.querySelector("select");
+    const period = picker(root, 2, histogram);
+    const axis = root.querySelector(".demo-axis");
+    const axisLabels = axis.innerHTML;
     const tabs = [...root.querySelectorAll(".demo-tabs button")];
     const ranks = root.querySelector(".demo-ranks");
     const feed = root.querySelector(".demo-feed ul");
@@ -76,15 +166,17 @@
       ["Compare readings", "Review sources", "Draft findings"],
       ["Markdown", "PDF", "CSV"],
     ];
-    let selected = -1, cursor, last = -1;
-    const start = new Date().setSeconds(0, 0);
+    let selected = -1, pinned = -1, cursor, last = -1, timer, previous = 0;
+    const alpha = colors.map(() => 1);
+    const start = Date.now();
     function distribute() {
       root.querySelectorAll("[data-series]").forEach(part => {
         part.style.opacity = selected < 0 || selected === Number(part.dataset.series) ? 1 : .25;
       });
     }
     function histogram() {
-      const factor = period.selectedIndex + 1;
+      const factor = period.index + 1;
+      bars.setAttribute("aria-label", "Sample activity by hour over " + period.options[period.index].textContent);
       const hour = new Date().getHours();
       const profile = Array.from({ length: 24 }, (_, i) =>
         83 - 32 * Math.cos((i - 2) * Math.PI / 12) + Math.sin(i * factor * 1.7) * 6);
@@ -93,12 +185,17 @@
         const parts = colors.map((_, j) => 1.4 + Math.sin(i * .37 + j * 2.4 + factor) * .7);
         const total = parts.reduce((a, b) => a + b);
         const segments = colors.map((color, j) => `<span data-series="${j}" style="--dot:${color};--level:${.055 + j * .02};height:${128 * amount * parts[j] / total / peak}px"></span>`).join("");
-        return `<div class="${hour === i ? "demo-now" : ""}" title="${i % 12 || 12} ${i < 12 ? "AM" : "PM"} · ${Math.round(amount * [1, 7, 30, 90][factor-1])} sample items">${segments}</div>`;
+        const label = `${i % 12 || 12} ${i < 12 ? "AM" : "PM"} · ${Math.round(amount * [1,7,30,90][factor-1]).toLocaleString("en-US")}`;
+        return `<div class="${hour === i ? "demo-now" : ""}" data-label="${label}" data-lead="${parts.indexOf(Math.max(...parts))}" style="animation-delay:${i*12}ms">${segments}</div>`;
       }).join("");
       distribute();
     }
     function rankings(group) {
-      tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === group)));
+      tabs.forEach((tab,i) => {
+        tab.setAttribute("aria-selected", String(i === group));
+        tab.tabIndex = i === group ? 0 : -1;
+      });
+      ranks.setAttribute("aria-label", groupNames[group].join(", "));
       const totals = [[52,40,40], [64,47,29], [45,37,27], [74,51,33]][group];
       ranks.innerHTML = groupNames[group].map((name, i) => {
         const parts = colors.map((color, j) =>
@@ -107,8 +204,28 @@
       }).join("");
       distribute();
     }
-    period.addEventListener("change", histogram);
-    tabs.forEach((tab, i) => tab.addEventListener("click", () => rankings(i)));
+    bars.addEventListener("pointerover", e => {
+      const bar = e.target.closest("[data-lead]");
+      if (!bar) return;
+      const i = Number(bar.dataset.lead);
+      axis.innerHTML = `<span>${bar.dataset.label}</span><span style="--dot:${colors[i]}">Mostly ${names[i].toLowerCase()}</span>`;
+      axis.classList.add("demo-breakdown");
+    });
+    bars.addEventListener("pointerleave", () => {
+      axis.innerHTML = axisLabels;
+      axis.classList.remove("demo-breakdown");
+    });
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => rankings(i));
+      tab.addEventListener("keydown", e => {
+        const next = {ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:-1}[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        const target = tabs[(next + tabs.length) % tabs.length];
+        target.focus();
+        target.click();
+      });
+    });
     histogram();
     rankings(0);
 
@@ -119,24 +236,30 @@
         const old = Number(root.querySelector(".demo-count").textContent);
         root.querySelector(".demo-count").textContent = old + 1;
         chips[series].lastChild.textContent = ++counts[series];
+        if (!reduced.matches) {
+          chips[series].lastChild.animate([{color:"#ff72c9"}, {color:"#ff72c9", offset:.35}, {}], {duration:1200,easing:"ease"});
+          root.querySelector(".demo-count").animate([{opacity:.3,transform:"translateY(3px)"},{}], {duration:180,easing:"ease-out"});
+        }
       }
       feed.innerHTML = Array.from({length: 5}, (_, i) => {
         const [type, message] = events[(index + events.length - i) % events.length];
-        return `<li><div>${message}</div><div class="demo-meta" style="--dot:${colors[type]}">${names[type]}<span>·</span><time>${clock.format(start + (index - i) * 3500 + 16000)}</time></div></li>`;
+        return `<li><div>${message}</div><div class="demo-meta" style="--dot:${colors[type]}">${names[type]}<span>·</span><time>${clock.format(start + (index - i) * 1700)}</time></div></li>`;
       }).join("");
       if (last >= 0 && !reduced.matches) {
-        feed.animate([{ transform: "translateY(-57px)" }, { transform: "translateY(0)" }], {duration: 340, easing: "ease-out"});
-        feed.firstChild.animate([{opacity: 0}, {opacity: 1}], {duration: 340});
+        feed.animate([{ transform: "translateY(-57px)" }, { transform: "translateY(0)" }], {duration:460,easing:"cubic-bezier(.2,.8,.2,1)"});
+        feed.firstChild.animate([{opacity:0,transform:"translateY(4px)"},{}], {duration:420,easing:"ease"});
       }
       last = index;
     }
     updateFeed(0);
     const draw = animate(canvas, (ctx, w, h, ms) => {
-      const tick = Math.floor(ms / 3500);
+      const tick = Math.floor(ms / 1700);
       if (tick !== last) updateFeed(tick);
       ctx.clearRect(0, 0, w, h);
       const base = h - 48;
-      const rate = .016;
+      const rate = .051;
+      const step = reduced.matches ? 1 : Math.min(1, (ms - previous) / 150);
+      previous = ms;
       const shift = ms * rate;
       const value = (i, x) => {
         const t = (x + shift) / 25;
@@ -144,15 +267,26 @@
           + Math.cos(t * .35 + i) * 6 + Math.sin(t * 2.1 + i * 2) * Math.cos(t * .4) * 5
           - Math.pow(Math.max(0, Math.sin(t * .79 - i)), 30) * (i < 4 ? 14 : 2);
       };
+      let nearest = -1, distance = 22;
+      if (cursor) {
+        names.forEach((_,i) => {
+          const diff = Math.abs(cursor.y - value(i,cursor.x) * base / 170);
+          if (diff <= distance) { nearest = i; distance = diff }
+        });
+        highlight(nearest);
+      }
       colors.forEach((color, i) => {
-        const fade = ctx.createLinearGradient(0, 0, 0, base);
-        fade.addColorStop(0, color + "19");
+        const fade = ctx.createLinearGradient(0, [15,42,70,98,124][i] * base / 170, 0, base);
+        fade.addColorStop(0, color + "10");
+        fade.addColorStop(.6, color + "03");
         fade.addColorStop(1, color + "00");
-        ctx.globalAlpha = selected < 0 || i === selected ? 1 : .14;
+        const target = selected < 0 || i === selected ? 1 : .12;
+        alpha[i] += clamp(target - alpha[i], -step, step);
+        ctx.globalAlpha = alpha[i];
         ctx.beginPath();
         for (let x = 0; x <= w + 3; x += 3) ctx.lineTo(x, value(i,x) * base / 170);
-        ctx.strokeStyle = color + "bf";
-        ctx.lineWidth = i === selected ? 1.6 : 1;
+        ctx.strokeStyle = i === selected ? color : color + "bf";
+        ctx.lineWidth = 1.3;
         ctx.stroke();
         ctx.lineTo(w + 3, base);
         ctx.lineTo(0, base);
@@ -163,32 +297,53 @@
       ctx.fillStyle = "#7e8186";
       ctx.font = "12px " + getComputedStyle(root).fontFamily;
       ctx.fillText(clock.format(start + ms), 24, h - 24);
-      if (cursor) {
-        const {x,y} = cursor;
-        ctx.fillStyle = "#fff4";
-        ctx.fillRect(x, 0, 1, base);
-        const metrics = names.map((name, i) => {
-          const v = value(i,x) * base / 170;
-          ctx.fillStyle = colors[i];
-          ctx.beginPath();
-          ctx.arc(x,v,3,0,Math.PI*2);
-          ctx.fill();
-          return `${name}  ${Math.round(100 - value(i,x) * .55)}`;
+      if (nearest < 0) return void (tip.hidden = true);
+      const {x} = cursor;
+      const y = value(nearest,x) * base / 170;
+      ctx.fillStyle = colors[nearest];
+      ctx.beginPath();
+      ctx.arc(x,y,3,0,Math.PI*2);
+      ctx.fill();
+      tip.style.setProperty("--dot", colors[nearest]);
+      const label = clock.format(start + ms - (w - x) / rate);
+      tooltip(tip, x, y, `${names[nearest]}\n${label} · ${Math.round(100 - value(nearest,x) * .55)} items`);
+    });
+    function highlight(index) {
+      const next = index < 0 ? pinned : index;
+      if (selected === next) return;
+      selected = next;
+      distribute();
+    }
+    chips.forEach((chip, i) => {
+      chip.addEventListener("click", () => {
+        pinned = pinned === i ? -1 : i;
+        chips.forEach((item, j) => item.setAttribute("aria-pressed", String(j === pinned)));
+        highlight(pinned);
+        draw();
+      });
+      for (const type of ["pointerenter", "focus", "pointerleave", "blur"]) {
+        chip.addEventListener(type, () => {
+          highlight(type === "pointerenter" || type === "focus" ? i : -1);
+          draw();
         });
-        tooltip(tip, x, y, [clock.format(start + ms - (w - x) / rate), ...metrics].join("\n"));
       }
     });
-    chips.forEach((chip, i) => chip.addEventListener("click", () => {
-      selected = selected === i ? -1 : i;
-      chips.forEach((item, j) => item.setAttribute("aria-pressed", String(j === selected)));
-      distribute();
+    function clear() {
+      cursor = null;
+      clearTimeout(timer);
+      highlight(-1);
       draw();
-    }));
-    canvas.addEventListener("pointermove", e => {
+    }
+    function inspect(e) {
       cursor = {x: e.offsetX, y: e.offsetY};
+      clearTimeout(timer);
+      if (e.pointerType !== "mouse") timer = setTimeout(clear, 2500);
       draw();
-    });
-    canvas.addEventListener("pointerleave", () => { cursor = null; tip.hidden = true; draw() });
+    }
+    canvas.addEventListener("pointermove", inspect);
+    canvas.addEventListener("pointerup", inspect);
+    canvas.addEventListener("pointercancel", clear);
+    canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") clear() });
   }
 
   const degree = Math.PI / 180;
@@ -264,18 +419,33 @@
   function globe(root) {
     const canvas = root.querySelector("canvas");
     const tip = root.querySelector(".demo-tip");
-    const select = root.querySelector("select");
+    const select = picker(root, 0, choose);
     const groups = root.querySelectorAll(".demo-choices");
     const stats = root.querySelectorAll(".demo-stats div > span:first-child");
     const totals = Array.from(stats, span => span.textContent);
     const [plus, minus] = root.querySelectorAll(".demo-zoom button");
     const sprites = ["#ff57d4", "#ffa372", "#f6f7ff"].map(light);
-    let land, drag, pointer, previous = 0, hover = 0;
-    let lon = -19, lat = 7, zoom = 1;
+    let land, drag, pointer, previous = 0, hover = 0, target, direction = 1;
+    let lon = -17.3, lat = 6.88, zoom = 1, goal = 1;
     const draw = animate(canvas, (ctx,w,h,ms) => {
       land ??= geography();
-      const selected = select.selectedIndex;
-      if (!selected && !drag && !pointer) lon -= (ms - previous) * .0031 / zoom;
+      const selected = select.index;
+      const dt = ms - previous;
+      const ease = reduced.matches ? 1 : 1 - Math.exp(-dt / 145);
+      zoom += (goal - zoom) * ease;
+      if (target) {
+        const turn = ((target.lon - lon) % 360 + 540) % 360 - 180;
+        lat += (target.lat - lat) * ease;
+        lon += turn * ease;
+        if (Math.abs(turn) + Math.abs(target.lat - lat) < .05 || reduced.matches) target = null;
+      } else if (!drag && !pointer) {
+        if (!selected) lon -= dt * .0031 / zoom;
+        else {
+          const offset = ((lon - Number(select.options[selected].dataset.lon)) % 360 + 540) % 360 - 180;
+          if (Math.abs(offset) > 6 / zoom) direction = -Math.sign(offset);
+          lon += direction * dt * .00155 / zoom;
+        }
+      }
       previous = ms;
       const lead = Math.sin(lon * degree), side = Math.cos(lon * degree);
       const up = Math.sin(lat * degree), north = Math.cos(lat * degree);
@@ -322,41 +492,44 @@
       }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      hover = nearest;
-      if (pointer) tooltip(tip, pointer.x, pointer.y, nearest ? select.options[nearest].text : "");
+      if (pointer) {
+        hover = nearest;
+        tooltip(tip, pointer.x, pointer.y, nearest ? select.options[nearest].textContent : "");
+      }
     });
 
     function scale(value) {
-      zoom = clamp(value, 1, 3);
-      plus.disabled = zoom === 3;
-      minus.disabled = zoom === 1;
+      goal = clamp(value, 1, 3);
+      plus.disabled = goal === 3;
+      minus.disabled = goal === 1;
       draw();
     }
     function choose(index) {
-      select.selectedIndex = index;
       const option = select.options[index];
-      root.querySelector(".demo-places span").textContent = option.text;
       groups.forEach((group, i) => group.hidden = i !== index);
       root.classList.toggle("demo-picked", index > 0);
       const total = groups[index].children.length;
       const rtl = groups[index].querySelectorAll('[dir="rtl"]').length;
       stats.forEach((stat,i) => stat.textContent = index ? [total, total-rtl, rtl][i] : totals[i]);
-      lon = Number(option.dataset.lon);
-      lat = Number(option.dataset.lat);
+      target = {lon:Number(option.dataset.lon), lat:Number(option.dataset.lat)};
       pointer = null;
       hover = 0;
       tip.hidden = true;
       scale(index ? 1.65 : 1);
     }
-    select.addEventListener("change", () => choose(select.selectedIndex));
-    groups[0].querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => {
-      choose(i + 1);
-      select.focus({preventScroll: true});
-    }));
-    plus.addEventListener("click", () => scale(zoom + .5));
-    minus.addEventListener("click", () => scale(zoom - .5));
+    groups[0].querySelectorAll("button").forEach((button, i) => {
+      button.addEventListener("click", () => {
+        select.pick(i + 1);
+        select.button.focus({preventScroll: true});
+      });
+      button.addEventListener("pointerenter", () => { hover = i + 1; draw() });
+      button.addEventListener("pointerleave", () => { hover = 0; draw() });
+    });
+    plus.addEventListener("click", () => scale(goal + .5));
+    minus.addEventListener("click", () => scale(goal - .5));
     canvas.addEventListener("pointerdown", e => {
       if (!e.isPrimary || e.button !== 0) return;
+      target = null;
       canvas.setPointerCapture(e.pointerId);
       drag = {x:e.clientX, y:e.clientY, lon, lat, moved:false};
     });
@@ -378,12 +551,12 @@
       if (!drag.moved) {
         pointer = {x:e.offsetX, y:e.offsetY};
         draw();
-        choose(hover === select.selectedIndex ? 0 : hover);
+        select.pick(hover === select.index ? 0 : hover);
       }
       drag = null;
     });
     canvas.addEventListener("pointercancel", () => { drag = null });
-    canvas.addEventListener("pointerleave", () => { pointer = null; tip.hidden = true; draw() });
+    canvas.addEventListener("pointerleave", () => { pointer = null; hover = 0; tip.hidden = true; draw() });
   }
 
   // Natural Earth, public domain, ne_110m_admin_0_countries.geojson

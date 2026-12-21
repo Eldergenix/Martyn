@@ -1,0 +1,62 @@
+.martyn-billing {
+  display: grid; gap: 14px; min-width: 0; margin-block: 20px;
+  --mb-stroke: var(--divider, var(--line)); font-size: 14px; line-height: 1.45;
+}
+.martyn-billing :is(header,.mb-summary,.mb-buy,.mb-order,.mb-actions) {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.martyn-billing :is(.mb-summary p,.mb-actions small) { flex: 1 1 210px; }
+.martyn-billing h2, .nw .ma-settings-page .martyn-billing h2 { margin: 0; font-size: 18px; font-weight: 560; }
+.martyn-billing h3 { margin: 8px 0 0; font-size: 14px; }
+.martyn-billing .mb-balance { padding-top: 16px; border-top: 1px solid var(--mb-stroke); }
+.martyn-billing .mb-balance strong { font-size: 16px; }
+.martyn-billing :is(small,p), .nw .ma-settings-page .martyn-billing p {
+  font-size: 13px; margin: 0; line-height: 1.5; color: var(--muted);
+}
+.martyn-billing .mb-plans { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(155px,100%),1fr)); }
+.martyn-billing .mb-plan {
+  display: grid; grid-template-rows: auto auto 1fr auto; gap: 7px; padding: 14px;
+  border-radius: 12px; border: 1px solid var(--mb-stroke);
+}
+.martyn-billing .mb-plan[data-current=true] {
+  border-color: color-mix(in srgb,currentColor 42%,transparent); background: color-mix(in srgb,currentColor 4%,transparent);
+}
+.martyn-billing .mb-plan > span { font-size: 21px; font-weight: 520; letter-spacing: -.035em; }
+.martyn-billing .mb-plan small { font-weight: 400; letter-spacing: normal; }
+.martyn-billing .mb-plan .mb-current { color: inherit; text-align: center; line-height: 32px; }
+:is(.mw,.nw) .martyn-billing :is(button,input,select,textarea) {
+  font: inherit; font-size: 13px; color: inherit; padding: 6px 10px; min-height: 32px;
+  border: 1px solid var(--line); border-radius: 8px; background: transparent; justify-content: center;
+}
+:is(.mw,.nw) .martyn-billing :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.mw,.nw) .martyn-billing button:not(:disabled):hover { background: color-mix(in srgb,currentColor 9%,transparent); }
+:is(.mw,.nw) .martyn-billing button:disabled { opacity: .55; cursor: default; }
+:is(.mw,.nw) .martyn-billing .mb-buy input { width: 84px; margin-inline-start: 8px; }
+.martyn-billing .mb-order { padding-top: 16px; border-top: 1px solid var(--mb-stroke); }
+.martyn-billing .mb-order span { flex: 1; overflow-wrap: anywhere; }
+.martyn-billing .mb-order small { display: block; }
+.martyn-billing [role=alert] { color: var(--danger,#ffadad); overflow-wrap: anywhere; }
+.martyn-billing .mb-cycle {
+  display: flex; flex-wrap: wrap; justify-self: start; gap: 3px; padding: 3px;
+  border: 1px solid var(--mb-stroke); border-radius: 11px;
+}
+.martyn-billing .mb-cycle button { border-color: transparent; color: var(--muted); }
+.martyn-billing .mb-cycle button[aria-pressed=true] {
+  background: color-mix(in srgb,currentColor 9%,transparent); color: inherit; font-weight: 550;
+}
+.martyn-billing .mb-hosted {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 10px;
+  padding: 14px; border-radius: 12px; border: 1px solid var(--mb-stroke);
+}
+.martyn-billing .mb-hosted h3 { margin: 0; }
+.martyn-billing .mb-hosted progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.martyn-billing .mb-models { display: flex; flex-wrap: wrap; gap: 10px; }
+.martyn-billing .mb-models label {
+  display: grid; gap: 4px; min-width: 0; flex: 2 1 220px; font-size: 13px;
+}
+.martyn-billing .mb-models label:last-child { flex: 1 1 140px; }
+.martyn-billing .mb-models :is(input,select) { min-width: 0; width: 100%; }
+.martyn-billing .mb-hosted textarea { resize: vertical; width: 100%; min-height: 70px; }
+.martyn-billing .mb-log { max-height: 320px; overflow: auto; user-select: text; overscroll-behavior: contain; }
+.martyn-billing .mb-log > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.martyn-billing .mb-log small { display: block; margin-block: 12px 3px; }

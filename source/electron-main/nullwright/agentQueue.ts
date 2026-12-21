@@ -61,11 +61,15 @@ export class NightQueue {
   remove(thread: string) {
     this.db.prepare("DELETE FROM schedules WHERE thread=?").run(thread);
   }
-  forget(thread: string, scheduleOnly = false) {
+  forget(thread: string | string[], scheduleOnly = false) {
+    const threads = Array.isArray(thread) ? thread : [thread];
     this.atomic(() => {
-      if (this.active(thread)) throw new Error("Cancel this chat’s background job before removing the chat.");
-      this.remove(thread);
-      if (!scheduleOnly) this.db.prepare("DELETE FROM jobs WHERE thread=?").run(thread);
+      // If any project member is busy, retain all of its siblings' schedules.
+      if (threads.some(id => this.active(id))) throw new Error("Cancel this chat’s background job before removing the chat.");
+      for (const id of threads) {
+        this.remove(id);
+        if (!scheduleOnly) this.db.prepare("DELETE FROM jobs WHERE thread=?").run(id);
+      }
     });
   }
   private insert(thread: string, spec: string, now: number, scheduled: boolean) {

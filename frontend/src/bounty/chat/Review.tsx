@@ -13,12 +13,12 @@ import { requestText, type RequestOptions } from "./requests";
 import type { Turn } from "./history";
 
 type Props = {
-  turns: Turn[];
+  threadEffort?: string; turns: Turn[];
   options: RequestOptions; model: Model; models: Model[]; draft: string; notes: string;
   bridge: NullwrightBridge; manageModels: () => void; submit: (options: RequestOptions) => void; cancel: () => void;
 };
 
-export function Review({ options, models, model, draft, notes, bridge, manageModels, submit, cancel, turns }: Props) {
+export function Review({ threadEffort, options, models, model, draft, notes, bridge, manageModels, submit, cancel, turns }: Props) {
   const research = options.kind === "Research", council = options.kind === "Council";
   const swarm = options.kind === "Swarm";
   const supported = eligible;
@@ -71,7 +71,7 @@ export function Review({ options, models, model, draft, notes, bridge, manageMod
   });
   const journals = selected.filter(row => row.index).length;
   const separate = research && readPapers && journals > 0;
-  const key = readerKey(model, modelEffort(model));
+  const key = readerKey(model, modelEffort(model, threadEffort));
   const previous = research && !resume ? turns.findLast(t => !t.inherited && t.kind === "Research" && t.sources?.some(s => s.index)) : undefined;
   const memory = useMemo(() => separate && !resume ? journalMemory(turns, selected, key) : undefined,
     [separate, resume, turns, selected, key]);

@@ -4,6 +4,7 @@ import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { missingReleaseFeatures } from "../verify-release-features.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 process.chdir(root);
@@ -24,6 +25,9 @@ assert(target && (arch === "x64" || (platform === "darwin" && arch === "arm64"))
 
 // Only the fresh, self-contained research build is passed to electron-builder.
 execFileSync(process.execPath, ["scripts/start-nullwright.mjs", "--research"], { stdio: "inherit" });
+// Refuse to package a build that lost any integration every release must ship (see AGENTS.md).
+const missing = await missingReleaseFeatures(projectDir);
+assert.deepEqual(missing, [], "The Martyn build is missing required features:\n- " + missing.join("\n- "));
 const { version, name } = JSON.parse(await readFile(join(projectDir, "package.json"), "utf8"));
 assert.equal(name, "martyn");
 let appDir;

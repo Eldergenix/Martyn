@@ -6,6 +6,7 @@ const catalog: Catalog = {
   "nav.searchChats": "Sohbetlerde ara",
   "nav.newReport": "Yeni rapor",
   "nav.newChat": "Yeni sohbet",
+  "nav.cloudWorkspace": "Bulut çalışma alanı",
   "nav.allReports": "Tüm raporlar",
   "nav.tasks": "Görevler",
   "nav.vault": "Bilgi kasası",

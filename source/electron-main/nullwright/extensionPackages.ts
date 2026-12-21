@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { openPackageBox, maxSandboxArchive } from "./agentSandbox.js";
 import { executable, packageId, packageSpec, sourceText, version, type PackageSpec } from "./extensionSources.js";
-import { publicEndpoint } from "./extensions.js";
+import { publicEndpoint, type McpCredential } from "./extensions.js";
 
 const hash = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 export const argumentsList = z.array(z.string().max(2048).regex(/^[^\0]*$/)).max(64);
@@ -16,6 +16,12 @@ const saved = z.object({
 });
 export type Installed = z.infer<typeof installed>;
 export type SavedExtension = z.infer<typeof saved>;
+
+// Never transfer an approved environment key to a different package build or executable.
+export function localServer(pkg: Installed, bin: string) {
+  const label = packageId(pkg.spec) + " · " + bin;
+  return { endpoint: "local:" + hash(JSON.stringify([label, pkg.archive])), label };
+}
 
 function names(entry: SavedExtension) {
   const { target } = entry;
@@ -36,18 +42,36 @@ export class ExtensionStore {
   private readonly dir: string;
   constructor(home: string) { this.dir = join(home, ".ide-agent", "extensions"); }
 
-  async find(source: string, mcp: boolean) {
+  private async *entries(mcp: boolean) {
     const files = await readdir(this.dir).catch((err: NodeJS.ErrnoException) => {
       if (err.code !== "ENOENT") throw err;
       return [];
     });
-    const aliases: SavedExtension[] = [];
     for (const file of files) {
       if (!/^[a-f0-9]{64}\.json$/.test(file)) continue;
       const raw = await bounded(join(this.dir, file), 16384);
       const entry = saved.parse(JSON.parse(raw.toString("utf8")));
       if (entry.mcp !== mcp) continue;
       if ("endpoint" in entry.target) publicEndpoint(entry.target.endpoint);
+      yield entry;
+    }
+  }
+
+  async localServers() {
+    const rows = new Map<string, ReturnType<typeof localServer>>();
+    for await (const { target } of this.entries(true)) {
+      if ("endpoint" in target) continue;
+      for (const bin of target.bins) {
+        const server = localServer(target, bin);
+        rows.set(server.endpoint, server);
+      }
+    }
+    return [...rows.values()];
+  }
+
+  async find(source: string, mcp: boolean) {
+    const aliases: SavedExtension[] = [];
+    for await (const entry of this.entries(mcp)) {
       if (entry.source === source) return entry;
       if (names(entry).includes(source)) aliases.push(entry);
     }
@@ -88,11 +112,21 @@ export class ExtensionStore {
         await box.checked(["python3", "-I", "-m", "venv", "/work/venv"]);
         await box.checked(["/work/venv/bin/python", "-I", "-m", "pip", "--isolated", "--disable-pip-version-check",
           "install", "--no-cache-dir", "--no-compile", "--only-binary=:all:", spec.name + (spec.version ? "==" + spec.version : "")]);
-        // Inspect wheel metadata without processing its .pth startup files.
+        // Some wheels (e.g. Ruff) install a binary directly instead of a console_scripts
+        // wrapper. Inspect only this distribution's RECORD, without loading its .pth files.
         metadata = await box.checked(["python3", "-I", "-S", "-c",
-          'import importlib.metadata,json,sys,glob; sys.path.extend(glob.glob("/work/venv/lib/python*/site-packages")); ' +
-          'p=importlib.metadata.distribution(sys.argv[1]); ' +
-          'print(json.dumps(dict(version=p.version,bins=[x.name for x in p.entry_points if x.group=="console_scripts"])))', spec.name]);
+          `import glob, importlib.metadata, json, os, sys
+from pathlib import Path
+sys.path.extend(glob.glob("/work/venv/lib/python*/site-packages"))
+p = importlib.metadata.distribution(sys.argv[1])
+bins = {x.name for x in p.entry_points if x.group == "console_scripts"}
+for file in p.files or ():
+    if file.parent.parts != ("..", "..", "..", "bin"):
+        continue
+    path = file.locate()
+    if path.resolve() == Path("/work/venv/bin") / file.name and path.is_file() and os.access(path, os.X_OK):
+        bins.add(file.name)
+print(json.dumps(dict(version=p.version, bins=sorted(bins))))`, spec.name]);
       }
       const info = manifest.safeParse(JSON.parse(metadata.toString()));
       if (!info.success) throw new Error("This package has no supported CLI entry point.");
@@ -117,7 +151,11 @@ export class ExtensionStore {
       return {
         close: box.close,
         execute: (args: string[], input: string) => box.execute([command, ...args], input),
-        startServer: (args: string[]) => box.startServer([command, ...args]),
+        startServer: (args: string[], credential?: McpCredential) => {
+          if (credential && (credential.endpoint !== localServer(pkg, bin).endpoint || !credential.active()))
+            throw new Error("The local MCP credential has changed.");
+          return box.startServer([command, ...args], credential);
+        },
       };
     } catch (error) { await box.close(); throw error; }
   }

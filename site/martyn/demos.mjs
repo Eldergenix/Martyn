@@ -1,4 +1,5 @@
 import { locales } from "../../frontend/src/bounty/i18n/locales.ts";
+import { icon } from "./shared.mjs";
 
 const types = [
   ["Research notes", 74, "#ff72c9"],
@@ -9,7 +10,7 @@ const types = [
 ];
 
 export function activity() {
-  return `<div class="demo-activity" role="group" aria-label="Illustrative research workspace with sample data">
+  return `<div class="demo-activity" lang="en" dir="ltr" role="group" aria-label="Illustrative research workspace with sample data">
     <div class="demo-card demo-chart">
       <div class="demo-total">
         <span class="demo-count">${types.reduce((sum, [, n]) => sum + n, 0)}</span>
@@ -26,21 +27,22 @@ export function activity() {
     <div class="demo-grid">
       <div class="demo-card demo-hours">
         <div class="demo-head">Items by hour
-          <label class="demo-select">
-            <select aria-label="Activity period">
-              <option>24 hours</option><option>7 days</option><option selected>30 days</option><option>90 days</option>
-            </select>
-          </label>
+          <div class="demo-select">
+            <button class="demo-trigger" type="button" aria-haspopup="menu" aria-controls="demo-periods" aria-expanded="false" aria-label="Period: 30 days"><span>30 days</span>${icon("ChevronDown",12)}</button>
+            <div id="demo-periods" class="demo-menu" role="menu" aria-label="Period" hidden>
+              ${["24 hours", "7 days", "30 days", "90 days"].map((period, i) => `<button type="button" role="menuitemradio" aria-checked="${i === 2}" tabindex="-1">${period}</button>`).join("")}
+            </div>
+          </div>
         </div>
         <div class="demo-bars" role="img" aria-label="Sample activity at each hour of the day"></div>
         <div class="demo-axis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span></div>
       </div>
       <div class="demo-card demo-most">
         Most active
-        <div class="demo-tabs" role="group" aria-label="Group activity by">
-          ${["Projects", "Topics", "Tasks", "Formats"].map((tab, i) => `<button type="button" aria-pressed="${!i}">${tab}</button>`).join("")}
+        <div class="demo-tabs" role="tablist" aria-label="Group activity by">
+          ${["Projects", "Topics", "Tasks", "Formats"].map((tab, i) => `<button type="button" role="tab" aria-selected="${!i}" aria-controls="demo-ranks" tabindex="${i ? -1 : 0}">${tab}</button>`).join("")}
         </div>
-        <div class="demo-ranks" aria-live="polite"></div>
+        <div class="demo-ranks" id="demo-ranks" role="tabpanel" aria-live="polite"></div>
       </div>
       <div class="demo-card demo-feed">Recent activity<div><ul></ul></div></div>
     </div>
@@ -60,7 +62,7 @@ const regions = [
 
 export function globe() {
   const list = regions.map(([region, codes]) => codes.split(" ").map(code => locales.find(l => l.code === code)));
-  return `<div class="demo-globe" role="group" aria-label="Explore Martyn’s interface languages">
+  return `<div class="demo-globe" lang="en" dir="ltr" role="group" aria-label="Explore Martyn’s interface languages">
     <div class="demo-map">
       <canvas role="img" aria-label="Globe showing language regions. Drag to rotate or select a region in the list."></canvas>
       <div class="demo-zoom">
@@ -71,12 +73,16 @@ export function globe() {
     </div>
     <div class="demo-info">
       <div class="demo-places">
-        <label class="demo-select"><span>Worldwide</span>
-          <select aria-label="Choose region">
-            <option value="0" data-lon="-19" data-lat="7">Worldwide</option>
-            ${regions.map(([name,,lon,lat], i) => `<option value="${i+1}" data-lon="${lon}" data-lat="${lat}">${name}</option>`).join("")}
-          </select>
-        </label>
+        <div class="demo-select">
+          <button type="button" class="demo-trigger" aria-label="Choose region: Worldwide" aria-haspopup="listbox" aria-controls="demo-regions" aria-expanded="false"><span>Worldwide</span>${icon("ChevronDown",17)}</button>
+          <div class="demo-menu" hidden>
+            <input type="text" role="combobox" aria-label="Find a region or language" aria-autocomplete="list" aria-expanded="true" aria-controls="demo-regions" autocomplete="off" spellcheck="false" placeholder="Search regions or languages">
+            <div role="listbox" id="demo-regions" aria-label="Regions">
+              ${[["Worldwide", "", -19, 7], ...regions].map(([name,,lon,lat], i) => `<div role="option" id="region-${i}" data-index="${i}" data-lon="${lon}" data-lat="${lat}" aria-selected="${!i}">${name}</div>`).join("")}
+            </div>
+            <div class="demo-empty" hidden>No matching region</div>
+          </div>
+        </div>
       </div>
       <div class="demo-stats" aria-live="polite">
         ${["Languages", "Left to right", "Right to left"].map((label, i) => `<div><span>${[locales.length,locales.filter(l => l.dir !== "rtl").length,locales.filter(l => l.dir === "rtl").length][i]}</span><span style="--dot:${["#ff57d4","#ffa372","#fff"][i]}">${label}</span></div>`).join("")}

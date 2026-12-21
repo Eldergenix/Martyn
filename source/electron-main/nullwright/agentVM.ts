@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { localRuntimeRoot } from "./localRuntimeRoot.js";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { access, lstat, mkdtemp, open, readFile, rm } from "node:fs/promises";
@@ -24,7 +25,9 @@ function home() {
     if (!isAbsolute(override)) throw new Error("MARTYN_VM_HOME must be an absolute path.");
     return override;
   }
-  // Both the developer app and its daemon are built below the same .build folder.
+  const build = localRuntimeRoot();
+  if (build) return join(build, "agent-vm");
+  // Older developer bundles can live at a different depth.
   if (typeof __dirname === "string") {
     const dir = __dirname + sep, index = dir.lastIndexOf("/.build/");
     if (index >= 0) return join(dir.slice(0, index), ".build", "agent-vm");

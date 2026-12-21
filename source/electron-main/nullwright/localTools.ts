@@ -10,6 +10,7 @@ import { matchesRule, parseCommand, rulePrefix, type Segment, type Word } from "
 export { localNames } from "./agentTools.js";
 import type { ToolSpec } from "./notholy.js";
 import { privateEnv, shellPath } from "./terminal.js";
+import { readPdf } from "./readPdf.js";
 
 /**
  * Files and a shell on the user's own computer, with Claude Code's permission rules:
@@ -206,8 +207,10 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
     if (!info.isFile()) return "That is not a regular file.";
     if (info.size > fileBytes) return "The file is " + info.size + " bytes, too large to read. Use grep, or bash with head or sed.";
     const body = await readFile(target.path);
-    if (body.subarray(0, 8000).includes(0)) return "That is a binary file (" + info.size + " bytes).";
-    const lines = body.toString("utf8").split("\n");
+    const pdf = /\.pdf$/i.test(target.path) && body.subarray(0, 1024).includes("%PDF-");
+    if (!pdf && body.subarray(0, 8000).includes(0)) return "That is a binary file (" + info.size + " bytes).";
+    if (pdf) taint();
+    const lines = (pdf ? await readPdf(body, signal) : body.toString("utf8")).split("\n");
     const offset = Math.max(1, Number.isInteger(args.offset) ? args.offset as number : 1);
     const limit = Math.min(readLines, Math.max(1, Number.isInteger(args.limit) ? args.limit as number : readLines));
     const chosen = lines.slice(offset - 1, offset - 1 + limit).map((line, i) =>
@@ -707,7 +710,7 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
   }
 
   const specs: ToolSpec[] = [
-    { name: "read_file", description: "Read a text file, with line numbers. Paths are relative to the chat's folder or absolute. " +
+    { name: "read_file", description: "Read text or selectable PDF text, with line numbers. Paths are relative to the chat's folder or absolute. " +
       "Use offset and limit for long files.", parameters: { type: "object", properties: {
         path: { type: "string" }, offset: { type: "integer", description: "First line, from 1." }, limit: { type: "integer", description: "Lines to read, up to 2000." },
       }, required: ["path"] } },
@@ -756,6 +759,12 @@ export async function localTools(options: LocalOptions): Promise<AgentTools> {
         : "Untrusted or downloaded code needs a sandbox, which this reply doesn't have: don't run it with bash; tell the user.",
     ].join("\n"),
     timeoutMs: name => name === "bash" ? maxTimeout + approvalTime + 10000 : approvalTime + 60000,
+    async shareable(path: unknown) {
+      try {
+        const target = await place(path);
+        return target.inside && !target.secret;
+      } catch { return false; }
+    },
     async peek(path) {
       try {
         const target = await place(path);

@@ -8,7 +8,7 @@
 
 **A local-first AI desktop app for multi-model chat, linked notes, and Markdown reports.**
 
-[Download](#download) · [Desktop demo](#desktop-demo) · [Features](#features) · [Model providers](#supported-model-providers) · [Quick start](#quick-start) · [FAQ](#faq)
+[Cloud workspace](https://app.martyn-ai.com/) · [Download](#download) · [Desktop demo](#desktop-demo) · [Features](#features) · [Model providers](#supported-model-providers) · [Quick start](#quick-start) · [FAQ](#faq)
 
 [English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Français](docs/i18n/README.fr.md) · [Italiano](docs/i18n/README.it.md) · [Deutsch](docs/i18n/README.de.md)<br>
 [Русский](docs/i18n/README.ru.md) · [Türkçe](docs/i18n/README.tr.md) · [العربية](docs/i18n/README.ar.md) · [اردو](docs/i18n/README.ur.md) · [हिन्दी](docs/i18n/README.hi.md) · [বাংলা](docs/i18n/README.bn.md)<br>
@@ -18,7 +18,13 @@
 
 Martyn brings Claude Code, OpenAI Codex, OpenRouter, and Hugging Face into one Electron workspace for macOS, Windows and Linux. Keep a conversation beside its source documents, compare model responses, and turn the result into an editable brief. Use an existing CLI login or bring your own API key (BYOK).
 
+## Cloud workspace
+
+Open [app.martyn-ai.com](https://app.martyn-ai.com/) to create an account. In this desktop source, choose **Cloud workspace** from the sidebar or the **Workspace tools** menu. Use the same email and password, or approve the desktop code in your browser. A project in this workspace can hold tasks, notes and downloadable Markdown reports.
+
 ## Download
+
+The public installers below predate the Cloud workspace launcher. To run the integrated desktop app, use this checkout and the [quick start](#quick-start).
 
 [Latest GitHub release](https://github.com/Eldergenix/Martyn/releases/latest) · [SHA-256 checksums](https://github.com/Eldergenix/Martyn/releases/latest/download/SHA256SUMS.txt)
 

@@ -1,29 +1,14 @@
-import { icon, github, more, callout, links } from "./shared.mjs";
+import { icon, github, more, callout } from "./shared.mjs";
 import { library, tour, downloads, faq } from "./pages.mjs";
 import { activity, globe } from "./demos.mjs";
 
-const features = [
-  ["Chat", "Switch models without losing the conversation"],
-  ["Research", "Link your notes and follow sources back to the page"],
-  ["Compare", "Read several answers and see where models disagree"],
-  ["Write", "Turn a conversation into an editable Markdown report"],
-];
 function hero(t, en) {
-  const cards = en
-    ? features
-    : [
-        [t.chat, t.resumeText],
-        [t.vault, t.linkText],
-        [t.chapters[2][0], t.chapters[2][1]],
-        [t.draft, t.features[2][1]],
-      ];
-  const urls = en
-    ? ["/guides/chat/", "/guides/vault/", "/guides/models/", "/guides/reports/"]
-    : ["#chat", "#vault", "#tour", "#writing"];
-  const symbols = ["MessageCircle", "Network", "Layers", "NotebookPen"];
+  const cards = t.features;
+  const urls = cards.map((_, i) => (en ? `/about/#step-${i + 1}` : `#step-${i + 1}`));
+  const symbols = ["ShieldCheck", "Rocket", "SlidersHorizontal", "Unlock"];
   return `<section class="hero">
     <div class="hero-copy">
-      <h1>${en ? "Compare AI models and <br>write from your notes" : t.tagline}</h1>
+      <h1>${en ? "AI penetration testing <br>on models you control" : t.tagline}</h1>
       <a class="pill bright" href="${en ? "/download/" : "#download"}">${t.download}</a>
     </div>
     <div class="band">
@@ -39,38 +24,41 @@ function panel(id, title, caption, button, inner) {
   return `<section class="panel wrap" id="${id}"><div class="panel-head"><div><h2>${title}</h2><p>${caption}</p></div>${button}</div>${inner}</section>`;
 }
 
-function workspace() {
-  const tabs = [
+function workspace(t) {
+  const tabs = t ? [
+    [t.resume, t.resumeText, "tour-panels.png", "#tour"],
+    [t.draft, t.draftText, "tour-brief.png", "#writing"],
+  ] : [
     [
-      "Open a source",
-      "Open a paper or table beside your conversation. Select only the passage you need.",
+      "Open the evidence",
+      "Open a scan log, PDF or table beside the conversation. Select only the lines you need.",
       "tour-panels.png",
       "/guides/chat/",
     ],
     [
-      "Check the draft",
-      "Review a report alongside its supporting notes and compare saved versions.",
+      "Check the report",
+      "Review a finding beside its supporting notes and compare saved versions.",
       "tour-brief.png",
       "/guides/reports/",
     ],
   ];
-  return `<section class="workspace" id="vault"><h2>Keep your sources beside your work</h2>
+  return `<section class="workspace" id="vault"><h2>${t ? t.link : "Keep evidence beside every finding"}</h2>
     <div class="previews">${tabs.map(([title, text, img, url]) => `<a href="${url}"><div><img src="/${img}" loading="lazy" alt=""></div><h3>${title}</h3><p>${text}</p></a>`).join("")}</div>
-    <div class="pager">${tabs.map(([title], i) => `<button aria-label="${title}" aria-pressed="${!i}"></button>`).join("")}</div></section>`;
+    <div class="pager">${tabs.map(([title], i) => `<button aria-label="${title}" aria-pressed="${!i}"><span></span></button>`).join("")}</div></section>`;
 }
 function workflow() {
   const stages = [
-    ["Notes", "Select a passage in your vault."],
-    ["Link sources", "Follow backlinks to related observations."],
-    ["Compare", "Ask two models to interpret the notes."],
-    ["Check", "Compare each figure with the table."],
-    ["Draft", "Open the response as a Markdown draft."],
-    ["Edit", "Add a citation and flag missing readings."],
-    ["Review", "Compare saved versions before sharing."],
-    ["Export", "Save a Markdown file on your computer."],
+    ["Recon", "Look up CVEs and advisories with NotHoly."],
+    ["Scope", "Approve the targets before a test starts."],
+    ["Pentest", "Run an ARTEX goal or coverage test."],
+    ["Validate", "Ask two models to challenge a finding."],
+    ["Report", "Open the finding as a Markdown draft."],
+    ["Severity", "Add the CWE, impact and proof of concept."],
+    ["Retest", "Run ARTEX again after the fix lands."],
+    ["Export", "Save an Immunefi or Cantina report."],
   ];
-  return `<section class="flow" id="writing"><h2>From source to finished report</h2><p>Follow a question through Martyn’s desktop workspace.</p>
-    <div class="pipeline"><div class="flow-labels"><span>Research</span><span>Comparison</span><span>Writing</span></div><div class="flow-steps">${stages.map(([title, detail], i) => `<button data-detail="${detail}" aria-pressed="${i === 1}">${title}</button>`).join("")}</div>
+  return `<section class="flow" id="writing"><h2>From recon to a retested fix</h2><p>Follow a finding through Martyn’s AI pentesting workflow.</p>
+    <div class="pipeline"><div class="flow-labels"><span>Recon</span><span>Testing</span><span>Reporting</span></div><div class="flow-steps">${stages.map(([title, detail], i) => `<button data-detail="${detail}" aria-pressed="${i === 1}">${title}</button>`).join("")}</div>
     <output>${stages[1][1]}</output></div></section>`;
 }
 
@@ -78,29 +66,31 @@ function council() {
   const steps = [
     [
       "Ask independently",
-      "Send one question to two to four models. Read each answer before comparing them.",
+      "Send one finding to two to four models. Read each verdict before comparing them.",
     ],
     [
       "Review the answers",
-      "Each model reviews the responses. Look for a point of disagreement and check the source.",
+      "Each model reviews the responses. Look for a disagreement and check the evidence.",
     ],
     [
       "Read the synthesis",
-      "The first model draws the reviews together. Keep the original answers for comparison.",
+      "The first model draws the reviews together. Keep the original answers for the report.",
     ],
   ];
   return `<div class="council" data-step="0">
-    <div class="orbit" aria-hidden="true"><span>Council</span>${["Ask", "Review", "Synthesize"].map((label) => `<i><b>${label}</b></i>`).join("")}</div>
+    <div class="orbit" aria-hidden="true"><span>Council</span>${["Ask", "Review", "Synthesize"].map((label) => `<i><button type="button" tabindex="-1">${label}</button></i>`).join("")}</div>
     <div>${steps.map(([title, desc], i) => `<button aria-pressed="${!i}"><span>0${i + 1}</span><strong>${title}</strong><small>${desc}</small></button>`).join("")}</div></div>`;
 }
 const providers = {
+  notholy: "NotHoly",
+  abliteration: "Abliteration",
+  lysios: "Lysios",
+  hinoki: "Hinoki",
+  huggingface: "Hugging Face",
   claude: "Claude Code",
   codex: "Codex",
   openrouter: "OpenRouter",
-  huggingface: "Hugging Face",
   nvidia: "NVIDIA",
-  vercel: "Vercel",
-  cloudflare: "Cloudflare",
   baseten: "Baseten",
   deepinfra: "DeepInfra",
 };
@@ -113,33 +103,33 @@ const providerLinks = () =>
     .join("");
 function platforms() {
   return `<div class="platform">
-    <div class="formats"><h3>Keep the original in view</h3><p>Open the files you already use.</p>
+    <div class="formats"><h3>Read the evidence in place</h3><p>Open the files you already use.</p>
       ${["Documents", "Tables", "Notes"].map((name, i) => `<div>${name}<i></i><span>${["PDF, DOCX", "CSV, TSV", "Markdown"][i]}</span></div>`).join("")}
     </div>
     <div class="platform-grid">
-      <div><h3>${icon("Layers")} Providers</h3><p>Sign in or add your own key.</p><div class="chips">${providerLinks()}</div></div>
-      <div><h3>${icon("Network")} Knowledge vault</h3><p>Connect ideas across files.</p><strong>[[ ]]</strong> <span>wiki links</span>${["Backlinks", "Obsidian import", "Graph view"].map((n) => `<a href="/guides/vault/">${n}</a>`).join("")}</div>
-      <div><h3>${icon("BookOpen")} Panels</h3><p>Work in split panes or separate windows.</p><div class="chips">${["Chat", "PDF", "Table", "Tasks", "Draft", "Graph", "Browser"].map((n) => `<a href="/guides/projects/">${n}</a>`).join("")}</div></div>
+      <div><h3>${icon("Layers")} Providers</h3><p>Sign in, add a key or deploy.</p><div class="chips">${providerLinks()}</div></div>
+      <div><h3>${icon("SlidersHorizontal")} Fine-tuning</h3><p>Train on your verified runs.</p><strong>LoRA</strong> <span>adapters</span>${["Holdout tests", "Auto-promote", "Rollback"].map((n) => `<a href="/about/#step-3">${n}</a>`).join("")}</div>
+      <div><h3>${icon("ShieldCheck")} Security tools</h3><p>Test only what you approve.</p><div class="chips">${["ARTEX", "NotHoly recon", "Sandboxes", "Desktop", "Reports"].map((n) => `<a href="/about/#step-1">${n}</a>`).join("")}</div></div>
       <div><h3>${icon("Sparkles")} Extensions</h3><p>Reuse familiar tools and instructions.</p>${["Commands", "Skills", "Plugins", "MCP resources"].map((n) => `<a href="/guides/extensions/">${n} ↗</a>`).join("")}</div>
     </div></div>`;
 }
 function closing() {
   return `<section class="constellation">
-    <canvas data-motion="clouds" aria-hidden="true"></canvas><h2>One workspace,<br>many ways to work</h2>
+    <canvas data-motion="clouds" aria-hidden="true"></canvas><h2>One workspace,<br>every engagement</h2>
     ${[
-      ["Field notes", 1],
-      ["Drafting", 2],
-      ["Model reviews", 4],
-      ["Literature", 0],
-      ["Checklists", 3],
-      ["Workflows", 5],
+      ["Pentesting", 1],
+      ["Red teaming", 4],
+      ["Fine-tuning", 3],
+      ["Bug bounty", 1],
+      ["Recon", 1],
+      ["Cyber defense", 1],
     ]
-      .map(([label, i]) => `<a href="${links[i][2]}">${label}</a>`)
+      .map(([label, step]) => `<a href="/about/#step-${step}">${label}</a>`)
       .join("")}
     </section>
-    <section class="partners"><h2>Choose how you connect to AI</h2><div>${providerLinks()}</div></section>
+    <section class="partners"><h2>Frontier, open and uncensored models</h2><div>${providerLinks()}</div></section>
     <section class="stats">
-    <div class="panel-head"><div><h2>Built for the desktop</h2><p>Keep chats and notes locally. Choose what you share with model providers.</p>${more("Read the FAQ", "/faq/")}</div>
+    <div class="panel-head"><div><h2>Your machine, keys and models</h2><p>Keys, findings and notes stay on your machine. Choose what reaches a provider.</p>${more("Read the FAQ", "/faq/")}</div>
       <div class="systems">${["macOS", "Windows", "Linux"].map((os) => `<a href="/download/">${icon(os === "macOS" ? "Apple" : "Monitor", 22)}${os}</a>`).join("")}</div>
     </div>
     <div class="counts">${[
@@ -150,7 +140,7 @@ function closing() {
     ]
       .map(([value, title]) => `<div><strong>${value}</strong>${title}</div>`)
       .join("")}</div></section>
-    ${callout("Ready to try Martyn?", "Bring your notes and your favorite models.", "Download Martyn", "/download/")}`;
+    ${callout("Start your first AI pentest", "Bring your scope, your keys and your models.", "Download Martyn", "/download/")}`;
 }
 
 export function homepage(t, code, native) {
@@ -158,19 +148,26 @@ export function homepage(t, code, native) {
   if (!en)
     return (
       hero(t, false) +
-      `<div class="localized wrap"><h2>${t.subtitle}</h2>${t.features.map(([h, p], i) => `<article id="${["chat", "vault", "writing"][i]}"><h3>${h}</h3><p>${p}</p></article>`).join("")}</div>` +
-      downloads(t) +
+      `<figure class="intro"><blockquote>${t.tourTitle}</blockquote>
+        <figcaption>${t.sample}<a href="#tour">${t.watch} ${icon("ArrowRight", 14)}</a></figcaption></figure>` +
+      panel("chat", t.subtitle, t.activityText, more(t.watch, "#tour"), activity()) +
+      panel("languages", t.chapters[8][0], t.chapters[8][1], more(t.language, "#language"), globe()) +
+      workspace(t) +
+      `<section class="localized wrap" id="writing"><h2>${t.workflow}</h2><p>${t.workflowText}</p>
+       <div class="local-stages">${t.sections.map(([h, p], i) => `<article id="step-${i + 1}"><h3>${h}</h3><p>${p}</p></article>`).join("")}</div></section>` +
       tour(t, code, native) +
-      faq(t, code)
+      `<section class="partners"><h2>${t.keys}</h2><div>${providerLinks()}</div></section>` +
+      downloads(t) + faq(t, code) +
+      callout(t.tagline, t.closing, t.download, "#download")
     );
   return (
     hero(t, true) +
-    `<figure class="intro"><blockquote>Where did <strong>shade make the biggest difference</strong> at noon across the three study sites?</blockquote>
-    <figcaption>Sample project <b>Urban heat study</b> <a href="/tour/">Watch the tour ${icon("ArrowRight", 14)}</a></figcaption></figure>` +
+    `<figure class="intro"><blockquote>Which <strong>critical findings are still exploitable</strong> after this week’s fixes to the staging API?</blockquote>
+    <figcaption>Sample prompt <b>ARTEX retest</b> <a href="/about/">How it works ${icon("ArrowRight", 14)}</a></figcaption></figure>` +
     panel(
       "chat",
-      "See how a research project comes together in Martyn",
-      "Explore a sample research workspace.",
+      "Track every engagement in one AI workspace",
+      "Explore a sample workspace of notes, chats and reports.",
       more("Explore projects", "/guides/projects/"),
       activity(),
     ) +
@@ -185,15 +182,15 @@ export function homepage(t, code, native) {
     workflow() +
     panel(
       "council",
-      "Compare answers with Council",
-      "Give several models the same question and read their reviews together before you decide what to keep.",
+      "Cross-check findings with Council",
+      "Give several models the same finding and read their reviews together before you report or dismiss it.",
       more("Explore chat", "/guides/chat/", true),
       council(),
     ) +
     panel(
       "models",
-      "Bring your models and your files",
-      "Use a CLI sign-in, your own API key or a compatible endpoint.",
+      "Deploy, fine-tune and run any model",
+      "Use a CLI sign-in, your own API key, a Hugging Face endpoint or a local model.",
       more("Model guide", "/guides/models/") + more("Open GitHub", github, true),
       platforms(),
     ) +

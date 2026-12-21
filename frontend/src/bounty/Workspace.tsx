@@ -1,13 +1,17 @@
-import { UpdateButton } from "./UpdateButton";
+import { ProjectBrowser } from "./projects/ProjectBrowser";
+import { ProjectSpace } from "./projects/ProjectSpace";
+import type { Project } from "./chat/history";
+import { ProjectGlyph } from "./projects/ProjectAppearance";
+import { AccountDialog, AccountSettings, SidebarProfile, useMartynAccount } from "./MartynAccount";
 import sidebarIcon from "./brand/martyn-light.png";
 import { AgentActivityBar } from "./AgentActivityBar";
-import { Activity, FileDiff } from "lucide-react";
+import { Activity, Cloud, FileDiff } from "lucide-react";
 import { SessionActivity } from "./chat/SessionActivity";
 import { ThreadList } from "./chat/ThreadList";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, Settings2, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PanelRight, History, ChevronLeft, ChevronRight } from "lucide-react";
+import { FileText, FilePlus2, FolderOpen, PanelLeft, Search, X, Plus, Files, SquarePen, SlidersHorizontal, MessageSquare, PanelRight, History, ChevronLeft, ChevronRight } from "lucide-react";
 import { BarSlot } from "./barSlot";
-import { managedGlimmer, type Connection, type Model, type NullwrightBridge } from "../../../source/shared/nullwright";
+import { chatProviders, managedGlimmer, type Connection, type Model, type NullwrightBridge } from "../../../source/shared/nullwright";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
 import { FindingDetail } from "./artifacts/FindingDetail";
 import type { FindingState } from "./artifacts/fields";
@@ -33,6 +37,7 @@ import type { ConnectModel } from "./ModelPicker";
 import { SidePanel } from "./SidePanel";
 import { ThreadTip } from "./chat/ThreadTip";
 import { ChatSwitches } from "./chat/ChatSwitches";
+import { useChatSettings } from "./chat/chatSettings";
 import { HomeBackdrop } from "./chat/HomeBackdrop";
 import { ActionMenu, PanelLauncher, PanelPage, PanelChanges, PanelChat, ShareButton } from "./PanelTools";
 import { TabState } from "./TabState";
@@ -52,9 +57,28 @@ const stageKey: Record<Stage, MessageKey> = { Draft: "reports.stage.draft", Subm
 const storageKey = "nullwright:reports:v1";
 
 export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
-  const [page, setPage] = useState<"chat" | "history" | "reports" | "vault" | "artex" | "findings">("chat");
+  const [page, setPage] = useState<"chat" | "projects" | "project" | "history" | "reports" | "vault" | "artex" | "findings">("chat");
+  const account = useMartynAccount(bridge);
   const [settings, setSettings] = useState<SettingsSection>();
-  const chats = useChats(bridge, page === "chat" && !settings);
+  const inProjects = page === "projects" || page === "project";
+  const [creatingProject, setCreatingProject] = useState(false);
+  const [projectEntry, setProjectEntry] = useState<{ settings?: boolean; thread?: string; tasks?: number }>({});
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [shared, setShared] = useState<Model[]>([]);
+  const sponsored = useMemo(() => loading ? [] :
+    shared.filter(m => !connections.some(c => c.provider === m.provider && c.connected)), [shared, connections, loading]);
+  const models = usePickerModels(connections, sponsored);
+  const [chatSettings] = useChatSettings(bridge);
+  const available = useMemo(() => {
+    const connected = new Set(connections.filter(c => c.connected).flatMap(c => c.models.map(m => m.id)));
+    return models.filter(m => (!chatSettings?.privateMode || m.provider === "local") &&
+      (m.source === "sponsored" || connected.has(m.id)));
+  }, [models, connections, chatSettings?.privateMode]);
+  const chats = useChats(bridge, (page === "chat" || page === "project") && !settings, available);
+  useEffect(() => {
+    if (chats.ready && chats.thread?.coordinator && chats.project) setPage("project");
+  }, [chats.ready]);
   const { t } = useI18n();
   const label = (report: Report) => report.title.trim() || t("reports.untitled");
   const filterName = (value: Filter) => value === "All reports" ? t("nav.allReports") : value === "Draft" ? t("reports.drafts") : t(stageKey[value]);
@@ -73,8 +97,13 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
       setReveal({ tab: dock.view({ kind: "activity" }), turn: target.turnId });
     } else dock.view(target);
   }
-  const panel = dock.active?.kind;
+  const panel = inProjects ? undefined : dock.active?.kind;
   function toggle(kind: Panel["kind"]) {
+    if (page === "project" && kind === "tasks") {
+      setProjectEntry(old => ({ ...old, tasks: (old.tasks ?? 0) + 1 }));
+      return;
+    }
+    if (inProjects) navigate("chat");
     if (panel === kind) dock.patch({ hidden: true });
     else view({ kind });
   }
@@ -107,11 +136,13 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   }
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
+  function openCloud() {
+    setSettings(undefined);
+    void bridge.openCloudWorkspace().catch(err => setError(message(err)));
+  }
   const [unsaved, setUnsaved] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("theme") as Theme) || "system");
   const [dark, setDark] = useState(false);
-  const [connections, setConnections] = useState<Connection[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selection, setSelection] = useState(() => localStorage.getItem("model") || "");
   const picker = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -120,11 +151,40 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   const contextProject = chats.projects.find(p => p.id === scope);
   function navigate(next: typeof page) {
     if (dock.expanded && next !== "chat") dock.patch({ expanded: false });
+    if (next !== "projects") setCreatingProject(false);
     setPage(next);
     setSettings(undefined);
     if (paired && narrowSidebar) dock.patch({ hidden: true });
   }
+  function browseProjects(create = false) { setCreatingProject(create); navigate("projects"); }
+  function enterProject(project: Project, entry: typeof projectEntry = {}) {
+    const lead = chats.projectThread(project, selectedModel, true);
+    chats.open(lead);
+    setProjectEntry(entry);
+    navigate("project");
+  }
+  function openProject(id: string, entry?: typeof projectEntry) {
+    const project = chats.projects.find(p => p.id === id);
+    if (project) enterProject(project, entry);
+  }
+  async function addProject(data: Partial<Project> & { name: string }, folder: boolean) {
+    const project: Project = { notes: "", ...data, id: crypto.randomUUID(), createdAt: Date.now(), updatedAt: Date.now() };
+    const key = "project-" + project.id;
+    if (folder && !await bridge.chatFolder(key, "choose")) return false;
+    try { await chats.saveProject(project); }
+    catch (err) {
+      if (folder) await bridge.chatFolder(key, "forget");
+      throw err;
+    }
+    enterProject(project);
+  }
+  async function saveProject(project: Project, patch: Partial<Project>, existingThreads = false) {
+    await chats.saveProject({ ...project, ...patch, updatedAt: Date.now() }, existingThreads);
+  }
   function chat(thread?: Thread, group = "") {
+    if (thread?.coordinator) return openProject(thread.projectId);
+    if (thread?.projectId && thread.parentId === thread.projectId && chats.projects.some(p => p.id === thread.projectId))
+      return openProject(thread.projectId, { thread: thread.id });
     if (!thread) { setNewChatId(id => id + 1); setDraftSlate(false); }
     chats.open(thread, group); navigate("chat");
   }
@@ -182,12 +242,14 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   }, [initialArtifact, unpinned.map(t => t.id).join()]);
   const visible = saved.filter(r => (filter === "All reports" || r.stage === filter) &&
     (r.title + " " + r.program).toLowerCase().includes(query.trim().toLowerCase()));
-  const [shared, setShared] = useState<Model[]>([]);
-  const sponsored = useMemo(() => loading ? [] :
-    shared.filter(m => !connections.some(c => c.provider === m.provider && c.connected)), [shared, connections, loading]);
-  const models = usePickerModels(connections, sponsored);
+  // Only choose a default for a new chat with no saved choice. A disconnected
+  // route must never silently transfer the user's draft to another provider.
+  const selectedModel = useMemo(() => {
+    if (chatSelection) return available.find(m => m.id === chatSelection)?.id ?? "";
+    const choices = available.filter(m => chatProviders.includes(m.provider));
+    return choices.find(m => m.source === "cli")?.id || choices.find(m => m.source !== "sponsored")?.id || choices[0]?.id || "";
+  }, [available, chatSelection]);
   // A monitor that sees a change starts a reply in the chat that created it.
-  const selectedModel = chatSelection || models.find(m => m.provider === "claude" || m.provider === "codex")?.id || sponsored.find(m => models.includes(m))?.id || "";
   useMonitorWakes(bridge, chats, models, selectedModel);
   // Scans and fixes started on the Findings page each run as a reply in a chat of their own.
   useSecurityRuns(bridge, chats, models);
@@ -217,7 +279,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     const id = provider + ":" + modelId;
     // The main process checks the exact route before replacing a saved credential.
     const next = await bridge.configure(provider, key, "", undefined, id);
-    const model = next.models.find(m => m.provider === provider && m.id === id && currentModel(m));
+    const model = next.models.find(m => m.provider === provider && m.id === id && currentModel(m, next.connected));
     if (!next.connected || next.provider !== provider || !model)
       throw new Error("This key did not return the requested model.");
     updateConnection(next);
@@ -235,6 +297,20 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     let disposed = false;
     let checking = false;
     let lastCheck = 0;
+    // A CLI login can finish in another window. Only adopt a new connection
+    // if this exact disconnected record is still current on return.
+    let checkingClaude = false;
+    async function detectClaudeLogin() {
+      const row = latest.current.find(c => c.provider === "claude" && !c.connected);
+      if (!row || checkingClaude || document.hidden) return;
+      checkingClaude = true;
+      try {
+        const next = await bridge.refresh("claude");
+        if (!disposed && next.connected) setConnections(old => old.map(item => item === row ? next : item));
+      } catch { /* The provider row remains available for manual refresh. */ }
+      finally { checkingClaude = false; }
+    }
+    window.addEventListener("focus", detectClaudeLogin);
     async function refresh() {
       if (checking || document.hidden || Date.now() - lastCheck < 5000) return;
       lastCheck = Date.now();
@@ -259,6 +335,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     return () => {
       disposed = true;
       clearInterval(timer);
+      window.removeEventListener("focus", detectClaudeLogin);
       for (const event of events) window.removeEventListener(event, refresh);
     };
   }, [bridge]);
@@ -320,7 +397,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         case "n": chat(); break;
         case "o": picker.current?.click(); break;
         case "k": if (page === "reports") find(); else history(); break;
-        case ",": setSettings("providers"); break;
+        case ",": setSettings("general"); break;
         case "b": if (e.shiftKey && !settings) toggle("browser"); else setCollapsed(!collapsed); break;
         default: return;
       }
@@ -339,7 +416,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
   // Back and forward through the pages and chats visited in this window.
   type Place = { page: typeof page; thread?: string | undefined; report?: string | undefined; filter?: Filter | undefined; group?: string | undefined };
   const here: Place = { page, thread: page === "chat" ? chats.thread?.id : undefined, report: page === "reports" ? current || undefined : undefined,
-    filter: page === "reports" && !current ? filter : undefined, group: page === "history" ? historyProject : undefined };
+    filter: page === "reports" && !current ? filter : undefined, group: page === "history" ? historyProject : page === "project" ? chats.projectId : undefined };
   const hereKey = JSON.stringify(here);
   const trail = useRef<{ list: string[]; at: number; moving: string | undefined }>({ list: [], at: -1, moving: undefined });
   const [, retrace] = useState(0);
@@ -359,6 +436,10 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     path.moving = target;
     const place = JSON.parse(target) as Place;
     if (place.page === "chat") chat(place.thread ? chats.threadById(place.thread) : undefined);
+    else if (place.page === "project") {
+      const project = chats.projects.find(p => p.id === place.group);
+      if (project) enterProject(project); else browseProjects();
+    }
     else if (place.page === "reports") { if (place.report) open(place.report); else show(place.filter ?? "All reports"); }
     else if (place.page === "history") history(place.group);
     else navigate(place.page);
@@ -370,7 +451,12 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     <button className="icon travel" title="Forward" aria-label="Forward" disabled={!canForward} onClick={() => go(1)}><ChevronRight/></button>
   </>;
 
-  return <BarSlot.Provider value={barSlot}><div className={"nw " + bridge.platform}>
+  const projectList = useMemo(() => {
+    const latest = new Map<string, number>();
+    for (const row of chats.threads) if (row.turns.length) latest.set(row.projectId, Math.max(row.updated, latest.get(row.projectId) ?? 0));
+    return chats.projects.map(p => ({ ...p, updatedAt: Math.max(p.updatedAt ?? 0, latest.get(p.id) ?? 0) }));
+  }, [chats.projects, chats.threads]);
+  return <BarSlot.Provider value={barSlot}><div className={"nw " + bridge.platform + (inProjects ? " pj-workspace" : "")}>
     <AgentActivityBar bridge={bridge}/>
     <ModelRankings bridge={bridge}>
     <input hidden type="file" ref={picker} accept=".md,.markdown" onChange={e => {
@@ -384,12 +470,13 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
     {error && <div role="alert" className="toast">{error}<button className="icon" onClick={() => setError("")}><X/></button></div>}
     {unsaved && <div role="alert" className="toast">{t("reports.storageFull")}</div>}
     <RequestPreviewDialog bridge={bridge}/>
-    {settings && <Settings hub={hub} section={settings} choose={id => {
+    {account.page && <AccountDialog account={account}/>}
+    {settings && <Settings account={<AccountSettings account={account} cloud={openCloud}/>} hub={hub} section={settings} choose={id => {
       if (chats.thread) chats.update(chats.thread.id, { modelId: id });
-      setChatSelection(id); localStorage.setItem("chatModel", id); startLocal(id); navigate("chat");
+      setChatSelection(id); localStorage.setItem("chatModel", id); startLocal(id); navigate(chats.thread?.coordinator ? "project" : "chat");
     }} attach={attach} step={setSettings} bridge={bridge} theme={theme} changeTheme={setTheme} back={() => setSettings(undefined)}
       loading={loading} connections={connections} sponsored={sponsored} update={updateConnection}/>}
-    <div className={"layout" + (collapsed ? " collapsed" : "")} hidden={!!settings}>
+    <div className={"layout" + (collapsed ? " collapsed" : "")}>
       <aside inert={collapsed}>
         <div className="tools drag">
           <button className="icon" title={t("nav.hideSidebar")} onClick={() => setCollapsed(true)}><PanelLeft/></button>
@@ -398,6 +485,11 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         <button className="identity" onClick={() => chat()}><img className="brand" src={sidebarIcon} width={24} height={24} alt="" draggable={false}/>Martyn<span className="spacer"/><SquarePen/></button>
         <nav>
           <button aria-current={page === "chat" && !chats.thread ? "page" : undefined} onClick={() => chat()}><SquarePen/>{t("nav.newChat")}</button>
+          <button onClick={openCloud}><Cloud/>{t("nav.cloudWorkspace")}</button>
+          <div className="pj-nav-row">
+            <button aria-current={page === "projects" ? "page" : undefined} onClick={() => browseProjects()}><ProjectGlyph size={17}/>{t("nav.projects")}<small>Beta</small></button>
+            <button className="icon" disabled={!chats.ready} title="Create project" aria-label="Create project" onClick={() => browseProjects(true)}><Plus/></button>
+          </div>
           <button aria-current={page === "findings" ? "page" : undefined} onClick={() => navigate("findings")}><ShieldCheck/>{t("nav.findings")}</button>
           <button aria-current={page === "reports" ? "page" : undefined} onClick={() => show("All reports")}><Files/>{t("nav.allReports")}<span className="spacer"/><small>{saved.length || ""}</small></button>
           <button aria-current={page === "vault" ? "page" : undefined} onClick={() => navigate("vault")}><Network/>{t("nav.vault")}</button>
@@ -405,7 +497,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
           <button aria-current={page === "history" && !historyProject ? "page" : undefined} onClick={() => history()}><History/>{t("nav.history")}</button>
         </nav>
         <div className="sideScroll">
-          <ThreadList chats={chats} bridge={bridge} edit={setEditing} open={chat} history={history} active={page === "chat"} historyProject={page === "history" ? historyProject : ""}/>
+          <ThreadList openProject={openProject} newProject={() => browseProjects(true)} chats={chats} bridge={bridge} edit={setEditing} open={chat} history={history} active={page === "chat"} historyProject={page === "history" ? historyProject : page === "project" ? chats.projectId : ""}/>
           {saved.length > 0 && <>
             <div className="sideHead"><h3>{t("nav.recentReports")}</h3></div>
             <nav>{saved.slice(0, 6).map(r => <button key={r.id} aria-current={active?.id === r.id ? "page" : undefined} onClick={() => open(r.id)}>
@@ -417,15 +509,14 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
         <nav>
           <button onClick={() => setSettings("plugins")}><FolderCog/>{t("nav.customize")}</button>
           <button onClick={() => picker.current?.click()}><FolderOpen/>{t("nav.importReport")}</button>
-          <div className="settingsRow">
-            <button className="settingsLink" onClick={() => setSettings("providers")}><Settings2/><span>{t("nav.settings")}</span><span className="spacer"/><small>{bridge.platform === "darwin" ? "⌘," : "Ctrl+,"}</small></button>
-            <UpdateButton bridge={bridge}/>
-          </div>
         </nav>
+        <SidebarProfile account={account} settings={setSettings} cloud={openCloud}/>
       </aside>
       <div className="workspaceBody">
         <div className="canvas">
-        <div className="bar tools drag">
+        {inProjects ? page === "projects" && <div className="bar tools drag">
+          {collapsed && <><button className="icon" title={t("nav.showSidebar")} onClick={() => setCollapsed(false)}><PanelLeft/></button>{travel}</>}
+        </div> : <div className="bar tools drag">
           {collapsed && <><button className="icon" title={t("nav.showSidebar")} onClick={() => setCollapsed(false)}><PanelLeft/></button>{travel}</>}
           {!!tabs.length && <button className="icon pinned" aria-pressed={page === "chat"} title={t("bar.conversation")} onClick={() => navigate("chat")}><MessageSquare/></button>}
           {!!tabs.length && <div className="tabs">{tabs.map(id => {
@@ -448,6 +539,7 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
                 <circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M9 4.5h5M9 11.5h5"/>
               </svg>
             }>
+              <button role="menuitem" onClick={openCloud}><Cloud/>{t("nav.cloudWorkspace")}</button>
               <button role="menuitem" onClick={() => toggle("tasks")}><ListChecks/>{t("nav.tasks")}</button>
               <button role="menuitem" onClick={() => toggle("activity")}><Activity/>Activity</button>
               <button role="menuitem" onClick={() => toggle("changes")}><FileDiff/>Changes</button>
@@ -462,10 +554,27 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
             {!panel && <ThreadTip label={t("bar.showSidePanel")}><button className="icon panelAction"
               aria-label={t("bar.showSidePanel")} onClick={showPanel}><PanelRight/></button></ThreadTip>}
           </div>
-        </div>
-        {!settings && <main key={page + (page === "reports" ? (current || filter) + detailId : page === "history" ? historyProject : "")}>
+        </div>}
+        <main key={page + (page === "reports" ? (current || filter) + detailId : page === "history" ? historyProject : "")}>
           {page === "chat" && dark && <HomeBackdrop fresh={chats.ready && !chats.thread}/>}
-          {page === "chat" ? <Conversation bridge={bridge} connectModel={connectModel} key={chats.thread?.id || "new" + newChatId} chats={chats} models={models} loading={loading} draftSlate={draftSlate}
+          {page === "project" && chats.project && chats.thread?.coordinator ?
+            <ProjectSpace key={chats.project.id + (projectEntry.thread ?? "")} project={chats.project} coordinator={chats.thread}
+              save={(patch, existing) => saveProject(chats.project!, patch, existing)} back={() => browseProjects()}
+              initialThread={projectEntry.thread} initialSettings={projectEntry.settings} tasksRequest={projectEntry.tasks}
+              showSidebar={collapsed ? () => setCollapsed(false) : undefined}
+              bridge={bridge} chats={chats} models={available} selection={selectedModel} connectModel={connectModel} loading={loading} draftSlate={draftSlate}
+              reports={saved} select={startLocal} settings={setSettings} edit={setEditing} newChat={() => chat(undefined, chats.projectId)}
+              vault={() => navigate("vault")} view={target => { navigate("chat"); view(target); }}
+              openFinding={(turnId, title) => { navigate("chat"); dock.view({ kind: "reports", turnId, title }); }}
+              report={summary => create({ ...draft(), projectId: chats.projectId, threadId: chats.currentId, title: chats.project!.name, summary })}/> :
+          page === "projects" || page === "project" ? <ProjectBrowser projects={projectList} open={openProject} create={addProject} remove={chats.removeProject}
+            creating={creatingProject} cancelCreate={() => setCreatingProject(false)}
+            settings={id => openProject(id, { settings: true })}
+            update={(id, patch) => {
+              const item = chats.projects.find(p => p.id === id);
+              if (item) void saveProject(item, patch).catch(err => setError(message(err)));
+            }}/> :
+          page === "chat" ? <Conversation bridge={bridge} connectModel={connectModel} key={chats.thread?.id || "new" + newChatId} chats={chats} models={models} loading={loading} draftSlate={draftSlate}
             reports={saved} openFinding={(turnId, title) => dock.view({ kind: "reports", turnId, title })}
             selection={selectedModel}
             select={id => { setChatSelection(id); localStorage.setItem("chatModel", id); startLocal(id); }}
@@ -503,9 +612,9 @@ export function Workspace({ bridge }: { bridge: NullwrightBridge }) {
               </button>;
             })}
           </div></div>}
-        </main>}
+        </main>
         </div>
-        {!!panels.length && <SidePanel key={chats.currentId} dock={dock} active={settings ? undefined : dock.active?.id}
+        {!inProjects && !!panels.length && <SidePanel key={chats.currentId} dock={dock} active={settings ? undefined : dock.active?.id}
           tabs={panels.map(tab => {
             const source = tab.kind === "artifact" ? artifacts.find(item => item.id === tab.turnId) : undefined;
             const detached = dock.floating.some(f => f.tab.id === tab.id);

@@ -7,6 +7,7 @@ export const en = {
   "nav.searchChats": "Search chats",
   "nav.newReport": "New report",
   "nav.newChat": "New chat",
+  "nav.cloudWorkspace": "Cloud workspace",
   "nav.allReports": "All reports",
   "nav.tasks": "Tasks",
   "nav.vault": "Knowledge vault",

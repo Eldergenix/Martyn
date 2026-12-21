@@ -80,7 +80,8 @@ class Decoder:
             raise ValueError("Glimmer PTE inference requires MLX on Apple silicon")
         if not str(base).endswith("/snapshots/" + SNAPSHOT):
             raise ValueError("Select the validated Muse Glimmer 1.5 PTE snapshot")
-        mx.set_cache_limit(512 * 1024**2)
+        # Reserve space for live attention state instead of idle Metal buffers.
+        mx.set_cache_limit(128 * 1024**2)
         tensors = segments(base)
         factors = {}
         if strength not in (1., .5, .25, .125) or not adapter and strength != 1.:
@@ -140,7 +141,7 @@ class Decoder:
             out = out + mx.concatenate(updates, axis=-1) * (self.strength * 16 / 8)
         return out
 
-    def forward(self, ids, position, cache):
+    def forward(self, ids, position, cache, *, need_logits=True):
         x = mx.dequantize(*(mx.array(view[ids]) for view in self.embedding), group_size=128, bits=4)
         x = mx.fast.rms_norm(x, None, 1e-5)
         for layer, local in enumerate(self.rotary):
@@ -172,6 +173,10 @@ class Decoder:
             x = x + norm(self.project(key + "self_attn.o_proj", gated), "post_attn_norm", 1e-8)
             gate, up = mx.split(self.project(key + "mlp.gate_up_proj", norm(x, "mlp.norm")), 2, axis=1)
             x = x + norm(self.project(key + "mlp.down_proj", gate * mx.sigmoid(gate) * up), "post_ffn_norm", 1e-8)
+        # Only the last prompt block predicts a token. The 202,048-row
+        # vocabulary projection is unnecessary when only warming the KV cache.
+        if not need_logits:
+            return None
         hidden = mx.fast.rms_norm(x[-1:], self.norms["output_norm.weight"], 1e-5)
         logits = self.project("lm_head", hidden)
         return self.cap * mx.tanh(logits[0] * (self.scale / self.cap))
@@ -184,6 +189,39 @@ class Worker:
         self.decoder = decoder
         self.tokenizer = tokenizer
         self.cancelled = threading.Event()
+        self.prefix = None
+
+    def prefill(self, tokens):
+        # One worker belongs to one loaded model/adapter and serves a single
+        # request at a time. Reuse only an exact token prefix. Never truncate an
+        # old rolling window: it would be missing earlier keys after a rewind.
+        cache = [None] * len(self.decoder.rotary)
+        start = 0
+        if self.prefix:
+            saved, state = self.prefix
+            self.prefix = None
+            if len(tokens) > len(saved) and tokens[:len(saved)] == saved:
+                start, cache = len(saved), state
+            del state
+
+        # Keep the last full block before the assistant header. A tool reply
+        # may change the tail. Forward replaces (never mutates) each KV pair,
+        # so a shallow snapshot preserves both local and full attention.
+        block = 256
+        boundary = (len(tokens) - 32) // block * block
+        snapshot = None
+        for offset in range(start, len(tokens), block):
+            if self.cancelled.is_set():
+                return None, cache, None
+            if offset == boundary and offset:
+                snapshot = (tokens[:offset], cache.copy())
+            last = offset + block >= len(tokens)
+            logits = self.decoder.forward(tokens[offset:offset + block], offset, cache, need_logits=last)
+            if last:
+                mx.eval(logits, cache)
+            else:
+                mx.eval(cache)
+        return logits, cache, snapshot
 
     def stop(self):
         self.cancelled.set()
@@ -207,15 +245,10 @@ class Worker:
         # The Muse serving layer handles inline stop strings and cancels the
         # stream. Only EOT and EOS are terminal tokens (EOM also ends reasoning).
         ends = {tok.token_to_id(k) for k in ("<|end_of_text|>", "<|eot|>")}
-        cache = [None] * 52
         stream = DecodeStream()
         generated = []
         finish = "length"
-        for start in range(0, len(tokens), 256):
-            if self.cancelled.is_set():
-                break
-            logits = self.decoder.forward(tokens[start:start + 256], start, cache)
-            mx.eval(logits, cache)
+        logits, cache, snapshot = self.prefill(tokens)
         total = min(request.max_new_tokens, CONTEXT - len(tokens))
         # In low-effort chat, keep some of the completion budget for an
         # actual answer. Only intervene in an unfinished initial self turn,
@@ -251,6 +284,8 @@ class Worker:
         report(WorkerStats(num_prompt_tokens=len(tokens), num_generated_tokens=len(generated),
                            generated_token_ids=generated, finish_reason=finish, matched_stop="",
                            cancelled=self.cancelled.is_set()))
+        if not self.cancelled.is_set():
+            self.prefix = snapshot
 
 
 def serve(args):

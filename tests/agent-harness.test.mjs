@@ -79,7 +79,7 @@ test("Every tool-loop step records reported and cached input tokens", async t =>
     ? { message: { role: "assistant", content: null, tool_calls: [call("c0", "artex_tests")] }, finish_reason: "tool_calls" }
     : { message: { role: "assistant", content: "Done" }, finish_reason: "stop" },
   { tools, call: async () => "tests" }, entry => costs.push(entry));
-  assert.deepEqual(costs.map(c => c.tokens), [{ input: 1000, cached: 600 }, { input: 1000, cached: 600 }]);
+  assert.deepEqual(costs.map(c => c.tokens), [{ input: 1000, output: 10, cached: 600 }, { input: 1000, output: 10, cached: 600 }]);
   const bill = sessionCost([{ status: "answered", costs }, { status: "answered", costs: [meteredCost(route, { prompt_tokens: 500 })] }]);
   assert.deepEqual([bill.inputTokens, bill.cacheInput, bill.cachedTokens], [2500, 2000, 1200]);
 });

@@ -37,22 +37,32 @@ const header = document.querySelector("header");
 const scrim = document.querySelector(".scrim");
 const groups = [...header.querySelectorAll(".nav-group")];
 const desktop = matchMedia("(min-width:1024px)");
-let current;
+let current, leaveTimer;
 function expand(group) {
+  clearTimeout(leaveTimer);
+  if (current === group) return;
   current = group;
   for (const item of groups) {
     item.querySelector("button").setAttribute("aria-expanded", String(item === group));
-    item.querySelector(".mega").hidden = item !== group;
+    item.querySelector(".mega").inert = item !== group;
   }
-  scrim.hidden = !desktop.matches || !group;
+  scrim.classList.toggle("visible", desktop.matches && Boolean(group));
 }
 function closeNav() {
   expand(null);
   menu.setAttribute("aria-expanded", "false");
+  document.querySelector("main").inert = false;
+  document.querySelector("footer").inert = false;
 }
 menu.addEventListener("click", () => {
   if (menu.getAttribute("aria-expanded") === "true") closeNav();
-  else menu.setAttribute("aria-expanded", "true");
+  else {
+    menu.setAttribute("aria-expanded", "true");
+    document.querySelector("main").inert = true;
+    document.querySelector("footer").inert = true;
+    document.querySelector(".nav-items").scrollTop = 0;
+    expand(groups[2]);
+  }
 });
 for (const group of groups) {
   const button = group.querySelector("button");
@@ -70,10 +80,11 @@ for (const group of groups) {
     group.querySelector("a").focus();
   });
 }
+header.addEventListener("pointerenter", () => clearTimeout(leaveTimer));
 header.addEventListener("pointerleave", () => {
-  if (desktop.matches) expand(null);
+  if (desktop.matches) leaveTimer = setTimeout(() => expand(null), 120);
 });
-header.querySelectorAll("nav>a,.brand").forEach((a) =>
+header.querySelectorAll(".nav-items>a,.head-github,.head-signin,.head-cta,.brand").forEach((a) =>
   a.addEventListener("pointerenter", () => {
     if (desktop.matches) expand(null);
   }),
@@ -153,64 +164,158 @@ function oldLink() {
 oldLink();
 addEventListener("hashchange", oldLink);
 
-function steps(selector, change) {
-  const buttons = [...document.querySelectorAll(selector)];
-  buttons.forEach((button, i) => {
-    const select = () => {
-      buttons.forEach((b) => b.setAttribute("aria-pressed", String(button === b)));
-      change(button, i);
-    };
-    button.addEventListener("click", select);
-    button.addEventListener("focus", select);
-    button.addEventListener("pointerenter", (e) => {
-      if (e.pointerType === "mouse") select();
-    });
-  });
-}
-steps(".council button", (b, i) => (b.closest(".council").dataset.step = i));
-steps(
-  ".pipeline button",
-  (b) => (document.querySelector(".pipeline output").textContent = b.dataset.detail),
-);
-// The walkthrough cycles until the reader chooses a step.
-const pipeline = document.querySelector(".pipeline");
-if (pipeline && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
-  const buttons = [...pipeline.querySelectorAll("button")];
-  let index = 1,
-    timer;
-  const observer = new IntersectionObserver(([entry]) => {
+// All three sequences pause outside the viewport. Direct input hands
+// control to the reader until the next page visit.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function cycle(root, duration, advance, media) {
+  let timer, visible = false, stopped = false;
+  function refresh() {
     clearInterval(timer);
-    if (entry.isIntersecting)
-      timer = setInterval(() => {
-        index = (index + 1) % buttons.length;
-        buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
-        pipeline.querySelector("output").textContent = buttons[index].dataset.detail;
-      }, 2600);
-  });
-  observer.observe(pipeline);
-  function stop() {
-    clearInterval(timer);
-    observer.disconnect();
+    const playing = visible && !document.hidden && !stopped &&
+      !reducedMotion.matches && (!media || media.matches);
+    root.classList.toggle("cycling", playing);
+    if (playing) timer = setInterval(advance, duration);
   }
-  pipeline.addEventListener("focusin", stop, { once: true });
-  pipeline.addEventListener("pointerover", (e) => {
-    if (e.target.closest("button")) stop();
+  function stop() {
+    stopped = true;
+    refresh();
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    refresh();
   });
+  observer.observe(root);
+  reducedMotion.addEventListener("change", refresh);
+  media?.addEventListener("change", refresh);
+  document.addEventListener("visibilitychange", refresh);
+  for (const event of ["focusin", "pointerdown", "wheel"])
+    root.addEventListener(event, stop, { once: true, passive: true });
+  return stop;
 }
+
+function steps(root, selector, duration, change) {
+  if (!root) return;
+  const buttons = [...root.querySelectorAll(selector)];
+  let index = buttons.findIndex((button) => button.getAttribute("aria-pressed") === "true");
+  function select(i) {
+    index = i;
+    buttons.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+    change(root, buttons[i], i);
+  }
+  const stop = cycle(root, duration, () => select((index + 1) % buttons.length));
+  function bind(button, i) {
+    const choose = () => {
+      stop();
+      select(i);
+    };
+    button.addEventListener("click", choose);
+    button.addEventListener("focus", choose);
+    button.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse") choose();
+    });
+  }
+  buttons.forEach(bind);
+  root.querySelectorAll(".orbit button").forEach(bind);
+}
+steps(document.querySelector(".council"), ".orbit + div button", 2500,
+  (root, button, i) => (root.dataset.step = i));
+steps(document.querySelector(".pipeline"), "button", 2600,
+  (root, button) => (root.querySelector("output").textContent = button.dataset.detail));
+
 const previews = document.querySelector(".previews");
 if (previews) {
-  const dots = [...document.querySelectorAll(".pager button")];
-  dots.forEach((b, i) =>
-    b.addEventListener("click", () =>
-      previews.scrollTo({
-        left: i * previews.clientWidth,
-        behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth",
-      }),
-    ),
-  );
-  previews.addEventListener("scroll", () =>
-    dots.forEach((b, i) =>
-      b.setAttribute("aria-pressed", String(i === Math.round(previews.scrollLeft / previews.clientWidth))),
-    ),
-  );
+  const pager = previews.nextElementSibling;
+  const dots = [...pager.querySelectorAll("button")];
+  const direction = document.dir === "rtl" ? -1 : 1;
+  const index = () => Math.round(Math.abs(previews.scrollLeft) / previews.clientWidth);
+  function slide(i) {
+    previews.scrollTo({
+      left: direction * i * previews.clientWidth,
+      behavior: reducedMotion.matches ? "instant" : "smooth",
+    });
+  }
+  cycle(previews.parentElement, 4500, () => slide((index() + 1) % dots.length),
+    matchMedia("(max-width: 767px)"));
+  dots.forEach((button, i) => button.addEventListener("click", () => slide(i)));
+  previews.addEventListener("scroll", () => {
+    const current = index();
+    dots.forEach((b, i) => b.setAttribute("aria-pressed", String(i === current)));
+  });
+}
+
+function revealLanguages() {
+  if (location.hash === "#language") {
+    const picker = document.querySelector("#language details");
+    if (picker) picker.open = true;
+  }
+}
+addEventListener("hashchange", revealLanguages);
+revealLanguages();
+
+// Keep question text and answers searchable, including collapsed answers.
+const search = document.querySelector(".question-filter input");
+if (search) {
+  const answers = [...document.querySelectorAll("#answers details")];
+  search.addEventListener("input", () => {
+    const terms = search.value.trim().toLowerCase().split(/\s+/);
+    for (const item of answers) {
+      const text = item.textContent.toLowerCase();
+      item.hidden = !terms.every((term) => text.includes(term));
+    }
+    document.querySelector("#answers [role=status]").hidden = answers.some((item) => !item.hidden);
+  });
+}
+
+const copy = document.querySelector("[data-copy-link]");
+if (copy) {
+  let timer;
+  copy.addEventListener("click", async () => {
+    clearTimeout(timer);
+    const status = copy.parentElement.querySelector("[role=status]");
+    try {
+      await navigator.clipboard.writeText(document.querySelector("link[rel=canonical]").href);
+      copy.classList.add("copied");
+      status.textContent = "Link copied";
+    } catch {
+      status.textContent = "Copy the URL from your address bar.";
+    }
+    timer = setTimeout(() => {
+      copy.classList.remove("copied");
+      status.textContent = "";
+    }, 2400);
+  });
+}
+
+const toc = document.querySelector(".toc");
+if (toc) {
+  const nav = toc.querySelector("nav");
+  const links = [...nav.querySelectorAll("a")];
+  const sections = links.map((link) => document.querySelector(link.hash));
+  const ticks = [...toc.querySelectorAll("i")];
+  const article = toc.closest("article");
+  let currentSection, pending;
+  function update() {
+    pending = false;
+    const line = window.innerHeight * 0.34;
+    const index = Math.max(0, sections.findLastIndex((section) => section.getBoundingClientRect().top <= line));
+    toc.classList.toggle("past", article.getBoundingClientRect().bottom < line);
+    if (currentSection === index) return;
+    currentSection = index;
+    links.forEach((link, i) => {
+      if (i === index) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+      ticks[i]?.classList.toggle("active", i === index);
+    });
+    if (!desktop.matches && ticks.length) {
+      const link = links[index];
+      nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2 });
+    }
+  }
+  function schedule() {
+    if (!pending) requestAnimationFrame(update);
+    pending = true;
+  }
+  addEventListener("scroll", schedule, { passive: true });
+  addEventListener("resize", schedule);
+  update();
 }

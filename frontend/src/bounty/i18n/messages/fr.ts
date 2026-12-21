@@ -6,6 +6,7 @@ const catalog: Catalog = {
   "nav.searchChats": "Rechercher des discussions",
   "nav.newReport": "Nouveau rapport",
   "nav.newChat": "Nouvelle discussion",
+  "nav.cloudWorkspace": "Espace de travail cloud",
   "nav.allReports": "Tous les rapports",
   "nav.tasks": "Tâches",
   "nav.vault": "Coffre de connaissances",

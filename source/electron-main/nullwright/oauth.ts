@@ -50,7 +50,7 @@ async function liteClient(base: string, callback: string, signal: AbortSignal): 
     client: result.client_id, resource: String(doc.resource) };
 }
 
-function grant(data: Record<string, unknown>, client: Client, previous?: string): Grant {
+export function grant(data: Record<string, unknown>, client: Client, previous?: string): Grant {
   if (!nonempty(data.access_token) || (data.token_type && String(data.token_type).toLowerCase() !== "bearer"))
     throw new Error("The provider did not issue a usable access token.");
   const token = nonempty(data.refresh_token) ? data.refresh_token : previous;
@@ -71,8 +71,8 @@ export async function renew(session: Grant): Promise<Grant> {
   return grant(response, { authorize: "", client: info.client, token: info.url, resource: info.resource }, info.token);
 }
 
-export async function authorize(provider: WebProvider, open: Browser, signal: AbortSignal,
-                                options: { endpoint?: string | undefined; client?: string | undefined; dedicated?: boolean; manageEndpoints?: boolean | undefined }) {
+export async function browserCode(provider: WebProvider | "mcp", open: Browser, signal: AbortSignal,
+                                  register: (callback: string) => Promise<Client>, issuer?: { value: string; required: boolean }) {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -101,13 +101,19 @@ export async function authorize(provider: WebProvider, open: Browser, signal: Ab
       res.setHeader("Referrer-Policy", "no-referrer");
       res.setHeader("Content-Security-Policy", "default-src 'none'");
       if (received || req.method !== "GET" || !url || url.origin + url.pathname !== callback ||
-          req.headers.host !== url.host || url.searchParams.get("state") !== state) {
+          req.headers.host !== url.host || url.searchParams.get("state") !== state || url.searchParams.getAll("state").length !== 1) {
         res.writeHead(400).end("Invalid sign-in callback. Return to Nullwright.");
         return;
       }
-      const code = url.searchParams.get("code");
       received = true;
-      if (!code || url.searchParams.has("error")) {
+      const iss = url.searchParams.getAll("iss");
+      if (issuer && (iss.length > 1 || (issuer.required || iss.length) && iss[0] !== issuer.value)) {
+        res.writeHead(400).end("Invalid sign-in issuer. Return to Martyn.");
+        result.reject(new Error("The sign-in issuer did not match the advertised issuer."));
+        return;
+      }
+      const code = url.searchParams.get("code");
+      if (!code || url.searchParams.getAll("code").length !== 1 || url.searchParams.has("error")) {
         res.end("Access declined. You can return to Nullwright.");
         result.reject(new Error("Access declined."));
       } else {
@@ -116,12 +122,7 @@ export async function authorize(provider: WebProvider, open: Browser, signal: Ab
       }
     });
 
-    const client: Client = provider === "litellm" ? await liteClient(options.endpoint!, callback, signal)
-      : provider === "vercel" ? { authorize: "https://vercel.com/oauth/authorize", token: "https://api.vercel.com/login/oauth/token",
-          client: options.client!, scope: "openid offline_access" }
-      : provider === "huggingface" ? { authorize: "https://huggingface.co/oauth/authorize", token: "https://huggingface.co/oauth/token",
-          client: options.client!, scope: "openid profile inference-api" + (options.manageEndpoints ? " write-endpoints" : options.dedicated ? " read-endpoints" : "") }
-      : { authorize: "https://openrouter.ai/auth", token: "https://openrouter.ai/api/v1/auth/keys", client: "" };
+    const client = await register(callback);
     const url = new URL(client.authorize);
     const params = { state, code_challenge: challenge, code_challenge_method: "S256" };
     url.search = new URLSearchParams(provider === "openrouter"
@@ -130,24 +131,35 @@ export async function authorize(provider: WebProvider, open: Browser, signal: Ab
           ...(client.scope && { scope: client.scope }), ...(client.resource && { resource: client.resource }) }).toString();
     signal.throwIfAborted();
     await open(url.href);
-    const code = await result.promise;
-    if (provider === "openrouter") {
-      const data = await request(client.token, signal, { code, code_verifier: verifier, code_challenge_method: "S256" });
-      if (!nonempty(data.key)) throw new Error("OpenRouter did not issue a key.");
-      return { key: data.key } as Grant;
-    }
-    const response = await request(client.token, signal, new URLSearchParams({
-      grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: callback, client_id: client.client,
-      ...(client.resource && { resource: client.resource }),
-    }));
-    if (provider === "huggingface" && typeof response.scope === "string" && !response.scope.split(" ").includes("inference-api"))
-      throw new Error("Hugging Face did not grant Inference Providers access.");
-    if (provider === "huggingface" && options.manageEndpoints && typeof response.scope === "string" && !response.scope.split(" ").includes("write-endpoints"))
-      throw new Error("Hugging Face did not grant endpoint management access.");
-    return grant(response, client);
+    return { code: await result.promise, verifier, callback, client };
   } finally {
     signal.removeEventListener("abort", cancel);
     server.close();
     server.closeAllConnections();
   }
+}
+
+export async function authorize(provider: WebProvider, open: Browser, signal: AbortSignal,
+                                options: { endpoint?: string | undefined; client?: string | undefined; dedicated?: boolean; manageEndpoints?: boolean | undefined }) {
+  const { client, callback, verifier, code } = await browserCode(provider, open, signal,
+    async redirect => provider === "litellm" ? liteClient(options.endpoint!, redirect, signal)
+      : provider === "vercel" ? { authorize: "https://vercel.com/oauth/authorize", token: "https://api.vercel.com/login/oauth/token",
+          client: options.client!, scope: "openid offline_access" }
+      : provider === "huggingface" ? { authorize: "https://huggingface.co/oauth/authorize", token: "https://huggingface.co/oauth/token",
+          client: options.client!, scope: "openid profile inference-api" + (options.manageEndpoints ? " write-endpoints" : options.dedicated ? " read-endpoints" : "") }
+      : { authorize: "https://openrouter.ai/auth", token: "https://openrouter.ai/api/v1/auth/keys", client: "" });
+  if (provider === "openrouter") {
+    const data = await request(client.token, signal, { code, code_verifier: verifier, code_challenge_method: "S256" });
+    if (!nonempty(data.key)) throw new Error("OpenRouter did not issue a key.");
+    return { key: data.key } as Grant;
+  }
+  const response = await request(client.token, signal, new URLSearchParams({
+    grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: callback, client_id: client.client,
+    ...(client.resource && { resource: client.resource }),
+  }));
+  if (provider === "huggingface" && typeof response.scope === "string" && !response.scope.split(" ").includes("inference-api"))
+    throw new Error("Hugging Face did not grant Inference Providers access.");
+  if (provider === "huggingface" && options.manageEndpoints && typeof response.scope === "string" && !response.scope.split(" ").includes("write-endpoints"))
+    throw new Error("Hugging Face did not grant endpoint management access.");
+  return grant(response, client);
 }

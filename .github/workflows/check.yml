@@ -17,10 +17,15 @@ jobs:
         env:
           REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
           COMMIT: ${{ github.sha }}
+          # The repository is private, so the fetch needs the job's read-only token.
+          GH_TOKEN: ${{ github.token }}
         run: |
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
           git init --quiet --object-format=sha256 .
           git remote add origin "$REPOSITORY"
-          git fetch --quiet --depth=1 origin "$COMMIT"
+          # Pass the header for this command only, so the token is never written to .git/config.
+          git -c http.extraHeader="Authorization: basic $auth" fetch --quiet --depth=1 origin "$COMMIT"
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='Checked out %H'
       - uses: actions/setup-node@v4
@@ -43,5 +48,10 @@ jobs:
         run: npm run check:nullwright
       - name: Build Nullwright
         run: npm run nullwright:build
+      # Release builds must ship every integration; see AGENTS.md.
+      - name: Build the release app and check it ships every integration
+        run: |
+          node scripts/start-nullwright.mjs --research
+          node scripts/verify-release-features.mjs .build/martyn
       - name: Verify a fresh clean-history export is lossless
         run: npm run publication:check

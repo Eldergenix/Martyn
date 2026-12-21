@@ -7,6 +7,7 @@ const catalog: Catalog = {
   "nav.searchChats": "채팅 검색",
   "nav.newReport": "새 보고서",
   "nav.newChat": "새 채팅",
+  "nav.cloudWorkspace": "클라우드 작업 공간",
   "nav.allReports": "모든 보고서",
   "nav.tasks": "작업",
   "nav.vault": "지식 보관함",

@@ -1,3 +1,4 @@
+import { ProjectDate, ProjectWelcome, type ProjectView } from "../projects/ProjectMessages";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BarSlot } from "../barSlot";
@@ -16,7 +17,10 @@ import { ThreadMenu } from "./ThreadMenu";
 import { LatestPull } from "./GitReview";
 import { PullMark, ThreadCues } from "./ThreadMarks";
 import { ComposerMenu } from "./ComposerMenu";
+import { useInteraction } from "./replyActivity";
+import { InteractionCard } from "./InteractionCard";
 import { Composer } from "./Composer";
+import { attachFiles } from "./attachFiles";
 import { modelEffort, visibleModels } from "../models/selection";
 import { readerKey, resumableJournal } from "./literatureReview";
 import { ModelPicker, type ConnectModel } from "../ModelPicker";
@@ -40,7 +44,8 @@ import { ComposerFooter } from "./ComposerFooter";
 import { FindingSelection } from "./FindingSelection";
 import { markText } from "./findings";
 
-type Props = {
+export type ConversationProps = {
+  projectView?: ProjectView;
   reports: Report[]; openFinding(id: string, title: string): void;
   bridge: NullwrightBridge; connectModel: ConnectModel; chats: Chats; models: Model[]; selection: string; select: (id: string) => void;
   settings: (section:SettingsSection) => void; edit: (e: Editing) => void; report: (summary: string) => void;
@@ -68,15 +73,15 @@ const agentCommands = [
   ["team", "Coordinate an agent team"], ["orchestrator", "Delegate focused questions"], ["sage", "Verify a patch in isolation"],
   ["neuromas", "Route work across model layers"], ["freehand", "Use a minimal tool set"],
 ].map(([name, description]) => ({ name, description }));
-type AgentTab = "setup" | "runs" | "library" | "learning";
+type AgentTab = "overnight" | "setup" | "runs" | "library" | "learning";
 const agentLabel = (mode: AgentOptions["mode"]) => mode === "solo" ? "Solo" : mode === "freehand" ? "Freehand" : workflowLabels[mode];
 const features = { Research: Search, Artifact: FilePlus2, Council: Users, Swarm: Workflow };
 const actions = Object.keys(features) as Feature[];
 
-export function Conversation({ chats, bridge, connectModel, models, selection, select, settings, edit, report, reports, openFinding, loading, newChat, view, vault, draftSlate }:Props) {
+export function Conversation({ chats, bridge, connectModel, models, selection, select, settings, edit, report, reports, openFinding, loading, newChat, view, vault, draftSlate, projectView }:ConversationProps) {
   const { thread, project, draft, permission } = chats;
   const { t } = useI18n();
-  const selectedId = thread?.modelId ?? selection;
+  const selectedId = thread?.modelId || selection;
   const [chatPrefs] = useChatSettings(bridge);
   const privateMode = !!chatPrefs?.privateMode;
   // Private mode offers only models on this computer. The main process refuses any other.
@@ -104,11 +109,18 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   const [preset, setPreset] = useState<AgentOptions>();
   const agentScope = chats.projectId ? "project-" + chats.projectId : "thread-" + chats.currentId;
   const agentKey = chats.currentId + ":" + agentScope;
+  const attachmentScope = useRef(agentKey);
+  attachmentScope.current = agentKey;
   const agent = queued?.scope === agentKey ? queued.options : undefined;
   const previousAgent = thread?.turns.findLast(t => t.agent && !t.inherited)?.agent;
   function openAgents(page: AgentTab, initial?: AgentOptions) {
     setMenu(undefined); setReview(undefined); setPreset(initial); showAgents(page);
   }
+  useEffect(() => {
+    if (!projectView?.manageSchedule) return;
+    openAgents("overnight");
+    projectView.scheduleOpened?.();
+  }, [projectView?.manageSchedule]);
   const [skillName,setSkillName] = useState("");
   const [review,setReview] = useState<RequestOptions>();
   const [notes,setNotes] = useState<Note[]>([]);
@@ -120,8 +132,9 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   }, [thread?.id, thread?.pr?.url]);
   const pending = thread?.turns.at(-1);
   const busy = pending?.status === "pending";
+  const request = useInteraction(busy ? pending.id : "");
   const canResume = model && !thread?.archived && permission !== "Plan" &&
-    resumableJournal(pending, readerKey(model, modelEffort(model)));
+    resumableJournal(pending, readerKey(model, modelEffort(model, thread?.effort)));
   // Tool rounds a failed or stopped chat reply saved on this model. The main process keeps them for a day.
   const [savedRounds, setSavedRounds] = useState(0);
   const resumeAgent = !!pending?.agent && !!model && !thread?.archived && permission !== "Plan" && resumableTools(pending);
@@ -150,6 +163,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   }, [bridge, agentScope, needsLibrary]);
   const available: { name: string; description: string; key?: MessageKey; instruction?: LibraryItem }[] =
     [...commands, ...agentCommands, ...skills.filter(s => !agentCommands.some(c => c.name === s.name))];
+  if (projectView) available.unshift({ name: "compact", description: "Summarize this conversation for future replies" });
   if (needsLibrary && shortcuts?.scope === agentScope) {
     const existing = new Set(available.map(item => item.name));
     for (const item of shortcuts.items) {
@@ -168,7 +182,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
       .catch(e => { if (active) setNotice(message(e)); });
     return () => { active = false; };
   }, [menu]);
-  const allowed = !!model && !busy && !thread?.archived && chats.ready && !!draft.trim() && draft.length <= limit;
+  const allowed = !project?.archived && !project?.paused && !!model && !busy && !thread?.archived && chats.ready && !!draft.trim() && draft.length <= limit;
   const focus = () => requestAnimationFrame(() => input.current?.focus());
   const show = (kind:Menu) => { setReview(undefined); setMenu(menu === kind ? undefined : kind); setIndex(0); };
   function chooseMode(value:Permission) {
@@ -201,10 +215,16 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     else settings("providers");
   }
   function projectSettings() {
+    if (projectView) return projectView.settings("Memory");
     if (project) edit({type:"project", project});
     else edit({type:"project"});
   }
   function runCommand(name:string, instruction?: LibraryItem) {
+    if (projectView && name === "compact") {
+      if (draft.trim().toLowerCase() === "/compact") submit();
+      else { change("/compact "); focus(); }
+      return;
+    }
     if (instruction) {
       if ((agent?.skills?.length ?? 0) >= 4 && !agent?.skills?.includes(instruction.id)) {
         setNotice("Select up to four instructions in Agents."); return;
@@ -272,7 +292,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
       } else if (!target.closest(".nwPop,.nwTrigger,.chatBox textarea")) setMenu(undefined);
     };
     const key = (e:KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector("dialog[open]") || (e.target as Element)?.closest?.(".mpMenu, .artifactPanel")) return;
+      if (projectView && !dock.current?.closest(".conversation")?.contains(e.target as Node)) return;
+      if (e.defaultPrevented || document.querySelector("dialog[open]") || (e.target as Element)?.closest?.(".mpMenu, .artifactPanel, .interactionCard")) return;
       if (e.key === "Escape") {
         if (menu || review) { setReview(undefined); setMenu(undefined); focus(); }
         else if (busy) chats.stop(pending);
@@ -304,6 +325,11 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   function submit() {
     if (review) return;
     const named = draft.match(/^\/([\w.:-]+)(?:\s|$)/)?.[1]?.toLowerCase();
+    if (projectView && named === "compact") {
+      if (!allowed || permission === "Plan") { setNotice("Select a chat model outside Plan mode and wait for any pending work."); return; }
+      setMenu(undefined);
+      return void deliver({ permission, kind: "Chat", sources: [], council: [] });
+    }
     if (named) {
       const choices = available.filter(c => c.name === named);
       if (choices.length > 1 && choices.some(c => c.instruction)) {
@@ -331,9 +357,8 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
   async function attach(files:File[]) {
     try {
       if (!files.length) return;
-      if (files.some(f=>!/[.](md|txt|markdown)$/i.test(f.name)) || files.reduce((n,f)=>n+f.size,0)>48000)
-        throw new Error("Attach Markdown or text under 48 KB. Open PDFs in the viewer.");
-      const parts = await Promise.all(files.map(async f=>f.name + "\n" + await f.text()));
+      const parts = await attachFiles(files);
+      if (!input.current || attachmentScope.current !== agentKey) return;
       const text = [input.current?.value,...parts].filter(Boolean).join("\n\n");
       if (text.length > turnLimit) throw new Error("These files exceed the message limit.");
       change(text); focus();
@@ -344,7 +369,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
     onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if (!thread?.archived && !review && !dock.current?.querySelector("[data-voice-busy]")) void attach(Array.from(e.dataTransfer.files));}}>
     {agentTab && chats.ready && <AgentsView key={agentKey} bridge={bridge} scope={agentScope} thread={chats.currentId} runRestriction={runRestriction}
       tab={agentTab} models={options.filter(m => chatProviders.includes(m.provider))} model={proofreading ? undefined : model}
-      initial={preset ?? agent ?? previousAgent} close={() => { showAgents(undefined); focus(); }}
+      initial={preset ?? agent ?? previousAgent ?? (project?.skills?.length ? { mode: "solo", coding: false, skills: project.skills } : undefined)} close={() => { showAgents(undefined); focus(); }}
       choose={options => {
         if (permission === "Plan") { setNotice("Leave Plan mode before using Agents."); showAgents(undefined); return; }
         setFeature(undefined); setSkillName(""); arm({ scope: agentKey, options }); showAgents(undefined); focus();
@@ -355,7 +380,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
       }}/>}
     {thread && <>
       {/* The title, its menu and its cues sit in the window's top strip, beside the panel buttons. */}
-      {bar ? createPortal(<header className="threadHead barHead">
+      {projectView ? null : bar ? createPortal(<header className="threadHead barHead">
         <ThreadMenu titled thread={thread} chats={chats} edit={edit} open={chats.open} view={view} bridge={bridge}/>
         <ThreadCues thread={thread} parent={chats.threads.find(row => row.id === thread.parentId)}/>
         {thread.pr && <button className="threadLink" aria-label="Open PR" onClick={() => {
@@ -375,8 +400,19 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
           if (note) chats.update(thread.id, { findingNotes: [...thread.findingNotes ?? [], note] });
           openFinding(id, title);
         }}/>}
-        <div className="transcript">
-          {thread.turns.map(t => <Answer key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}
+        <div className="transcript" aria-label={projectView ? thread.coordinator ? "Chat messages" : "Thread messages" : undefined}
+          onKeyDown={projectView ? event => {
+            if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+              !["ArrowUp", "ArrowDown"].includes(event.key) || !(event.target instanceof HTMLElement) ||
+              !event.target.matches(".chatAnswer")) return;
+            const messages = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(".chatAnswer"));
+            const next = messages[messages.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1)];
+            if (next) { event.preventDefault(); next.focus(); next.scrollIntoView({ block: "nearest" }); }
+          } : undefined}>
+          {projectView && <ProjectDate thread={thread}/>}
+          {projectView && thread.coordinator && !thread.turns.length && project && <ProjectWelcome name={project.name}
+            set={reuse} tools={() => openAgents("setup")}/>}
+          {thread.turns.map(t => <Answer providers={() => settings("providers")} projectView={projectView} key={t.id} turn={t} full={full} planOnly={permission==="Plan"} view={view} report={report} reuse={reuse}
             learning={!cleanSlate && t.learnable && !t.inherited && (t.status === "answered" || t.status === "verified") ? bridge : undefined}/>)}
           {pending?.agent && !pending.inherited && <div className="actions">
             <button className="secondary" onClick={() => openAgents("runs")}><Workflow/>{agentLabel(pending.agent.mode)} · {busy ? "View progress" : "Review run"}</button>
@@ -400,14 +436,22 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
       {thread && away && !review && !menu && <button className="toLatest" aria-label="Scroll to bottom"
         onClick={() => { const pane = scroll.current; if (pane) pane.scrollTop = pane.scrollHeight; }}><ArrowDown/></button>}
       {!thread && !review && <div className="chatWelcome"><ChromeMark className="chatMark"/><h1>{t("chat.welcome")}</h1></div>}
-      {thread?.archived ? <div className="actions archiveHint">{t("chat.archived")}<span className="spacer"/>
+      {request && pending && <InteractionCard key={request.id} request={request}
+        reply={answer => bridge.answerInteraction(pending.id, request.id, answer)}/>}
+      {project?.archived ? <div className="actions archiveHint">This project is archived.
+        <button className="secondary" onClick={() => void chats.saveProject({ ...project, archived: false }).catch(e => setNotice(message(e)))}>Unarchive</button>
+        {notice && <p role="alert">{notice}</p>}
+      </div> : project?.paused ? <div className="actions archiveHint">This project is paused.
+        <button className="secondary" onClick={() => void chats.saveProject({ ...project, paused: false }).catch(e => setNotice(message(e)))}>Resume project</button>
+        {notice && <p role="alert">{notice}</p>}
+      </div> : thread?.archived ? <div className="actions archiveHint">{t("chat.archived")}<span className="spacer"/>
         <button className="secondary" onClick={() => chats.update(thread.id,{archived:false})}>{t("chat.restore")}</button>
         <button className="primary" onClick={newChat}>{t("nav.newChat")}</button></div> :
       <>
-        {review && model && <Review key={review.resumeId ?? chats.currentId} turns={thread?.turns ?? []} options={review} bridge={bridge} manageModels={() => settings("models")} draft={draft} model={model} models={options.filter(m => chatProviders.includes(m.provider))} notes={cleanSlate ? "" : project?.notes ?? ""}
+        {review && model && <Review threadEffort={thread?.effort} key={review.resumeId ?? chats.currentId} turns={thread?.turns ?? []} options={review} bridge={bridge} manageModels={() => settings("models")} draft={draft} model={model} models={options.filter(m => chatProviders.includes(m.provider))} notes={cleanSlate ? "" : project?.notes ?? ""}
           cancel={() => { setReview(undefined); focus(); }} submit={request=>{ setReview(undefined); void deliver(request); }}/>}
         <div className="chatBox" inert={!!review && !!model}>
-          <input ref={attachment} hidden type="file" multiple accept=".txt,.md,.markdown" onChange={e=>{void attach(Array.from(e.target.files || [])); e.target.value="";}}/>
+          <input ref={attachment} hidden type="file" multiple accept=".txt,.md,.markdown,.pdf" onChange={e=>{void attach(Array.from(e.target.files || [])); e.target.value="";}}/>
           <Composer key={chats.projectId} bridge={bridge} input={input} onChange={change}
             prompt={draft} modelId={model?.id} canSend={allowed && !(agent && runRestriction)} onSend={submit}
             onStop={busy ? () => chats.stop(pending) : undefined}
@@ -448,8 +492,12 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
           {(menu === "plus" || menu === "permission") && <ComposerMenu kind={menu}
             close={() => { setMenu(undefined); focus(); }} back={() => show("plus")}>
             {menu === "plus" ? <>
+              {projectView && <>
+                <button role="menuitem" onClick={() => { setMenu(undefined); newChat(); }}><Users/>New thread</button>
+                <button role="menuitem" disabled={!thread?.turns.length || busy} onClick={() => { setMenu(undefined); change("/compact "); focus(); }}><ClipboardList/>Compact conversation</button>
+              </>}
               <button role="menuitem" onClick={() => { setMenu(undefined); attachment.current?.click(); }}>
-                <Paperclip/>{t("chat.addFiles")}<small>Text, MD</small>
+                <Paperclip/>{t("chat.addFiles")}<small>Text, MD, PDF</small>
               </button>
               <button role="menuitem" onClick={() => { setMenu(undefined); view({ kind:"pdf" }); }}><FileText/>{t("chat.openDocument")}<small>PDF, DOCX, CSV</small></button>
               <button role="menuitem" onClick={() => { setMenu(undefined); view({ kind:"tasks" }); }}><ClipboardList/>{t("nav.tasks")}</button>
@@ -464,7 +512,6 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
                 <ShieldCheck/>{t("chat.permissions")}<small>{t(modeKey[permission])}</small><ChevronRight/>
               </button>
               <hr/>
-              {/* Council, Swarm and Research are chosen with the mode selector in the chat box. */}
               {!proofreading && <button role="menuitem" onClick={() => chooseFeature("Artifact")}>
                 <FilePlus2/>{t(featureKey.Artifact)}{feature === "Artifact" && <Check/>}</button>}
             </> : <>
@@ -498,7 +545,7 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
           </div>}
         </div>
         <div inert={!!review}>
-          <ComposerFooter key={chats.currentId + ":" + chats.projectId} chats={chats} bridge={bridge} model={model}
+          <ComposerFooter projectView={projectView} key={chats.currentId + ":" + chats.projectId} chats={chats} bridge={bridge} model={model}
             reports={reports} openFinding={openFinding}
             request={review ?? { permission, kind: permission === "Plan" ? "Plan" : feature || "Chat", sources: [], council: [], ...(skill && { skill }) }}
             attach={attach} addFiles={() => attachment.current?.click()} newProject={() => edit({type:"project", ...(thread && {move:thread})})} editProject={projectSettings}>
@@ -511,9 +558,11 @@ export function Conversation({ chats, bridge, connectModel, models, selection, s
               !model ? loading ? <small>{t("chat.loadingModels")}</small> : <button className="subtle" onClick={openModels}>{options.length ? t("chat.selectModel") : t("chat.connectProvider")}</button> :
               model.source === "sponsored" ? <small>{t("chat.sharedVia", { provider: names[model.provider] })}</small> :
               project?.notes && !cleanSlate ? <small>{t("chat.memoryShared", { provider: names[model.provider] })}</small> : null}
-            <ModelPicker chat inventory={models} localOnly={privateMode} council={mode === "Council"} connectModel={connectModel} model={model} models={options} settings={settings}
+            <ModelPicker chat threadEffort={thread?.effort}
+              changeEffort={projectView && thread ? effort => chats.update(thread.id, { effort }) : undefined}
+              inventory={models} localOnly={privateMode} council={mode === "Council"} connectModel={connectModel} model={model} models={options} settings={settings}
               select={id => {
-                if (thread) chats.update(thread.id, { modelId: id });
+                if (thread) chats.update(thread.id, { modelId: id, ...(projectView && id !== thread.modelId && { effort: "" }) });
                 setNotice(""); select(id); focus();
               }}/>
           </ComposerFooter>

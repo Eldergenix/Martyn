@@ -39,11 +39,14 @@ function translate(value, template, key) {
   );
 }
 
+const pagePaths = [];
 for (const { code, native } of locales) {
   const text = translate(read(code), english, code);
   errors[code] = [text.missing, text.home];
-  for (const [path, html] of documents(text, code, native, direction(code), locales, mark))
+  for (const [path, html] of documents(text, code, native, direction(code), locales, mark)) {
     emit(path, html);
+    pagePaths.push("/" + path.replace(/index\.html$/, ""));
+  }
   const captions = text.chapters.map(
     ([, line], i) => `00:${timestamp(times[i])}.000 --> 00:${timestamp(times[i + 1] - 1)}.950\n${line}`,
   );
@@ -67,6 +70,10 @@ for (const name of ["geist-mono.woff2", "Geist-Mono-LICENSE.txt"])
   copyFileSync(join(root, "fonts", name), join(assets, "martyn", name));
 mkdirSync(join(assets, "martyn/providers"), { recursive: true });
 for (const name of [
+  "notholy",
+  "abliteration",
+  "lysios",
+  "hinoki",
   "claude",
   "codex",
   "openrouter",
@@ -81,7 +88,31 @@ for (const name of [
   const file = name.endsWith(".txt") ? name : name + ".svg";
   copyFileSync(join(root, "../assets/providers", file), join(assets, "martyn/providers", file));
 }
-copyFileSync(join(root, "../../docs/assets/martyn/tour-brief.png"), join(assets, "tour-brief.png"));
+// Every file the pages reference is emitted here, so a deploy of public/ is complete.
+const media = join(root, "../../docs/assets/martyn");
+for (const [from, to] of [
+  ["tour-brief.png", "tour-brief.png"],
+  ["tour-panels.png", "tour-panels.png"],
+  ["tour-cover.png", "tour-cover.png"],
+  ["martyn-tour-web.mp4", "martyn-tour.mp4"],
+])
+  copyFileSync(join(media, from), join(assets, to));
+
+const site = "https://martyn-ai.com";
+const roots = new Set(locales.map(({ code }) => (code === "en" ? "/" : "/" + code + "/")));
+const alternates = [
+  `<xhtml:link rel="alternate" hreflang="x-default" href="${site}/"/>`,
+  ...locales.map(({ code }) => `<xhtml:link rel="alternate" hreflang="${code}" href="${site}${code === "en" ? "/" : "/" + code + "/"}"/>`),
+].join("");
+emit(
+  "sitemap.xml",
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${pagePaths.map((path) => `<url><loc>${site}${path}</loc>${roots.has(path) ? alternates : ""}</url>`).join("\n")}
+</urlset>
+`,
+);
+emit("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
 await build({
   entryPoints: [join(root, "worker.mjs")],
   outfile: join(out, "origin.mjs"),

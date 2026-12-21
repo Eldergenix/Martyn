@@ -57,7 +57,13 @@ async function vendorLogin(provider: "cloudflare" | "huggingface", signal: Abort
 }
 
 export function providerLogin(store: Providers, open: Browser, showCode: (code: string) => void) {
-  let current: { provider: LoginProvider; task: AbortController } | undefined;
+  let current: { provider: LoginProvider; task: AbortController; link?: string } | undefined;
+  async function reopenClaude() {
+    if (current?.provider !== "claude" || current.task.signal.aborted || !current.link)
+      throw new Error("Claude Code hasn’t supplied a browser link. Wait a moment or cancel and retry.");
+    try { await open(current.link); }
+    catch { throw new Error("Could not open the Claude Code sign-in page. Check your default browser."); }
+  }
   function cancel(provider?: LoginProvider) {
     if (!provider || current?.provider === provider) current?.task.abort();
   }
@@ -68,7 +74,9 @@ export function providerLogin(store: Providers, open: Browser, showCode: (code: 
     current = { provider, task };
     try {
       if (provider === "claude" || provider === "codex") {
-        await signInCLI(provider, signal);
+        await signInCLI(provider, signal, provider === "claude" ? url => {
+          if (current?.task === task && !current.link) current.link = url;
+        } : undefined);
         signal.throwIfAborted();
         const next = await store.refresh(provider);
         if (!next.connected) throw new Error(next.detail);
@@ -93,5 +101,5 @@ export function providerLogin(store: Providers, open: Browser, showCode: (code: 
       throw error;
     } finally { current = undefined; }
   }
-  return { signIn, cancel };
+  return { signIn, cancel, reopenClaude };
 }

@@ -93,8 +93,8 @@ export class AgentService {
   }
 
   active(thread: string) { return this.queue.online() && this.queue.active(thread); }
-  forget(thread: string, scheduleOnly: boolean) {
-    if (!isId(thread)) throw new Error("Invalid chat.");
+  forget(thread: string | string[], scheduleOnly: boolean) {
+    if (Array.isArray(thread) ? !scheduleOnly || !thread.every(isId) : !isId(thread)) throw new Error("Invalid chat.");
     this.queue.forget(thread, scheduleOnly);
   }
 

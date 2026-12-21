@@ -1,3 +1,4 @@
+import { ProjectActivity, ProjectReplyActions, type ProjectView } from "../projects/ProjectMessages";
 import { useState } from "react";
 import { SkillChip } from "./SkillChip";
 import { BookOpen, Check, ChevronRight, Copy, ExternalLink, FilePlus2, FileText, GraduationCap, NotebookPen, PanelRight, RefreshCw, TriangleAlert } from "lucide-react";
@@ -6,20 +7,22 @@ import { LearningFeedback } from "../Learning";
 import { ProviderLogo } from "../ProviderLogo";
 import { saveVaultOutput } from "../vault/store";
 import { citationCheck, citationLine, readingUsage } from "./literatureReview";
-import { RichText } from "./RichText";
+import { OpenLink, RichText, SourceActivity } from "./RichText";
 import type { Panel } from "../Workspace";
 import { documentEvidence, type Turn } from "./history";
 import { ChildThreads, ReplyTime, TurnProgress } from "./TurnProgress";
 import { useReplyPreview } from "./replyPreview";
 import { useReplyActivity } from "./replyActivity";
-import { ActivityStream, OpenLink, activityLabel } from "./ActivityStream";
+import { ActivityStream, activityLabel } from "./ActivityStream";
 import { renderer } from "./markdown";
 import { ThreadTip } from "./ThreadTip";
 import { MonitorAlert } from "./MonitorAlert";
 import { parseWakePrompt } from "../../../../source/shared/monitors";
 
 type Props = {
+  providers?: () => void;
   learning?: NullwrightBridge;
+  projectView?: ProjectView;
   turn: Turn; full: boolean; planOnly:boolean; report:(summary:string)=>void;
   view: (panel:Panel)=>void; reuse:(text:string)=>void;
 };
@@ -52,15 +55,15 @@ function LiveReply({ turn, show }: { turn: Turn; show: () => void }) {
   const text = useReplyPreview(turn.id);
   const steps = useReplyActivity(turn.id);
   // The orb's line says what the reply is doing now: the running step, or writing once text streams.
-  const doing = text ? (turn.kind === "Artifact" ? "Writing document" : "Writing response") : activityLabel(steps);
-  return <>
+  const doing = activityLabel(steps) ?? (text ? turn.kind === "Artifact" ? "Writing document" : "Writing response" : undefined);
+  return <SourceActivity.Provider value={steps}>
     <ActivityStream items={steps} live/>
     {text && <div aria-busy="true" className="liveReply"><RichText text={text} streaming/></div>}
     <TurnProgress turn={doing ? { ...turn, progress: doing } : turn} show={show}/>
-  </>;
+  </SourceActivity.Provider>;
 }
 
-export function Answer({turn, full, report, view, reuse, planOnly, learning}:Props) {
+export function Answer({turn, full, report, view, reuse, planOnly, learning, projectView, providers}:Props) {
   const [copy, setCopy] = useState("Copy");
   const [feedback, setFeedback] = useState<boolean>();
   const [readInline, setReadInline] = useState(false);
@@ -86,8 +89,13 @@ export function Answer({turn, full, report, view, reuse, planOnly, learning}:Pro
   const date = turn.endedAt ? new Date(turn.endedAt) : undefined;
   const model = names[turn.provider] + " · " + modelLabel(turn.provider, turn.model);
   const openLink = (url: string) => view({kind:"browser", url});
-  return <OpenLink.Provider value={openLink}><article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={-1}>
+  const conflict = turn.detail?.startsWith("This assignment is already owned by another agent.")
+    ? projectView?.assignment(turn) : undefined;
+  const cliIssue = (turn.provider === "claude" || turn.provider === "codex") && turn.status === "failed" &&
+    /\b(?:CLI|Codex|Claude Code|Providers|sign-in|plan limits)\b/i.test(turn.detail ?? "");
+  return <OpenLink.Provider value={openLink}><SourceActivity.Provider value={turn.activity ?? []}><article className="chatAnswer" id={"message-" + turn.id} aria-label={model} tabIndex={projectView ? 0 : -1}>
     {alert ? <MonitorAlert alert={alert}/> : <div className="promptBubble">{turn.skill && <SkillChip name={turn.skill}/>}{turn.prompt}</div>}
+    {projectView && <ProjectActivity view={projectView} turn={turn}/>}
     {full && <div className="speaker"><ProviderLogo provider={turn.provider} size={17}/>{names[turn.provider]}
       {turn.model !== "Default" && <small>{modelLabel(turn.provider, turn.model)}</small>}
       {turn.kind && turn.kind !== "Chat" && <span className="turnKind">{turn.kind}</span>}
@@ -95,7 +103,8 @@ export function Answer({turn, full, report, view, reuse, planOnly, learning}:Pro
     {turn.status !== "pending" && ((turn.kind && turn.kind !== "Chat") || turn.detail || full) &&
       <TurnProgress turn={turn} show={activity}/>}
     {turn.status !== "pending" && !!turn.activity?.length &&
-      <ActivityStream items={turn.activity} live={false} startedAt={turn.startedAt} endedAt={turn.endedAt} answered={!!turn.response?.trim()}/>}
+      <ActivityStream items={turn.activity} live={false} startedAt={turn.startedAt} endedAt={turn.endedAt} answered={!!turn.response?.trim()}
+        stopped={turn.status === "stopped"} failed={turn.status === "failed"} full={full}/>}
     {!!turn.sources?.length && <details className="trace" open={full}>
       <summary>{turn.sources.length} {turn.sources.length === 1 ? "source" : "sources"} selected{turn.journal && " · " + turn.readings?.filter(r => r.reused).length + " notes reused"}</summary>
       {turn.journal && <p>{readingUsage(turn)}</p>}
@@ -109,7 +118,10 @@ export function Answer({turn, full, report, view, reuse, planOnly, learning}:Pro
     {turn.swarm?.plan && <details className="trace" open={full}><summary>Orchestrator plan</summary><p>{turn.swarm.plan}</p></details>}
     {!content && <ChildThreads turn={turn} full={full}/>}
     {content && <>
-      {(!compact || readInline) && <RichText text={content} turnId={turn.id}/>}
+      {projectView && turn.compact && turn.status === "answered" ?
+        <details className="pj-summary" open={full}><summary>Conversation compacted</summary>
+          <RichText text={content} turnId={turn.id}/></details> :
+        (!compact || readInline) && <RichText text={content} turnId={turn.id}/>}
       <ChildThreads turn={turn} full={full}/>
       {citations && <div className="actions">
         <button className="subtle" onClick={() => view({kind:"tasks"})}><BookOpen/>View tasks</button>
@@ -119,7 +131,9 @@ export function Answer({turn, full, report, view, reuse, planOnly, learning}:Pro
       {(turn.kind === "Artifact" || turn.kind === "Research" || turn.kind === "Plan") &&
         <Thumbnail title={title} content={content} date={date} research={turn.kind === "Research"} open={open}/>}
       {full && turn.status === "verified" && <p className="documentCheck" role="status">{documentEvidence(turn)}</p>}
-      <div className="actions replyActions">
+      {projectView?.reactions?.[turn.id] && <button className="pj-reaction" aria-label="Remove reaction"
+        onClick={() => projectView.react(turn.id, projectView.reactions![turn.id])}>{projectView.reactions[turn.id]}</button>}
+      <div className="actions replyActions" role="toolbar" aria-label="Message actions">
         <button className="replyTime" title={model} aria-label={"Show activity for " + model} onClick={activity}>
           {date ? <ReplyTime date={date}/> : modelLabel(turn.provider, turn.model)}
         </button>
@@ -127,6 +141,7 @@ export function Answer({turn, full, report, view, reuse, planOnly, learning}:Pro
           <button className="icon" aria-expanded={readInline} aria-label={readInline ? "Hide content" : "Show content in chat"}
             onClick={() => setReadInline(!readInline)}><ChevronRight/></button>
         </ThreadTip>}
+        {projectView && <ProjectReplyActions turn={turn} view={projectView} reuse={reuse}/>}
         <ThreadTip label={copy}><button className="icon" aria-label={copy} onClick={copyResponse}>{copy === "Copied" ? <Check/> : <Copy/>}</button></ThreadTip>
         <ThreadTip label="Open artifact"><button className="icon" aria-label="Open artifact" onClick={open}><PanelRight/></button></ThreadTip>
         <ThreadTip label="Reuse prompt in composer"><button className="icon" aria-label="Reuse prompt in composer" onClick={() => reuse(turn.prompt)}><RefreshCw/></button></ThreadTip>
@@ -145,6 +160,9 @@ export function Answer({turn, full, report, view, reuse, planOnly, learning}:Pro
     </>}
     {turn.status === "pending" && <LiveReply turn={turn} show={activity}/>}
     {turn.detail && <div className="turnError"><TriangleAlert/><p className="failed" role="status">{turn.detail}</p>
+      {conflict && <button className="subtle" onClick={() => projectView?.open(conflict.id)}>View assignment</button>}
+      {providers && cliIssue &&
+        <button className="subtle" onClick={providers}>Open Providers</button>}
       <button className="subtle" onClick={() => reuse(turn.prompt)}>Edit prompt</button></div>}
-  </article></OpenLink.Provider>;
+  </article></SourceActivity.Provider></OpenLink.Provider>;
 }

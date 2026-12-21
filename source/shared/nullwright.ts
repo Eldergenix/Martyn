@@ -1,3 +1,5 @@
+import type { Billing, BillingAction, HostedAction, HostedResult } from "../../apps/shared/plans.js";
+
 const allClouds = ["openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"] as const;
 export type Cloud = typeof allClouds[number];
 export const clouds: readonly Cloud[] = allClouds;
@@ -20,6 +22,11 @@ export type PullRequest = {
 export type ChangedFile = { path: string; added: number; removed: number; binary?: boolean };
 export type Commit = { sha: string; title: string; date: number; files?: ChangedFile[] };
 export type PullChanges = { files: ChangedFile[]; commits: Commit[] };
+export type MartynAccount = {
+  user: { id: string; username: string | null; avatar: string | null; name: string; email: string; provider: "apple" | "google" | null } | null;
+  providers: { google: boolean; apple: boolean };
+};
+export type AccountProvider = "google" | "apple" | "browser";
 export type LoginProvider = Local | "openrouter" | "huggingface" | "litellm" | "cloudflare" | "vercel";
 export type LoginOptions = { manageEndpoints?: boolean; gateway?: GatewayOptions; namespace?: string; requiredModel?: string; clientId?: string };
 export const names: Record<Provider, string> = {
@@ -70,9 +77,23 @@ export type SourceExcerpt = {
   index?: JournalIndex; journal?: string; year?: number | undefined; authors?: string;
 };
 export type ChatLine = { role: "user" | "assistant"; content: string; localOnly?: true };
+/** One project's current turn. Callbacks stay in the originating renderer. */
+export type ProjectChannel = {
+  coordinator: boolean;
+  autoMemory?: boolean;
+  context: string;
+  /** File contents trigger the same local approval checks as other outside evidence. */
+  hasFiles?: boolean;
+  call?: (name: string, args: Record<string, unknown>) => Promise<string>;
+  /** Fallback for renderers without a native activity stream. */
+  activity?: (name: string, phase: "start" | "done" | "failed", id: string) => void;
+};
 export const chatProviders: readonly Provider[] = ["claude", "codex", "local", "openrouter", "hinoki", "lysios", "abliteration", "notholy", "huggingface", "vercel", "litellm", "cloudflare", "nvidia", "custom"];
 export const turnLimit = 12000;
 export const contextLimit = 48000;
+// Project background is separate from the conversation. Includes the goal,
+// instructions, memory, and bounded reference files, with room for metadata.
+export const projectContextLimit = 65536;
 
 // OBLITERATUS runs locally against open weights, so only a Hugging Face
 // repository can be a target. The run's own exit codes decide the outcome.
@@ -143,11 +164,21 @@ export interface NullwrightBridge extends AgentBridge, ViewerBridge, ExtensionsB
   renderChart(block: string): Promise<string>;
   literature(query: string, index?: JournalIndex): Promise<SourceExcerpt[]>;
   platform: string;
+  openCloudWorkspace(mode?: "login" | "signup"): Promise<void>;
+  cloudAccount(): Promise<MartynAccount>;
+  hostedChat(owner: string, action: HostedAction): Promise<HostedResult>;
+  cloudBilling(owner: string, action: BillingAction): Promise<Billing | null>;
+  updateCloudProfile(owner: string, patch: { username: string; avatar?: string | null }): Promise<void>;
+  signOutCloud(): Promise<void>;
+  linkCloud(provider: AccountProvider): Promise<string>;
+  cloudPair(action: "check" | "reopen" | "cancel"): Promise<boolean>;
   checkUpdate(): Promise<string | undefined>;
   downloadUpdate(version: string): Promise<boolean>;
   onUpdateProgress(listener: (percent: number) => void): () => void;
   connections(): Promise<Connection[]>;
   signIn(provider: LoginProvider, options?: LoginOptions): Promise<Connection>;
+  projectNotification(coordinator: boolean, attention: boolean): Promise<void>;
+  reopenClaude(): Promise<void>;
   cancelSignIn(provider: LoginProvider): Promise<void>;
   onDeviceCode(listener: (code: string) => void): () => void;
   configure(provider: Account, key: string, namespace: string, options?: GatewayOptions, requiredModel?: string): Promise<Connection>;
@@ -193,7 +224,8 @@ export interface NullwrightBridge extends AgentBridge, ViewerBridge, ExtensionsB
     onActivity?: (event: import("./activity.js").ActivityEvent) => void,
     /** Only present on direct Glimmer turns that permit local recall. */
     onLearning?: (sources: string[]) => void,
-    agent?: AgentOptions): Promise<string>;
+    agent?: AgentOptions, cleanSlate?: boolean, project?: ProjectChannel): Promise<string>;
+  answerInteraction(requestId: string, id: string, answer: import("./interaction.js").InteractionAnswer): Promise<void>;
   cancelChat(requestId: string): Promise<void>;
   /** Tool rounds saved by a failed or stopped reply on this model, which a resume can reuse. */
   toolProgress(requestId: string, model: string): Promise<number>;

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { ToolSpec } from "./notholy.js";
@@ -106,7 +107,9 @@ export async function serveTools(tools: ToolSpec[], call: ServeCall): Promise<Se
     }
   }
 
-  const server = createServer((req, res) => { void handle(req, res); });
+  // Restore the owning reply and worker when a CLI issues a fresh HTTP request.
+  const dispatch = AsyncLocalStorage.bind(handle);
+  const server = createServer((req, res) => { void dispatch(req, res); });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => resolve());

@@ -17,7 +17,7 @@ import "./models/models.css";
 
 type Props = {
   model?: Model; models: Model[]; select: (id: string) => void; settings: (section: SettingsSection) => void; connectModel?: ConnectModel;
-  chat?: boolean; worker?: boolean;
+  chat?: boolean; worker?: boolean; threadEffort?: string; changeEffort?: (effort: string) => void;
   /** Council mode: the selected model chairs, and the user picks up to three more members. */
   council?: boolean;
   /** Every model installed, hidden ones included, so a hidden local model still counts as installed. Defaults to `models`. */
@@ -26,7 +26,6 @@ type Props = {
   localOnly?: boolean;
 };
 type Submenu = "effort" | "more" | "agent" | "council";
-const unavailable: Model = { id: "", provider: "claude", label: "Mythos 5.2" };
 // Display only. Availability still comes from a matching connected model.
 const pinnedModels: Model[] = [
   { id: "kimi-pro", provider: "lysios", modelId: "OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED", label: "Kimi-K3.1 Pro OBLITERATED" },
@@ -105,7 +104,7 @@ function KeyForm({ target, connect, cancel, done }: {
   </form>;
 }
 
-export function ModelPicker({ model, models, select, settings, chat, worker, connectModel, council, localOnly, inventory }: Props) {
+export function ModelPicker({ threadEffort, changeEffort, model, models, select, settings, chat, worker, connectModel, council, localOnly, inventory }: Props) {
   const [sub, setSub] = useState<Submenu>();
   const [query, setQuery] = useState("");
   const [keyTarget, setKeyTarget] = useState<Shortcut>();
@@ -135,14 +134,10 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
   const autoAgent = automaticSubAgent(agentOptions) ?? (model && eligible(model) ? model : undefined);
   const obliterations = useObliterations();
   const addedLocal = useAddedLocal();
-  const effort = chat && model ? modelEffort(model) : undefined;
+  const effort = chat && model ? modelEffort(model, threadEffort) : undefined;
   const supportsEffort = chat && !!model?.efforts?.length;
   const title = model ? [names[model.provider], model.provider === "huggingface" ? model.label : model.modelId || model.label, effort].filter(Boolean).join(" · ") : "Choose model";
   const rows = anchor ? models.slice() : [];
-  if (!worker && !localOnly && !rows.some(m => m.provider === "claude" && /mythos/i.test(m.modelId || m.label))) {
-    const opus = rows.findIndex(m => m.provider === "claude" && /opus/i.test(m.label));
-    rows.splice(opus + 1, 0, unavailable);
-  }
   // Match the exact checkpoint on an existing picker route. Never select a public catalog ID.
   const featured = worker || localOnly || !anchor ? [] : pinnedModels.map(entry => {
     const route = model?.modelId === entry.modelId ? model : rows.find(m => m.modelId === entry.modelId);
@@ -158,18 +153,18 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
     (groupByProvider ? dedicated : remaining).push(item);
   }
   const missing = defaults.filter(s => !dedicated.some(m => m.provider === s.provider));
-  const group = model && remaining.includes(model) ? model.provider : remaining.find(m => m.id)?.provider ?? "claude";
-  const primary = remaining.filter(m => m.provider === group).slice(0, 6);
-  if (model && remaining.includes(model) && !primary.includes(model)) primary.splice(5, 1, model);
+  // Surface connected providers even when the current one has many models.
+  const firstByProvider = remaining.filter((m, i) => remaining.findIndex(item => item.provider === m.provider) === i);
+  const primary = [...new Set([...(model && remaining.includes(model) ? [model] : []), ...firstByProvider, ...remaining])].slice(0, 6);
   const filtered = sub !== "more" ? [] : query.trim()
     ? ordinary.filter(m => {
       const label = pickerLabel(m);
       return matchesModel(m, query) || (label !== m.label && matchesModel({ ...m, label }, query));
     })
-    : remaining.filter(m => !primary.includes(m));
+    : ordinary;
   const searching = sub === "more" && !!query.trim();
   const pinnedMatches = searching ? featured.filter(({ entry, route }) =>
-    matchesModel(entry, query) || (route && matchesModel(route, query))) : [];
+    matchesModel(entry, query) || (route && matchesModel(route, query))) : featured.filter(item => item.route);
   const missingMatches = searching ? missing.filter(s => matchesModel({ ...s, id: "" }, query)) : [];
   // Local models the user added from the catalog but hasn't installed yet. Choosing one opens Settings to install it.
   const wantedLocal = sub !== "more" || worker ? [] : localCatalog.filter(entry => addedLocal.includes(entry.id) && !installedAs(entry, inventory ?? models) &&
@@ -202,6 +197,10 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
 
   useEffect(() => {
     function shortcut(e: globalThis.KeyboardEvent) {
+      if (e.defaultPrevented) return;
+      const owner = trigger.current?.closest(".conversation");
+      if (owner && document.querySelectorAll(".conversation").length > 1 &&
+          !owner.contains(e.target as Node) && !panel.current?.contains(e.target as Node)) return;
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || document.querySelector("dialog[open]")) return;
       const key = e.key.toLowerCase();
       if (key !== "i" && !(key === "e" && supportsEffort)) return;
@@ -234,8 +233,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
     const selected = m.id === model?.id;
     return <div key={m.id} className="mpModelRow" onPointerEnter={number ? () => reveal() : undefined}>
       <button type="button" className="mpModel" role="menuitemradio" aria-checked={selected}
-        disabled={!m.id} title={m.id ? [names[m.provider], m.provider === "huggingface" ? m.label : m.modelId, m.description, modelContext(m)].filter(Boolean).join("\n") :
-          "Mythos 5.2 is unavailable for this Claude Code account"}
+        disabled={!m.id} title={[names[m.provider], m.provider === "huggingface" ? m.label : m.modelId, m.description, modelContext(m)].filter(Boolean).join("\n")}
         onClick={() => { close(); select(m.id); }}>
         {!grouped && <ProviderLogo provider={m.provider} size={14}/>}<span className="mpName">{pickerLabel(m)}</span>
       </button>
@@ -330,7 +328,7 @@ export function ModelPicker({ model, models, select, settings, chat, worker, con
         {sub === "effort" && model ? <>
           <p>Higher effort gives the model more time to think and can increase usage.</p>
           {["", ...model.efforts ?? []].map(value => <button key={value} type="button" role="menuitemradio"
-            aria-checked={value === (effort || "")} onClick={() => { setModelEffort(model, value); close(); }}>
+            aria-checked={value === (effort || "")} onClick={() => { if (changeEffort) changeEffort(value); else setModelEffort(model, value); close(); }}>
             {effortLabel(value)}<span className="spacer"/>{value === (effort || "") && <Check className="mpCheck"/>}
           </button>)}
         </> : sub === "council" ? <>

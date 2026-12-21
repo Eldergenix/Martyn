@@ -51,9 +51,14 @@ export type AgentAction =
   | { type: "unpin"; id: string }
   | { type: "rollbackTraining"; id: string }
   | { type: "train"; runs: string[]; action: TrainingAction };
+export type ReviewEvent =
+  | { type: "start"; scope: string; thread: string; task: string; mode: "Council" | "Swarm" | "Research" }
+  | { type: "report"; actor: string; text: string }
+  | { type: "finish"; status: "completed" | "failed" | "stopped"; detail: string };
 export interface AgentBridge {
+  agentReview(id: string, event: ReviewEvent): Promise<boolean>;
   agentNight(scope: string, thread: string, action?: NightAction): Promise<NightState>;
-  agentForget(thread: string, stage?: "schedule"): Promise<void>;
+  agentForget(thread: string | string[], stage?: "schedule"): Promise<void>;
   agentState(scope: string, thread: string, action?: AgentAction): Promise<AgentState>;
   agentLibrary(scope: string, install?: LibrarySource, plugin?: string): Promise<LibraryCatalog>;
   agentRead(scope: string, id: string, reference?: string): Promise<string>;

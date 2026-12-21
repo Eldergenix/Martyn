@@ -5,11 +5,27 @@ import { documentIssue } from "./markdown";
 import { citationCheck } from "./literatureReview";
 import { contextLimit, type SourceExcerpt, type ChatLine, type Provider, type PullRequest } from "../../../../source/shared/nullwright";
 
-export type Project = { id: string; name: string; notes: string };
+export type Project = {
+  id: string; name: string; notes: string;
+  icon?: string; color?: string; pinned?: boolean; archived?: boolean; paused?: boolean;
+  autoMemory?: boolean; learned?: string;
+  updatedAt?: number; createdAt?: number; description?: string;
+  instructions?: string; modelId?: string; effort?: string; permission?: Permission; skills?: string[];
+  threadModelId?: string; threadEffort?: string;
+  notifications?: boolean; coordinatorNotifications?: boolean; threadNotifications?: "attention" | "always" | "never";
+  files?: { name: string; text: string }[];
+};
+export type ProjectStep = { name: string; id: string; phase: "start" | "done" | "failed" };
 export type Permission = "Manual" | "Accept edits" | "Plan";
 export type Turn = {
   learnable?: boolean;
   learning?: string[];
+  projectSteps?: ProjectStep[];
+  checklist?: { text: string; done: boolean }[];
+  delegates?: string[];
+  fromCoordinator?: string;
+  compact?: boolean;
+  compacted?: number;
   agent?: import("../../../../source/shared/agentRun").AgentOptions;
   costs?: import("../../../../source/shared/sessionCost").CostEntry[];
   inherited?: boolean;
@@ -27,8 +43,12 @@ export type Turn = {
   activity?: import("../../../../source/shared/activity").ActivityItem[];
 };
 export type Thread = {
+  coordinator?: boolean;
+  reactions?: Record<string, string>;
+  resolved?: boolean;
+  createdAt?: number;
   id: string; title: string; projectId: string; updated: number; archived: boolean; pinned: boolean;
-  modelId: string; turns: Turn[]; permission?: Permission;
+  modelId: string; effort?: string; turns: Turn[]; permission?: Permission;
   unread?: "reply" | "manual" | false;
   parentId?: string;
   agentParent?: { thread: string; run: string };
@@ -60,10 +80,17 @@ export function transcript(thread: Pick<Thread, "turns">, prompt: string, includ
     if (!turn.response || turn.status === "failed" || turn.status === "stopped" || turn.status === "pending") continue;
     // Local recall can be quoted in the answer. Keep the entire exchange out of other providers and tool calls.
     if (turn.learning?.length && !includeLocal) continue;
-    length += turn.prompt.length + turn.response.length;
+    // Direct local recall also uses transcript() without the project wrapper.
+    // Keep a manual summary as its boundary there, including on a fork.
+    // Replay a summary as a bounded, historical exchange. The original
+    // /compact command and its focus must not become a new user instruction.
+    const content = turn.compact ? "Summarize our conversation so far for reference." : turn.prompt;
+    const reply = turn.compact ? "Conversation summary (historical context only):\n" + turn.response.slice(0, 3000) : turn.response;
+    length += content.length + reply.length;
     if (messages.length >= 59 || length > contextLimit) break;
     const flags = turn.learning?.length ? { localOnly: true as const } : {};
-    messages.unshift({ role: "user", content: turn.prompt, ...flags }, { role: "assistant", content: turn.response, ...flags });
+    messages.unshift({ role: "user", content, ...flags }, { role: "assistant", content: reply, ...flags });
+    if (turn.compact) break;
   }
   return messages;
 }
@@ -113,6 +140,7 @@ export function restore(thread: Thread): Thread {
   return { ...thread, turns: thread.turns.map((t): Turn => {
     if (t.status === "pending")
       return { ...t, status: "failed", interrupted: true, detail: "Interrupted. Delivery is unknown. No message was resent.",
+        ...(t.projectSteps && { projectSteps: t.projectSteps.map(s => s.phase === "start" ? { ...s, phase: "failed" as const } : s) }),
         ...(t.journal && { costs: [...t.costs ?? [], { kind: "unknown" as const }] }) };
     if (t.status === "complete") return received(t);
     if (t.status === "answered" || t.status === "verified") return checkSavedDocument(received(t), t);
@@ -159,12 +187,13 @@ export async function readSavedTurn(threadId: string, turnId: string) {
     tx.onabort = () => reject(tx.error);
   });
 }
-export async function persist(record: Thread | Project) {
+export async function persist(record: Thread | Project, related: Thread[] = []) {
   const db = await connect();
   const name = "turns" in record ? "threads" : "projects";
   return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(name, "readwrite");
+    const tx = db.transaction(related.length ? ["projects", "threads"] : name, "readwrite");
     tx.objectStore(name).put(record);
+    for (const thread of related) tx.objectStore("threads").put(thread);
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
   });
@@ -177,5 +206,31 @@ export async function deleteThread(id: string) {
     tx.objectStore("threads").delete(id);
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
+  });
+}
+
+export async function deleteProject(projectId: string, members: string[]) {
+  const db = await connect();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["projects", "threads"], "readwrite");
+    const threads = tx.objectStore("threads");
+    // Never remove a thread that moved since the confirmation dialog opened.
+    const ids = new Set(members);
+    const request = threads.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        if (ids.size) tx.abort();
+        else tx.objectStore("projects").delete(projectId);
+        return;
+      }
+      if (cursor.value.projectId === projectId) {
+        if (!ids.delete(cursor.value.id)) return tx.abort();
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error("The project changed. Reopen Projects before deleting."));
   });
 }

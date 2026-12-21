@@ -157,6 +157,31 @@ test("Stopping the reply stops the CLI loop", async () => {
 
 // ── The real command line, with a stand-in CLI ───────────────────────────────
 
+test("Claude subscription ignores inherited API overrides and reports terminal auth errors without exposing their text", posix, async t => {
+  const dir = await mkdtemp(join(tmpdir(), "martyn-login-"));
+  const previous = { ...process.env };
+  t.after(async () => {
+    for (const key of ["PATH", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"]) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+    await rm(dir, { recursive: true, force: true });
+  });
+  await writeFile(join(dir, "claude"), `#!/usr/bin/env node
+const override = ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"].some(key => process.env[key]);
+if (process.argv[2] === "auth") console.log(JSON.stringify({ loggedIn: !override, authMethod: "claude.ai" }));
+else {
+  console.log(JSON.stringify({ type: "result", is_error: true, errors: [override ? "wrong account" : "401 authentication_error private-marker"] }));
+  process.exitCode = 1;
+}
+`, { mode: 0o700 });
+  Object.assign(process.env, { PATH: dir + delimiter + previous.PATH, ANTHROPIC_AUTH_TOKEN: "override",
+    ANTHROPIC_API_KEY: "override", ANTHROPIC_BASE_URL: "https://example.invalid" });
+  await assert.rejects(subscriptionReply("claude", "default", "test", "hello",
+    undefined, undefined, undefined, () => {}), error =>
+      error.message.includes("sign-in was rejected") && !error.message.includes("private-marker"));
+});
+
 test("Claude Code gets Martyn's tools over MCP, with the token only in its environment", posix, async t => {
   const dir = await mkdtemp(join(tmpdir(), "martyn-cli-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
