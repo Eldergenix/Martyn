@@ -16,18 +16,21 @@ function subscribe(update: () => void) {
   return () => { listeners.delete(update); };
 }
 
+export function useInteraction(id: string) {
+  return useSyncExternalStore(subscribe, () => lists.get(id)?.find(item => item.request)?.request);
+}
+
 export function useReplyActivity(id: string) {
   return useSyncExternalStore(subscribe, () => lists.get(id) ?? empty);
 }
 
-/** Collects a reply's activity events. `take` returns what the turn keeps and forgets the live list. */
 /**
  * Starts recording a reply's activity. A resumed reply starts from what its earlier run showed; those steps are renamed,
  * because the new run numbers its own from the start again.
  */
 export function recordActivity(id: string, earlier: readonly ActivityItem[] = []) {
   const renamed = (value: string) => "r" + value;
-  lists.set(id, earlier.map(item => ({ ...item, id: renamed(item.id), ...(item.parent && { parent: renamed(item.parent) }) })));
+  lists.set(id, earlier.filter(item => item.type !== "tasks" && !item.request).map(item => ({ ...item, id: renamed(item.id), ...(item.parent && { parent: renamed(item.parent) }) })));
   return {
     receive(event: ActivityEvent) {
       const current = lists.get(id);

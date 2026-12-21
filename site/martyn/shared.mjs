@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
+  Copy,
+  Search,
   Download,
   Languages,
   Layers,
@@ -17,10 +19,15 @@ import {
   Apple,
   Check,
   BookOpen,
+  ShieldCheck,
+  Rocket,
+  SlidersHorizontal,
+  LockOpen,
 } from "lucide-react";
 import { readFileSync } from "node:fs";
 
 export const github = "https://github.com/Eldergenix/Martyn";
+export const app = "https://app.martyn-ai.com/";
 export const latest = github + "/releases/latest";
 export const route = (code) => (code === "en" ? "/" : "/" + code + "/");
 export const escape = (text) =>
@@ -48,6 +55,8 @@ export const countries = {
 };
 export const flagFile = (code) => `flags/${countries[code]}.svg`;
 const icons = {
+  Copy,
+  Search,
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
@@ -64,6 +73,10 @@ const icons = {
   Apple,
   Check,
   BookOpen,
+  ShieldCheck,
+  Rocket,
+  SlidersHorizontal,
+  Unlock: LockOpen,
 };
 export const icon = (name, size = 16) =>
   renderToStaticMarkup(createElement(icons[name], { size, strokeWidth: 1.7, "aria-hidden": true }));
@@ -74,12 +87,12 @@ export const links = [
   ["Knowledge vault", "Connect notes and papers", "/guides/vault/"],
   ["Reports", "Draft and export Markdown", "/guides/reports/"],
   ["Projects", "Keep tasks with their sources", "/guides/projects/"],
-  ["Models", "Bring your own provider", "/guides/models/"],
+  ["Models", "Deploy, fine-tune or bring keys", "/guides/models/"],
   ["Extensions", "Skills, plugins and MCP", "/guides/extensions/"],
   ["Desktop tour", "Watch a research project unfold", "/tour/"],
   ["Guides", "Explore the whole workspace", "/guides/"],
-  ["About Martyn", "How the desktop app works", "/about/"],
-  ["FAQ", "Setup, storage and privacy", "/faq/"],
+  ["About Martyn", "AI pentesting on your machine", "/about/"],
+  ["FAQ", "Pentests, models and privacy", "/faq/"],
   ["Downloads", "macOS, Windows and Linux", "/download/"],
   ["Release notes", "What changed in Martyn", latest],
   ["macOS", "", "/download/#mac-arm"],
@@ -99,7 +112,7 @@ export function languages(t, locales, code) {
 export function header(t, code, locales) {
   const group = (title, id, items) => `<div class="nav-group">
     <button aria-controls="${id}" aria-expanded="false">${title}${icon("ChevronDown", 18)}</button>
-    <div class="mega" id="${id}" hidden>${items
+    <div class="mega" id="${id}" inert>${items
       .map((i) => {
         const [label, desc, url] = links[i];
         return `<a href="${url}">${label}${url.startsWith("https") ? icon("ArrowUpRight", 13) : ""}<small>${desc}</small></a>`;
@@ -109,16 +122,16 @@ export function header(t, code, locales) {
   return `<a class="skip" href="#main">${t.skip}</a><header><div class="wrap head">
     ${brand(route(code))}
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav">${icon("Equal", 18)}${icon("X", 16)}</button>
-    <nav id="nav" aria-label="${t.home}">
+    <nav id="nav" aria-label="${t.home}"><div class="nav-items">
       ${
         en
-          ? `<a href="/tour/">Tour</a>${group("Product", "product", [0, 1, 2, 3])}${group("Research", "research", [7, 6])}${group("Resources", "resources", [4, 5, 8, 9, 11])}`
+          ? `${group("Product", "product", [0, 1, 2, 3])}${group("Research", "research", [7, 6])}${group("Resources", "resources", [4, 5, 8, 9, 11])}${group("Tour", "walkthrough", [6, 7, 10])}`
           : `<a href="#chat">${t.chat}</a><a href="#vault">${t.vault}</a><a href="#tour">${t.tour}</a><a href="#faq">${t.shortFaq}</a>`
       }
-      <a href="${github}">GitHub</a>
-      <div class="mobile-only">${languages(t, locales, code)}</div>
-      <a class="head-cta" href="${en ? "/download/" : "#download"}">${en ? "Get Martyn" : t.download}</a>
-    </nav></div></header><div class="scrim" hidden></div>`;
+      <div class="mobile-only">${languages(t, locales, code)}</div></div>
+      <div class="head-links"><a class="head-github" href="${github}" aria-label="GitHub" title="GitHub"><span aria-hidden="true"></span></a><a class="head-signin" href="${app}">${t.signIn}</a></div>
+      <a class="head-cta" href="${en ? "/download/" : "#download"}">${en ? "Download" : t.download}</a>
+    </nav></div></header><div class="scrim" aria-hidden="true"></div>`;
 }
 
 const notes = readFileSync(new URL("notes.html", import.meta.url), "utf8");
@@ -134,7 +147,7 @@ export function footer(t, code, locales) {
       ${brand(route(code))}
       ${en ? cols.map(([title, ...ids]) => `<div><h3>${title}</h3>${ids.map((i) => `<a href="${links[i][2]}">${links[i][0]}</a>`).join("")}</div>`).join("") : ""}
       <div><h3>Martyn</h3><a href="${github}/blob/main/docs/i18n/README.${code}.md">${t.guide}</a>
-      <a href="${latest}/download/SHA256SUMS.txt">${t.checksums}</a><a href="/martyn-tour.mp4" download>${t.videoDownload}</a><a href="#top">${t.top}</a>${languages(t, locales, code)}</div>
+      <a href="${latest}/download/SHA256SUMS.txt">${t.checksums}</a><a href="/martyn-tour.mp4" download>${t.videoDownload}</a><a href="#top">${t.top}</a><div id="language">${languages(t, locales, code)}</div></div>
     </div>
     ${en ? notes : ""}
     <div class="wrap bottom"><a href="${github}">GitHub</a><a href="${latest}">${t.release}</a><a href="${github}/issues">Issues</a><a href="${route(code)}">Martyn AI</a><span>© ${new Date().getUTCFullYear()} Martyn AI</span></div>

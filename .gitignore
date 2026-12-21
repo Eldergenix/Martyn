@@ -41,3 +41,6 @@ node_modules/
 /mermaid.core-*.js
 /xlsx-*.js
 /index.html
+
+# Marketing site deploys (site/martyn/wrangler.jsonc)
+/site/martyn/.wrangler/

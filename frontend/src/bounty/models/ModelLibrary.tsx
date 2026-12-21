@@ -30,8 +30,8 @@ function usePreferences() {
 }
 export function usePickerModels(connections: Connection[], sponsored: Model[]): Model[] {
   const prefs = usePreferences();
-  return useMemo(() => connections.flatMap(c => c.models).concat(sponsored)
-    .filter(m => currentModel(m) && included(m, prefs)), [connections, sponsored, prefs]);
+  return useMemo(() => connections.flatMap(c => c.connected ? c.models : []).concat(sponsored)
+    .filter(m => currentModel(m, true) && included(m, prefs)), [connections, sponsored, prefs]);
 }
 
 export function includeForChat(model: Model) {
@@ -111,6 +111,7 @@ function PickerLibrary({ connections, bridge, sponsored, update, controls, check
       rows.delete(model.provider + ":" + model.modelId);
     }
     for (const connection of connections) {
+      if (!connection.connected) continue;
       for (const model of connection.models) {
         active.add(model.id);
         rows.set(model.id, model);
@@ -126,7 +127,7 @@ function PickerLibrary({ connections, bridge, sponsored, update, controls, check
       const id = "hf-catalog:" + repo;
       rows.set(id, { id, modelId: repo, label: modelLabel("huggingface", repo), provider: "huggingface", source: "dedicated" });
     }
-    return visibleModels(Array.from(rows.values()).filter(currentModel))
+    return visibleModels(Array.from(rows.values()).filter(m => currentModel(m, active.has(m.id))))
       .map(m => ({ model: m, active: active.has(m.id) }));
   }, [connections, models, sponsored, recipes]);
 

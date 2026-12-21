@@ -41,7 +41,13 @@ function fakeChild() {
   const child = new EventEmitter();
   child.stderr = new PassThrough();
   child.exitCode = null;
-  child.kill = () => { child.exitCode = 0; child.emit("exit", 0); return true; };
+  child.kill = () => {
+    child.exitCode = 0;
+    child.emit("exit", 0);
+    child.stderr.end();
+    child.emit("close", 0);
+    return true;
+  };
   return child;
 }
 
@@ -201,6 +207,47 @@ async function glimmerChat(t, answer, gate = {}, devKeys = {}) {
     "thread-" + thread, "Manual", thread, activity);
   return { store, ask, sent, runtime: server.state };
 }
+
+test("Muse project background cannot become a standalone user turn or enter system instructions", async t => {
+  const { store, sent } = await glimmerChat(t, () => Response.json({ choices: [{ message: { content: "Ready" } }] }));
+  const thread = crypto.randomUUID();
+  const scope = "project-" + crypto.randomUUID();
+  const first = { role: "user", content: "Spell the word pear." };
+  const next = { role: "user", content: "Now spell peach." };
+  for (const messages of [[first], [first, { role: "assistant", content: "Pear" }, next]])
+    await store.chat(crypto.randomUUID(), "local:muse:glimmer_1_5", messages, "", undefined, undefined, undefined, undefined,
+      scope, "Manual", thread, () => {}, undefined, undefined, undefined, { coordinator: false, context: "Goal: APRICOT" });
+  assert.deepEqual(sent[0].messages.map(m => m.role), ["system", "user"]);
+  assert.doesNotMatch(sent[0].messages[0].content, /APRICOT/);
+  assert.match(sent[0].messages[1].content, /APRICOT[\s\S]*Spell the word pear\.$/);
+  assert.deepEqual(sent[1].messages.slice(1), [sent[0].messages[1], { role: "assistant", content: "Pear" }, next]);
+});
+
+test("project chat only recalls earlier answers with auto memory enabled and relevant evidence", async t => {
+  const { AgentWiki } = await load("source/electron-main/nullwright/agentWiki.ts");
+  const root = await mkdtemp(join(tmpdir(), "martyn-recall-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { store, sent } = await glimmerChat(t, () => Response.json({ choices: [{ message: { content: "Ready" } }] }));
+  const scope = "project-" + crypto.randomUUID();
+  const agents = { chatWiki: (key, thread, id, task) =>
+    AgentWiki.start(root, key, { thread, id, task, notes: "", mode: "Chat" }) };
+  const prompt = "Reply only PEAR. No tools.";
+  for (const text of ["APRICOT", "The pear variety is Bartlett."]) {
+    const wiki = agents.chatWiki(scope, crypto.randomUUID(), crypto.randomUUID(), prompt);
+    wiki.report("Chat", text);
+    wiki.finish("completed");
+  }
+  const learning = { memory: { enabled: true, recall: () => ({ label: "local", evidence: "Local example" }), used() {} }, used() {} };
+  for (const autoMemory of [false, true])
+    await store.chat(crypto.randomUUID(), "local:muse:glimmer_1_5", [{ role: "user", content: prompt }],
+      "", undefined, undefined, undefined, undefined, scope, "Manual", crypto.randomUUID(), () => {},
+      learning, undefined, agents, { coordinator: false, context: "Orchard", autoMemory });
+  assert.match(sent[0].messages.at(-1).content, /Orchard[\s\S]*Reply only PEAR/);
+  assert.doesNotMatch(JSON.stringify(sent[0]), /APRICOT|Bartlett|Local example/);
+  assert.match(JSON.stringify(sent[1]), /Bartlett/);
+  assert.match(JSON.stringify(sent[1]), /Local example/);
+  assert.doesNotMatch(JSON.stringify(sent[1]), /APRICOT/);
+});
 
 test("Glimmer keeps recalled evidence and previous local answers outside the tool loop", async t => {
   const { store, sent } = await glimmerChat(t, n => Response.json({ choices: [{ message: {

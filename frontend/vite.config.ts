@@ -21,6 +21,8 @@ function readUpstreamManifest() {
 
 export default defineConfig(({ mode }) => ({
   root: here,
+  // Shared account components also build in the standalone cloud app.
+  resolve: { dedupe: ["react", "react-dom"] },
   // Electron loads the packaged renderer from file://. Keep every emitted
   // script, stylesheet, font, and lazy chunk relative to index.html so the
   // normal frontend:build -> package:recovered-frontend path does not depend

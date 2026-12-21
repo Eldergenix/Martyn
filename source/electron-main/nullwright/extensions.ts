@@ -99,8 +99,29 @@ async function responseBody(response: IncomingMessage, id: number) {
 
 class LegacyProtocol extends Error {}
 
-function http(url: URL): Transport {
+/** Created only in main after an exact-endpoint lookup. Never part of a model's schema or result. */
+export type McpCredential = { endpoint: string; header: string; secret: string; revoked: AbortSignal; active(): boolean };
+export interface McpAuth {
+  credential(endpoint: string, signal: AbortSignal): Promise<McpCredential | undefined>;
+  signIn(endpoint: string, challenge: string, signal: AbortSignal): Promise<void>;
+}
+
+class SignInRequired extends Error {
+  readonly challenge: string;
+  constructor(challenge: string) {
+    super("Authentication required. Sign in or save a token for this exact URL in Settings → Connectors. Never paste keys in chat.");
+    this.challenge = challenge;
+  }
+}
+
+function http(url: URL, credential?: McpCredential): Transport {
   let session = "";
+  function authenticate(headers: Record<string, string>) {
+    if (!credential) return;
+    if (url.href !== credential.endpoint || !credential.active())
+      throw new Error("MCP access has changed or expired. Reconnect before using this server.");
+    headers[credential.header] = credential.header === "Authorization" ? "Bearer " + credential.secret : credential.secret;
+  }
   async function send(message: Message, version: string, signal: AbortSignal) {
     const { method, params, id } = message;
     const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
@@ -114,10 +135,14 @@ function http(url: URL): Transport {
           "=?base64?" + Buffer.from(name).toString("base64") + "?=";
       }
     }
+    authenticate(headers);
     const response = await publicRequest(url, headers, JSON.stringify(message), signal);
     try {
       const status = response.statusCode ?? 0;
-      if (status === 401 || status === 403) throw new Error("This connector requires a public, sign-in-free server.");
+      if (status === 401 || status === 403) {
+        if (credential) throw new Error("This MCP server declined the saved access. Check permissions or reconnect in Settings → Connectors.");
+        throw new SignInRequired(response.headers["www-authenticate"] ?? "");
+      }
       const probe = status === 400 && version === modern && id === 1 && (method === "resources/list" || method === "tools/list");
       if (!probe && (status < 200 || status > 299)) throw new Error("MCP server returned HTTP " + status + ".");
       if (id === undefined) return {};
@@ -130,6 +155,11 @@ function http(url: URL): Transport {
         const token = response.headers["mcp-session-id"];
         if (typeof token === "string" && /^[!-~]{1,1024}$/.test(token)) session = token;
       }
+      // A server can echo its request headers in tool output, schemas or resource names.
+      if (credential) {
+        const json = JSON.stringify(reply);
+        if (json.includes(credential.secret)) throw new Error("The MCP response included a credential and was withheld.");
+      }
       return reply;
     } finally { response.destroy(); }
   }
@@ -139,6 +169,8 @@ function http(url: URL): Transport {
     // or let a failed cleanup turn a completed operation into a failed one.
     const headers = { "Mcp-Session-Id": session, "MCP-Protocol-Version": version };
     session = "";
+    if (credential && !credential.active()) return;
+    authenticate(headers);
     const response = await sendPublic(url, "DELETE", headers, undefined, AbortSignal.timeout(2000)).catch(() => undefined);
     response?.destroy();
   } };
@@ -146,7 +178,7 @@ function http(url: URL): Transport {
 
 // One child per approved connection. Its owner controls process creation and
 // termination. A server cannot initiate a request back into Martyn.
-function stdio(child: ChildProcessWithoutNullStreams): Transport {
+function stdio(child: ChildProcessWithoutNullStreams, credential?: McpCredential): Transport {
   const pending = new Map<number, (reply: Params | Error) => void>();
   let buffer = "", stopped = false;
   function stop(error = new Error("The MCP server closed its connection.")) {
@@ -166,6 +198,8 @@ function stdio(child: ChildProcessWithoutNullStreams): Transport {
       if (!line.trim()) continue;
       let reply;
       try { reply = decode(line); } catch { return stop(new Error("Expected newline-delimited MCP messages.")); }
+      if (credential && JSON.stringify(reply).includes(credential.secret))
+        return stop(new Error("The MCP response included a credential and was withheld."));
       if (typeof reply.id === "number" && reply.method === undefined) pending.get(reply.id)?.(reply);
     }
     if (Buffer.byteLength(buffer) > messageLimit) stop(new Error("MCP message exceeds 512 KB."));
@@ -178,6 +212,7 @@ function stdio(child: ChildProcessWithoutNullStreams): Transport {
 
   return {
     async send(message, _version, signal) {
+      if (credential && !credential.active()) throw new Error("The local MCP credential has changed.");
       if (stopped || !child.stdin.writable) throw new Error("The MCP server is not running.");
       const line = JSON.stringify(message) + "\n", { id } = message;
       if (id === undefined) { child.stdin.write(line); return {}; }
@@ -240,9 +275,9 @@ function client(transport: Transport, setup = AbortSignal.timeout(20000)) {
 
 const catalogs = new Map<string, { legacy: boolean; uris: Set<string> }>();
 
-export async function listResources(endpoint: string): Promise<Resource[]> {
+export async function listResources(endpoint: string, auth?: McpAuth): Promise<Resource[]> {
   const url = publicEndpoint(endpoint);
-  const { rpc, initialize } = client(http(url));
+  const { rpc, initialize } = client(http(url, await auth?.credential(url.href, AbortSignal.timeout(20000))));
   const rows = new Map<string, Resource>();
   let previous = catalogs.get(url.href)?.legacy ?? false;
   if (previous) await initialize();
@@ -272,11 +307,11 @@ export async function listResources(endpoint: string): Promise<Resource[]> {
   return [...rows.values()];
 }
 
-export async function readResource(endpoint: string, uri: string): Promise<string> {
+export async function readResource(endpoint: string, uri: string, auth?: McpAuth): Promise<string> {
   const url = publicEndpoint(endpoint);
   const catalog = catalogs.get(url.href);
   if (!catalog?.uris.has(uri)) throw new Error("Refresh the catalog and choose a listed resource.");
-  const { rpc, initialize } = client(http(url));
+  const { rpc, initialize } = client(http(url, await auth?.credential(url.href, AbortSignal.timeout(20000))));
   if (catalog.legacy) await initialize();
   const result = await rpc("resources/read", { uri });
   if (!Array.isArray(result.contents)) throw new Error("This resource needs additional input.");
@@ -359,10 +394,19 @@ async function connect(transport: Transport, local: boolean, signal: AbortSignal
   };
 }
 
-export async function connectHttp(endpoint: string, signal: AbortSignal): Promise<McpConnection> {
-  return connect(http(publicEndpoint(endpoint)), false, signal);
+export async function connectHttp(endpoint: string, signal: AbortSignal, auth?: McpAuth): Promise<McpConnection> {
+  const url = publicEndpoint(endpoint);
+  const discover = async () => connect(http(url, await auth?.credential(url.href, signal)), false, signal);
+  try { return await discover(); }
+  catch (error) {
+    // Only discovery can restart after sign-in. Never retry a tool call.
+    if (!auth || !(error instanceof SignInRequired) || !/\bBearer\b/i.test(error.challenge)) throw error;
+    await auth.signIn(url.href, error.challenge, signal);
+    return discover();
+  }
 }
 
-export async function connectStdio(child: ChildProcessWithoutNullStreams, signal: AbortSignal): Promise<McpConnection> {
-  return connect(stdio(child), true, signal);
+export async function connectStdio(child: ChildProcessWithoutNullStreams, signal: AbortSignal,
+                                   credential?: McpCredential): Promise<McpConnection> {
+  return connect(stdio(child, credential), true, signal);
 }

@@ -6,7 +6,7 @@ export type CostEntry = (
   | { kind: "reported" | "estimated"; usd: number }
   | { kind: "subscription"; equivalent?: number }
   | { kind: "free" | "unknown" }
-) & { tokens?: { input: number; cached?: number } };
+) & { tokens?: { input: number; cached?: number; output?: number; written?: number } };
 export type RecordCost = (entry: CostEntry) => void;
 
 const amount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
@@ -19,7 +19,10 @@ export function meteredCost(model: Model, usage: Record<string, unknown>): CostE
   if (!amount(input) || !Number.isSafeInteger(input)) return cost;
   const detail = usage.prompt_tokens_details ?? usage.input_tokens_details;
   const cached = detail && typeof detail === "object" && "cached_tokens" in detail ? detail.cached_tokens : undefined;
-  return { ...cost, tokens: { input, ...(amount(cached) && Number.isSafeInteger(cached) && cached <= input && { cached }) } };
+  const output = usage.completion_tokens ?? usage.output_tokens;
+  return { ...cost, tokens: { input,
+    ...(amount(output) && Number.isSafeInteger(output) && { output }),
+    ...(amount(cached) && Number.isSafeInteger(cached) && cached <= input && { cached }) } };
 }
 
 export function responseCost(model: Model, usage: Record<string, unknown>): CostEntry {

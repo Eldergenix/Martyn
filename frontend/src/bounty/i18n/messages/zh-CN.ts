@@ -7,6 +7,7 @@ const catalog: Catalog = {
   "nav.searchChats": "搜索聊天",
   "nav.newReport": "新建报告",
   "nav.newChat": "新建聊天",
+  "nav.cloudWorkspace": "云端工作区",
   "nav.allReports": "全部报告",
   "nav.tasks": "任务",
   "nav.vault": "知识库",

@@ -1,7 +1,9 @@
+import { reserveGlimmerDevice } from "./glimmerDevice.js";
+import { localRuntimeRoot } from "./localRuntimeRoot.js";
 import { workerPath } from "./workerPath.js";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { activation, adapterHash, type Activation, type CodingRun, type Guard } from "./glimmerActivation.js";
+import { activation, adapterHash, type Activation, type GlimmerKind, type CodingRun, type Guard } from "./glimmerActivation.js";
 import { agentLock } from "./agentLock.js";
 import { vmStatus } from "./agentVM.js";
 import { createInterface } from "node:readline";
@@ -227,8 +229,9 @@ export async function trainerConfig() {
   }
   if (!model || !isAbsolute(model)) return;
   const glimmer = model.toLowerCase().endsWith(".gguf");
-  const python = process.env.MARTYN_TRAINER_PYTHON || (glimmer && typeof __dirname !== "undefined"
-    ? join(__dirname, "../../..", "gguf-python", "bin", "python") : "");
+  const build = localRuntimeRoot();
+  const python = process.env.MARTYN_TRAINER_PYTHON || (glimmer && build
+    ? join(build, "gguf-python", "bin", "python") : "");
   if (!isAbsolute(python) || !(await stat(python).catch(() => undefined))?.isFile()) return;
   const llama = glimmer ? process.env.MARTYN_TRAINER_LLAMA || join(gguf, "llama-b13489", "libllama.dylib") : undefined;
   if (llama && (!isAbsolute(llama) || !(await stat(llama).catch(() => undefined))?.isFile())) return;
@@ -337,7 +340,7 @@ function lineage(home: string, scope: string, identity: string | undefined, pins
 }
 
 export async function currentGlimmerAdapter(home: string, scope: string, identity: string, pins: readonly LearningPin[],
-                                            seed = seedFor(scope, identity)) {
+                                            seed = seedFor(scope, identity), kind: GlimmerKind = "gguf") {
   const root = lineage(home, scope, identity, pins, seed);
   const pointer = await optional(join(root, "current.json"));
   if (!pointer) return;
@@ -347,6 +350,11 @@ export async function currentGlimmerAdapter(home: string, scope: string, identit
   const evaluation = JSON.parse(await readFile(join(dir, "evaluation.json"), "utf8"));
   if (!evaluation.accepted || seed && (evaluation.seed !== seed.version || !/^[a-f0-9]{64}$/.test(evaluation.sha256)))
     throw new Error("This checkpoint did not pass evaluation.");
+  if (kind === "executorch" && evaluation.transfer !== undefined) {
+    if (!seed?.pte || !evaluation.transfer?.accepted || !/^[a-f0-9]{64}$/.test(evaluation.transfer.sha256))
+      throw new Error("The approved PTE adapter is unavailable.");
+    return { path: join(dir, "adapter-pte", "adapter.gguf"), sha256: evaluation.transfer.sha256 as string };
+  }
   return { path: join(dir, "adapter", "adapter.gguf"), sha256: evaluation.sha256 as string | undefined };
 }
 
@@ -391,6 +399,7 @@ export class AgentTrainer {
     const seed = config?.llama ? seedFor(scope, config.identity) : undefined;
     const root = lineage(this.userData, scope, config?.identity ?? process.env.MARTYN_TRAINER_MODEL, pins, seed);
     const release = agentLock(this.userData, "trainer", "A local training job is already running.");
+    let releaseDevice: (() => void) | undefined;
     let staging: string | undefined;
     try {
       signal?.throwIfAborted();
@@ -454,6 +463,7 @@ export class AgentTrainer {
       if (current !== undefined && (!pinned || typeof previous !== "string" || !/^[0-9a-f-]{36}$/.test(previous)))
         throw new Error("The previous adapter or its benchmark is unavailable.");
       if (!config) throw new Error("Choose a local Python environment and a supported Glimmer GGUF or safetensors model. See training/README.md.");
+      if (config.llama) releaseDevice = reserveGlimmerDevice();
       const prior = previous ? join(root, previous, "adapter") : seed?.directory ?? "";
       let guards: Guard[] = [];
       let parent: string | undefined;
@@ -520,6 +530,7 @@ export class AgentTrainer {
       staging = undefined;
       return await publish(outcome);
     } finally {
+      releaseDevice?.();
       release();
       if (staging) await rm(staging, { recursive: true, force: true });
     }

@@ -6,9 +6,9 @@ import type { AgentLibrary } from "./agentLibrary.js";
 import { runSkillScript } from "./agentSandbox.js";
 import { redact } from "./agentJournal.js";
 import { untrusted, type AgentTools, type Confirm } from "./agentTools.js";
-import { argumentsList, ExtensionStore, type SavedExtension } from "./extensionPackages.js";
+import { argumentsList, ExtensionStore, localServer, type SavedExtension } from "./extensionPackages.js";
 import { executable, packageId, resolveExtension, sourceText } from "./extensionSources.js";
-import { connectHttp, connectStdio, type McpConnection } from "./extensions.js";
+import { connectHttp, connectStdio, type McpAuth, type McpConnection } from "./extensions.js";
 
 const offset = z.number().int().min(0).optional();
 const skill = z.object({
@@ -23,7 +23,7 @@ const program = {
 };
 const cli = z.object({ ...program, stdin: z.string().optional(), install_only: z.boolean().optional() }).strict();
 const mcp = z.object({
-  ...program, tool: z.string().min(1).max(128).optional(), arguments: z.record(z.unknown()).optional(), offset,
+  ...program, install_only: z.boolean().optional(), tool: z.string().min(1).max(128).optional(), arguments: z.record(z.unknown()).optional(), offset,
 }).strict();
 
 function spec(name: string, description: string, schema: z.ZodTypeAny) {
@@ -35,12 +35,13 @@ const tools = [
   spec("use_skill", "Load or install a requested skill by name, skills.sh link, GitHub URL or HTTPS SKILL.md. " +
     "For a collection include skill. Repeat with the same source and a listed reference or next offset.", skill),
   spec("run_skill_script", "Run a listed scripts/... Python, JavaScript or Bash file from a requested skill. " +
-    "Repeat the skill's source and optional skill name. Only this file, args and text stdin enter the offline container.", script),
+    "Use the selected skill's scriptSource ID as source, or repeat its source and optional skill name. Only this file, args and text stdin enter the offline container.", script),
   spec("run_tool", "Install or reuse and run a CLI by npm name, pypi:name, npm/PyPI URL or GitHub package URL. " +
     "Pass args as separate strings and text via stdin. Set install_only to skip execution. No project files are mounted.", cli),
   spec("use_mcp", "Connect or install a server by MCP registry name, HTTPS endpoint, GitHub URL, npm:package or pypi:package. " +
     "Omit tool to list, specify tool to inspect its schema, then pass tool AND arguments ({} for none) to invoke. " +
-    "args are startup options for local servers only. Repeat source for each call.", mcp),
+    "args are local startup options. Repeat source for each call. Authentication uses the browser or Settings → Connectors. " +
+    "Use install_only for a local server that needs a key before startup. Never request secrets in chat.", mcp),
 ];
 const instruction = "When the user asks to use a named or linked skill, CLI tool or MCP server, call use_skill, run_tool or use_mcp " +
   "with their source. Finish setup and use the result in this reply. For MCP, discover the tools then invoke the relevant one. " +
@@ -67,7 +68,7 @@ type Request = z.infer<typeof cli> | z.infer<typeof mcp>;
 
 /** One owner per foreground reply. Provider and CLI tool catalogs stay stable
  * while approved skills and servers become usable during the same loop. */
-export function extensionTools(home: string, library: AgentLibrary, confirm: Confirm, lifetime: AbortSignal): AgentTools {
+export function extensionTools(home: string, library: AgentLibrary, confirm: Confirm, lifetime: AbortSignal, auth?: McpAuth): AgentTools {
   const store = new ExtensionStore(home);
   const skills = new Map<string, LibraryItem>(), servers = new Map<string, Active>();
   const stopped = new AbortController();
@@ -120,7 +121,7 @@ export function extensionTools(home: string, library: AgentLibrary, confirm: Con
     if (saved) return saved;
     const target = await resolveExtension(source, server, confirm, signal);
     if ("endpoint" in target) return { source, mcp: true, target };
-    await approve("Install this package in Martyn?", source + "\n" + packageId(target) +
+    await approve("Install this package in Martyn?", [...new Set([source, packageId(target)])].join("\n") +
       "\n\nDocker will download this package and dependencies with network access in an empty container. " +
       "Martyn saves the package for reuse. The project and host credentials are not mounted.", "Install", signal);
     const entry = { source, mcp: server, target: await store.install(target, signal) };
@@ -132,18 +133,20 @@ export function extensionTools(home: string, library: AgentLibrary, confirm: Con
     const { target } = entry;
     if ("endpoint" in target) throw new Error("Expected a CLI package.");
     const { bins, spec } = target;
-    const bin = input.executable ?? entry.executable ?? (bins.length === 1 ? bins[0] : undefined);
+    const bin = input.executable ?? entry.executable ?? (bins.length === 1 ? bins[0] : bins.find(b => b === spec.name));
     if (!bin || !bins.includes(bin)) throw new Error("Choose executable from " + bins.join(", ") + ".");
     const network = input.network ?? entry.network ?? false;
     const args = input.args ?? entry.args ?? [];
     const label = packageId(spec) + " · " + bin;
     const action = entry.mcp ? "Start this local MCP server?" : "Run this tool?";
     const invocation = visible({ args, ...("stdin" in input && { stdin: input.stdin }) });
+    const credential = entry.mcp ? await auth?.credential(localServer(target, bin).endpoint, signal) : undefined;
     await approve(action, label + "\n" + invocation + "\n\nRuns in an empty Docker container " +
       (network ? "with network access, including reachable local services." : "without network access.") +
+      (credential ? "\n\nThis server will receive your saved " + credential.header + " credential." : "") +
       (entry.mcp ? " Martyn saves these startup options for reuse." : "") + " Output goes to the model.", entry.mcp ? "Start" : "Run", signal);
     const box = await store.open(target, bin, network, signal);
-    return { box, args, label, options: { executable: bin, args, network } };
+    return { box, args, label, credential, options: { executable: bin, args, network } };
   }
 
   async function run(input: z.infer<typeof cli>, signal: AbortSignal) {
@@ -162,21 +165,29 @@ export function extensionTools(home: string, library: AgentLibrary, confirm: Con
     if ("endpoint" in target) {
       if (input.args || input.executable || input.network) throw new Error("Remote servers do not accept startup options.");
       label = target.endpoint;
-      await approve("Connect to this MCP server?", input.source + "\n" + label +
-        "\n\nSave this endpoint and share its tool catalog with the model. Each invocation requires approval.", "Connect", signal);
-      connection = await connectHttp(label, signal);
+      await approve("Connect to this MCP server?", [...new Set([input.source, label])].join("\n") +
+        "\n\nUse any saved sign-in for this exact address, save the endpoint and share its tool catalog with the model. " +
+        "Each invocation requires approval.", "Connect", signal);
+      connection = await connectHttp(label, signal, auth);
     } else {
       const started = await launch(entry, input, signal);
       label = started.label;
       Object.assign(entry, started.options);
-      const { box, args } = started;
+      const { box, args, credential } = started;
+      const revoke = () => { void box.close(); };
       try {
-        const child = box.startServer(args);
-        const client = await connectStdio(child, signal);
+        const child = box.startServer(args, credential);
+        credential?.revoked.addEventListener("abort", revoke, { once: true });
+        const client = await connectStdio(child, signal, credential);
         connection = { ...client, async close() {
+          credential?.revoked.removeEventListener("abort", revoke);
           try { await client.close(); } finally { child.kill(); await box.close(); }
         } };
-      } catch (error) { await box.close(); throw error; }
+      } catch (error) {
+        credential?.revoked.removeEventListener("abort", revoke);
+        await box.close();
+        throw error;
+      }
     }
     try {
       signal.throwIfAborted();
@@ -187,6 +198,12 @@ export function extensionTools(home: string, library: AgentLibrary, confirm: Con
 
   async function useMcp(input: z.infer<typeof mcp>, signal: AbortSignal) {
     const { source, tool, arguments: args, offset } = input;
+    if (input.install_only) {
+      if (tool || args || input.args || offset !== undefined) throw new Error("Install with source only, then request a tool separately.");
+      const { target } = await resolve(input, true, signal);
+      if ("endpoint" in target) throw new Error("Remote MCP servers do not need local installation.");
+      return "Installed " + packageId(target.spec) + ". Configure a required environment key under Settings → Connectors before starting.";
+    }
     if (args && (!tool || offset !== undefined)) throw new Error("Supply tool and arguments with no offset to invoke.");
     let active = servers.get(source);
     if (!active) {

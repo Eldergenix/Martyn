@@ -1,3 +1,4 @@
+import { withToolSignal } from "./interaction.js";
 import type { ActivitySink } from "../../shared/activity.js";
 import { randomBytes } from "node:crypto";
 import type { ToolSpec } from "./notholy.js";
@@ -17,9 +18,13 @@ export type Confirm = (approval: Approval) => Promise<boolean>;
 
 /** Tools one reply may use, with what the system prompt should say about them. */
 export type AgentTools = {
+  /** Project chat calls share ownership with Agents without changing ordinary tool budgets. */
+  wiki?: import("./agentWiki.js").AgentWiki | undefined;
   /** Bound by the Agents runtime after tools are combined. Includes built-in goal and delegation calls. */
   session?: {
     freehand: boolean;
+    /** This read-only role has a host-assigned task and cannot fan out again. */
+    teamReader?: boolean;
     extended: boolean;
     dispatch(id: string, name: string, args: unknown, signal: AbortSignal, run: () => Promise<string>): Promise<string>;
     wantsCompact(): boolean;
@@ -31,6 +36,8 @@ export type AgentTools = {
   timeoutMs(name: string): number;
   /** Always returns text: errors become a message the model can act on. */
   call(name: string, args: unknown, signal?: AbortSignal): Promise<string>;
+  /** Whether a file can be retained in project memory without widening its grant. */
+  shareable?(path: unknown): Promise<boolean>;
   /**
    * A text file's content, for showing what a write or edit changed: only in the chat's folder, never a secret,
    * and never asking the user. Undefined when it can't be read that way.
@@ -81,8 +88,9 @@ export function combine(sets: (AgentTools | undefined)[]): AgentTools | undefine
     tools: [...owner.keys()].map(name => owner.get(name)!.tools.find(tool => tool.name === name)!),
     instruction: present.map(set => set.instruction).join("\n"),
     timeoutMs: name => owner.get(name)?.timeoutMs(name) ?? 60000,
-    call: (name, args, signal) => owner.get(name)?.call(name, args, signal) ??
+    call: (name, args, signal) => withToolSignal(signal, () => owner.get(name)?.call(name, args, signal)) ??
       Promise.resolve("This tool is not available in this turn."),
+    ...(owner.get("read_file")?.shareable && { shareable: owner.get("read_file")!.shareable! }),
     ...(owner.get("write_file")?.peek && { peek: owner.get("write_file")!.peek! }),
     close: closeAll,
   };

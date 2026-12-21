@@ -45,8 +45,8 @@ function watchCouncil(change: () => void) {
 export function useCouncilChoice() { return useSyncExternalStore(watchCouncil, councilChoice); }
 
 const effortKey = (model: Model) => "nullwright:effort:" + model.id;
-export function modelEffort(model: Model) {
-  const value = localStorage.getItem(effortKey(model));
+export function modelEffort(model: Model, override?: string) {
+  const value = override ?? localStorage.getItem(effortKey(model));
   return value && model.efforts?.includes(value) ? value : undefined;
 }
 export function setModelEffort(model: Model, value: string) {
@@ -113,9 +113,11 @@ export function visibleModels(models: Model[], selection?: string) {
 // These names can also arrive as a resolved CLI default or a gateway alias.
 const excludedRelease = /(?:^|[^a-z0-9])gpt[ _-]?6[._ -](?:1[ _-]+(?:terra|sol)|2[ _-]+astra)(?![a-z0-9])/i;
 
-// Apply the same family policy to subscriptions and gateway aliases. A public
-// catalog row is never evidence of access to a subscription model.
-export function currentModel(model: Model): boolean {
+// Keep the family filter for public suggestions. Once a provider lists a
+// route on this account, the account catalog and user preferences take priority.
+export function currentModel(model: Model, connected = false): boolean {
+  if (!model.id || !model.label) return false;
+  if (connected) return true;
   if ([model.id, model.modelId, model.label, ...model.aliases ?? []].some(value => value && excludedRelease.test(value))) return false;
   const identity = [model.modelId, model.label].join(" ").toLowerCase();
   const gpt = identity.match(/\bgpt[ _-]?(\d+)(?:[._-](\d+))?/);

@@ -263,3 +263,33 @@ test("dedicated Hugging Face approval, idle scaling, wake, pause, resume and del
   assert.equal((await store.hfDeployments({...manage,kind:"delete"},yes)).endpoints.length,0);
   assert.equal(writes.length,5);
 });
+
+test("Claude login can reopen its own pending browser link and drops it after cancellation", {
+  skip: process.platform === "win32",
+}, async t => {
+  const dir = await mkdtemp(join(tmpdir(), "martyn-claude-login-"));
+  const { writeFile } = await import("node:fs/promises");
+  const old = process.env.PATH;
+  t.after(async () => { process.env.PATH = old; await rm(dir, { recursive: true, force: true }); });
+  await writeFile(join(dir, "claude"), `#!/usr/bin/env node
+if (process.argv.slice(2).join(" ") !== "auth login --claudeai") process.exit(1);
+console.log("https://claude.ai.example.com/oauth/authorize");
+console.log("https://claude.ai/other");
+console.error("Open https://claude.ai/oauth/authorize?test=1");
+process.stdin.resume();
+`, { mode: 0o755 });
+  process.env.PATH = dir + ":" + old;
+  let opened;
+  const login = providerLogin({ refresh() { assert.fail("An unfinished login must not connect."); } },
+    async url => { opened = url; }, () => {});
+  await assert.rejects(login.reopenClaude(), /link/);
+  const signing = assert.rejects(login.signIn("claude"), /cancelled/);
+  try {
+    for (let attempt = 0; !opened && attempt < 100; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      await login.reopenClaude().catch(() => {});
+    }
+    assert.equal(opened, "https://claude.ai/oauth/authorize?test=1");
+  } finally { login.cancel(); await signing; }
+  await assert.rejects(login.reopenClaude(), /link/);
+});

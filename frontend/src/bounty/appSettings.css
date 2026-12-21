@@ -1,0 +1,146 @@
+/* The dialog is a second .nw host for model-menu portals. Keep all settings
+   layout rules scoped here, including the stacked navigation on small windows. */
+.nw dialog.appSettings {
+  --bg: light-dark(#faf9f6, #191919);
+  --surface: light-dark(#fff, #202020);
+  --fg: light-dark(#262521, #eee);
+  --muted: light-dark(#706e68, #a6a6a6);
+  --line: light-dark(#e4e3dd, #303030);
+  --fill: light-dark(#eae9e4, #363636);
+  --field: light-dark(#f5f4f1, #292929);
+  --selected: light-dark(#e4e3de, #393939);
+  position: fixed; inset: 0; margin: auto; padding: 0; max-width: none; max-height: none;
+  width: min(1024px, 100vw - 32px); height: min(800px, 100dvh - 32px);
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--fg);
+  font-size: 14px; line-height: 20px; letter-spacing: -.014em; overflow: visible;
+  box-shadow: var(--float); -webkit-app-region: no-drag;
+}
+.nw.darwin dialog.appSettings { height: min(800px, 100dvh - 88px); }
+.nw dialog.appSettings[open] {
+  display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr);
+  animation: app-settings-in .16s cubic-bezier(.16, 1, .3, 1);
+}
+.nw .appSettings::backdrop { background: #0007; }
+@keyframes app-settings-in { from { opacity: 0; scale: .98; } }
+.nw .appSettings .settingsTop {
+  display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between;
+  padding-inline: 16px 8px; border-bottom: 1px solid var(--line);
+}
+.nw .appSettings .settingsTop h2, .nw .appSettings .settingsColumn h1 {
+  color: var(--fg); font-size: 15px; font-weight: 550; line-height: 20px; letter-spacing: -.014em;
+}
+.nw .appSettings .settingsTop > .icon { width: 32px; height: 32px; color: var(--fg); }
+.nw .appSettings .settingsReturn, .nw .appSettings .settingsNext { display: none; }
+.nw .appSettings .settingsNav {
+  min-width: 0; min-height: 0; gap: 0; border-inline-end: 1px solid var(--line);
+  border-end-start-radius: 15px; background: var(--bg);
+}
+.nw .appSettings .settingsLinks {
+  flex: 1; min-height: 0; padding: 12px 16px 16px; overscroll-behavior: contain; overflow-y: auto;
+  scroll-padding-block: 12px;
+}
+.nw .appSettings .settingsLinks hr { margin: 12px 8px; border: 0; border-top: 1px solid var(--line); }
+.nw .appSettings .settingsLinks button, .nw .appSettings .settingsResults button {
+  padding: 4px 8px; min-height: 32px; border-radius: 8px; font-size: 14px; font-weight: 410; gap: 12px;
+  color: var(--fg); text-align: start;
+}
+.nw .appSettings .settingsLinks button[aria-current=page] { background: var(--selected); font-weight: 500; }
+.nw .appSettings .settingsNav button svg { color: inherit; margin: 0; }
+.nw .appSettings .settingsNav button span { flex: 1; white-space: normal; overflow-wrap: anywhere; }
+.nw .appSettings .settingsSearch { flex: none; margin: 16px 16px 0; position: relative; z-index: 1; }
+.nw .appSettings .settingsSearch label {
+  display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 8px;
+  border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); cursor: text;
+}
+.nw .appSettings .settingsSearch label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nw .appSettings .settingsSearch input { flex: 1; min-width: 0; }
+.nw .appSettings .settingsSearch label svg { color: var(--muted); }
+.nw .appSettings .settingsSearch label button { width: 20px; min-height: 20px; padding: 0; justify-content: center; }
+.nw .appSettings .settingsSearch label button svg { width: 13px; height: 13px; }
+.nw .appSettings .settingsResults {
+  position: absolute; top: calc(100% + 4px); inset-inline-start: 0; width: min(280px, 100vw - 68px);
+  max-height: min(320px, 100dvh - 220px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--float);
+}
+.nw .appSettings .settingsResults [aria-selected=true] { background: var(--fill); }
+.nw .appSettings .settingsResults button svg { width: 13px; color: var(--muted); }
+.nw .appSettings .settingsResults p { padding: 8px; font-size: 13px; }
+.nw .appSettings .settingsPage {
+  min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  border-end-end-radius: 15px; outline: none;
+}
+.nw .appSettings .settingsColumn { max-width: none; padding: 16px; margin: 0; min-width: 0; }
+.nw .appSettings .settingsColumn > h1 { margin: 0 0 4px; }
+.nw .appSettings .settingsColumn > .group {
+  background: transparent; padding: 0; border-radius: 0; margin-top: 16px;
+}
+.nw .appSettings .settingsColumn > .group + .group { padding-top: 16px; border-top: 1px solid var(--line); }
+.nw .appSettings .settingsColumn > .group > header { padding: 0 0 8px; }
+.nw .appSettings .settingsColumn > .group > header h2 { font-size: 14px; font-weight: 550; }
+.nw .appSettings .group .row { min-height: 44px; padding-block: 8px; gap: 16px; }
+.nw .appSettings .group .row strong { font-weight: 480; font-size: 14px; }
+.nw .appSettings .group :is(.row,header) p { margin-top: 2px; font-size: 13px; line-height: 18px; }
+.nw .appSettings .settingsDisplay select {
+  flex: none; width: min(224px, 46%); max-width: 46%; min-height: 28px; padding: 3px 8px;
+  font-size: 13px; text-overflow: ellipsis; background-color: var(--field); border: 1px solid var(--line);
+}
+.nw .appSettings .settingsDisplay .segments { padding: 2px; border-radius: 8px; background: var(--field); }
+.nw .appSettings .settingsDisplay .segments button { padding: 4px 10px; border-radius: 6px; }
+.nw .appSettings .settingsDisplay .segments [aria-pressed=true] { background: light-dark(white,#464646); }
+.nw .appSettings .group input[role=switch] {
+  appearance: none; display: inline-flex; flex: none; width: 32px; height: 18px; padding: 2px;
+  border-radius: 18px; cursor: pointer; background: light-dark(#acaca9,#616161); transition: background-color .15s;
+}
+.nw .appSettings .group input[role=switch]::before {
+  content: ""; width: 14px; height: 14px; background: white; border-radius: 50%; transition: transform .15s;
+}
+.nw .appSettings .group input[role=switch]:disabled { opacity: .55; cursor: default; }
+.nw .appSettings .group input[role=switch]:checked { background: #437bc6; }
+.nw .appSettings .group input[role=switch]:checked::before { transform: translateX(14px); }
+.nw .appSettings .group input[role=switch]:checked:dir(rtl)::before { transform: translateX(-14px); }
+.nw .appSettings .group :is(input[role=switch],select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .nw dialog.appSettings[open] { grid-template-columns: minmax(0, 1fr); }
+  .nw .appSettings[data-list=true] .settingsPage, .nw .appSettings[data-list=false] .settingsNav { display: none; }
+  .nw .appSettings .settingsTop > h2 { flex: 1; }
+  .nw .appSettings .settingsTop > .settingsReturn { display: inline-flex; margin-inline: -8px 6px; }
+  .nw .appSettings .settingsLinks button { min-height: 44px; }
+  .nw .appSettings .settingsLinks .settingsNext { display: block; color: var(--muted); }
+  .nw .appSettings .settingsNav { border: none; border-end-end-radius: 15px; }
+  .nw .appSettings .group .row { flex-wrap: wrap; gap: 8px; }
+  .nw .appSettings .group .row .grow { min-width: min(145px, 100%); }
+  .nw .appSettings .provider form { padding-inline-start: 0; }
+  .nw .appSettings .settingsColumn .modelViews { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nw dialog.appSettings[open] { animation: none; }
+  .nw .appSettings .group input[role=switch], .nw .appSettings .group input[role=switch]::before { transition: none; }
+}
+
+/* Apply the user's appearance choices to the workspace, including streamed
+   messages. Leave code blocks and monospaced file previews alone. */
+html[data-interface=system] { --martyn-ui-font: system-ui, sans-serif; }
+html[data-interface=humanist] { --martyn-ui-font: Optima, Candara, Calibri, sans-serif; }
+html[data-interface]:not([data-interface=default]) .nw,
+html[data-interface]:not([data-interface=default]) .nw :is(.pj-space,.pj-browse,.pj-settings,.pj-context,.pj-command-menu,.conversation) {
+  font-family: var(--martyn-ui-font); --activity-face: var(--martyn-ui-font);
+}
+html[data-response=match] { --martyn-reply-font: var(--martyn-ui-font, "Inter Variable", system-ui, sans-serif); }
+html[data-response=serif] { --martyn-reply-font: Georgia, "Times New Roman", serif; }
+html[data-response=sans] { --martyn-reply-font: Arial, Helvetica, sans-serif; }
+html[data-response]:not([data-response=default]) .nw .chatAnswer .responseText,
+html[data-response]:not([data-response=default]) .nw .chatAnswer .responseText :is(h1,h2,h3,table) {
+  font-family: var(--martyn-reply-font);
+}
+html[data-motion=reduce] .nw, html[data-motion=reduce] .nw *,
+html[data-motion=reduce] .nw *::before, html[data-motion=reduce] .nw *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; scroll-behavior: auto !important;
+}
+@media (prefers-contrast: more) {
+  html .nw, html .nw dialog.appSettings { --muted: var(--fg); --line: currentColor; --stroke: currentColor; }
+}
+html[data-contrast=high] .nw, html[data-contrast=high] .nw dialog.appSettings {
+  --muted: var(--fg); --subtle: var(--fg); --line: currentColor; --stroke: currentColor;
+  --pj-muted: var(--pj-text); --pj-line: var(--pj-text);
+}

@@ -1,0 +1,86 @@
+/* Nex-T1 WalletUnicon, from the Uniswap mycelium Unicon palette at c4fb7d8f. */
+.martyn-avatar {
+  --unicon-opacity: .1608;
+  --unicon-0: #fc74fe;
+  --unicon-1: #fff612;
+  --unicon-2: #ff4d00;
+  --unicon-3: #996f01;
+  --unicon-4: #21c95e;
+  --unicon-5: #b1f13c;
+  --unicon-6: #5cfe9d;
+  --unicon-7: #3adcff;
+  --unicon-8: #0047ff;
+  --unicon-9: #9e62ff;
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  flex: none;
+  border-radius: 50%;
+  line-height: 0;
+  outline: 1px solid rgb(255 255 255 / .12);
+  outline-offset: -1px;
+}
+[data-theme=light] .martyn-avatar {
+  --unicon-opacity: .12;
+  --unicon-0: #f50db4;
+  --unicon-1: #ffbf17;
+  --unicon-2: #ff8934;
+  --unicon-3: #85754a;
+  --unicon-4: #0c8911;
+  --unicon-5: #78e744;
+  --unicon-6: #00c3a0;
+  --unicon-7: #23a3ff;
+  --unicon-8: #4981ff;
+  --unicon-9: #4300b0;
+  outline-color: rgb(34 34 34 / .07);
+}
+span.martyn-avatar:is(.ma-avatar,.mw-avatar) { display: block; background: transparent; }
+.mw .martyn-avatar > :is(svg,img),
+.nw span.martyn-avatar.ma-avatar > :is(svg,img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+}
+.martyn-profile-editor {
+  display: grid;
+  gap: 16px;
+  padding-block: 18px;
+  border-bottom: 1px solid var(--divider,var(--line));
+}
+.martyn-profile-editor .mpe-photo,
+.martyn-profile-editor .mpe-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.martyn-profile-editor .mpe-photo { gap: 14px; }
+.martyn-profile-editor .mpe-photo .martyn-avatar { width: 48px; height: 48px; }
+.martyn-profile-editor .mpe-photo small { display: block; margin-top: 6px; }
+.martyn-profile-editor .mpe-field { display: grid; gap: 6px; }
+.martyn-profile-editor .mpe-field label { font-weight: 500; }
+.martyn-profile-editor .mpe-field input {
+  min-width: 0;
+  width: min(100%, 22rem);
+  height: 36px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+.martyn-profile-editor .mpe-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.martyn-profile-editor [role=status] { font-size: 13px; color: var(--muted); }
+.martyn-profile-editor [role=alert],
+.martyn-profile-editor input[aria-invalid=true] + small {
+  color: var(--danger,#ffadad);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .martyn-profile-editor .mpe-field input { font-size: 16px; }
+}

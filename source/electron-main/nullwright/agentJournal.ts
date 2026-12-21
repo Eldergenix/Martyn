@@ -48,6 +48,12 @@ export class AgentJournal {
   readonly recent = new Map<string, string[]>();
   private readonly rounds = new Map<string, SavedRound[]>();
   private readonly pending = new Map<string, { name: string; node: string }>();
+  private readonly openGoals = new Map<string, string>();
+  blockedAt(node: string) { return this.openGoals.get(node); }
+  canContinue(node: string) {
+    return !!this.rounds.get(node)?.length && ![...this.pending.values()].some(item => item.node === node);
+  }
+  get blocked() { return [...this.openGoals.values()][0]; }
   private inputTokens = 0;
   private reported = 0;
   private estimated = 0;
@@ -114,6 +120,9 @@ export class AgentJournal {
         this.fingerprint = entry.fingerprint;
         break;
       case "status":
+        if (entry.status === "running") {
+          for (const [node, reason] of this.openGoals) if (reason === "Goal blocked.") this.openGoals.delete(node);
+        }
         record.status = entry.status;
         record.model = entry.model;
         if (entry.detail) record.detail = entry.detail; else delete record.detail;
@@ -147,6 +156,11 @@ export class AgentJournal {
           entryView.truncated ||= entry.truncated || entry.output.length > 1000;
         }
         const name = this.pending.get(entry.call_id)?.name;
+        if (name === "set_goal" && entry.output.startsWith("Goal set")) this.openGoals.set(entry.node, "Goal still open.");
+        if (name === "complete_goal" && entry.output.startsWith("Goal closed")) {
+          if (entry.output.startsWith("Goal closed as blocked")) this.openGoals.set(entry.node, "Goal blocked.");
+          else this.openGoals.delete(entry.node);
+        }
         if (resume) {
           const log = this.recent.get(entry.node) ?? [];
           log.push(name + " → " + entry.output.slice(0, 600));

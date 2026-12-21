@@ -16,6 +16,25 @@ const { localTools, matchesGlob, watchTaint, Providers, chatFolders, parseComman
 
 const posix = { skip: process.platform === "win32" && "uses a POSIX shell" };
 
+// Whether a process has ended. One that has exited stays a zombie, which kill(pid, 0) still finds, until its parent reaps it;
+// a background job outlives its shell and is left to PID 1, which in some containers reaps late or never.
+async function ended(pid) {
+  try { process.kill(pid, 0); } catch (error) { if (error.code === "ESRCH") return true; throw error; }
+  // ps shows a zombie as Z. It exits 1 and prints nothing if the process was reaped since; the next look finds it gone.
+  const state = await new Promise((done, fail) => execFile("ps", ["-o", "stat=", "-p", String(pid)],
+    (error, stdout, stderr) => error && (error.code !== 1 || stderr) ? fail(error) : done(stdout.trim())));
+  return state.startsWith("Z");
+}
+
+async function endsWithin(pid, ms) {
+  const deadline = Date.now() + ms;
+  while (!(await ended(pid))) {
+    if (Date.now() > deadline) return false;
+    await new Promise(done => setTimeout(done, 50));
+  }
+  return true;
+}
+
 // Accept edits mode with every command rule granted, so a test sees only the question it is about.
 async function setup(t, { answer = true, tainted = () => false, privateDirs = [], mode = "Accept edits", granted = () => true, session = { edits: false } } = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), "martyn-local-")));
@@ -112,14 +131,12 @@ test("bash runs in the folder without the app's own keys, and reports the exit c
 test("bash stops on timeout and on stop, with what it started", posix, async t => {
   const { root, call } = await setup(t);
   const started = Date.now();
-  // The background job writes its pid; after the timeout it must be gone, not just the shell.
+  // The background job writes its pid; after the timeout it must have ended too, not just the shell.
   assert.match(await call("bash", { command: "echo begin; sleep 30 & echo $! > job.pid; sleep 30", timeout_ms: 1000 }),
     /^begin\n\[the command timed out after 1 seconds\]$/);
   assert.ok(Date.now() - started < 10000);
   const job = Number(await readFile(join(root, "job.pid"), "utf8"));
-  const alive = () => { try { process.kill(job, 0); return true; } catch { return false; } };
-  for (let i = 0; i < 50 && alive(); i++) await new Promise(done => setTimeout(done, 100));
-  assert.equal(alive(), false, "the background job was stopped too");
+  assert.equal(await endsWithin(job, 5000), true, "the background job was stopped too");
   const stop = new AbortController();
   setTimeout(() => stop.abort(), 300);
   assert.match(await call("bash", { command: "sleep 30; touch " + join(root, "late") }, stop.signal), /\[the command stopped\]$/);
@@ -323,11 +340,11 @@ test("Outside content in the conversation, or read earlier in the chat, makes co
 
 test("Background jobs end with the reply, long new paths can be written, and cut output says so", posix, async t => {
   const { root, call, tools } = await setup(t);
-  const pid = (await call("bash", { command: "sleep 30 & echo $!" })).split("\n")[0];
-  assert.doesNotThrow(() => process.kill(Number(pid), 0));
+  const pid = Number((await call("bash", { command: "sleep 30 & echo $!" })).split("\n")[0]);
+  assert.equal(await ended(pid), false, "the background job is running");
   await tools.close();
-  await new Promise(done => setTimeout(done, 300));
-  assert.throws(() => process.kill(Number(pid), 0));
+  // Sooner than close()'s SIGKILL fallback at 3 s, so it is the SIGTERM that has to end the job.
+  assert.equal(await endsWithin(pid, 2000), true, "the background job ended with the reply");
   const deep = Array.from({ length: 45 }, (_, i) => "d" + i).join("/") + "/f.txt";
   assert.match(await call("write_file", { path: deep, content: "x" }), /^Created /);
   assert.match(await call("bash", { command: "seq 1 200000" }), /Output stopped being kept after 120000 characters; \d+ more bytes were not read\.\]\n\[exit code 0\]$/);

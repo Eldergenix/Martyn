@@ -21,7 +21,7 @@ export function EditDialog({ editing, close, chats, created }: { editing: Editin
     else {
       const id = original?.id ?? crypto.randomUUID();
       setSaving(true);
-      try { await chats.saveProject({ id, name: name.trim(), notes: notes.trim() }); }
+      try { await chats.saveProject({ ...original, id, name: name.trim(), notes: notes.trim(), updatedAt: Date.now() }); }
       catch { setSaving(false); setError(t("dialog.saveFailed")); return; }
       if (editing.move) chats.update(editing.move.id, { projectId: id });
       else if (!original) created(id);
@@ -52,7 +52,7 @@ export function ChatHistory({ chats, open, create, edit, project }: HistoryProps
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState("");
   const { t, plural, locale } = useI18n();
-  const rows = searchHistory(chats.threads, query, archived, project?.id);
+  const rows = searchHistory(chats.threads, query, archived, project?.id).filter(t => !t.coordinator);
   return <div className="scroll"><div className="library history">
     <header><h1>{project?.name ?? t("history.title")}</h1>
       {project && <button className="icon" title={t("history.editProject")} onClick={() => edit({ type: "project", project })}><Pencil/></button>}

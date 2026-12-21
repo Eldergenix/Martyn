@@ -1,12 +1,27 @@
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, memo, useEffect, useState, type ReactNode } from "react";
 import { blocks, blockText, SavedChecklist } from "./Tasks";
 import { ConversationTable } from "./ConversationTable";
 import { renderer } from "./markdown";
+import MarkdownIt from "markdown-it";
+import type { ActivityItem } from "../../../../source/shared/activity";
+
 import { Check, Copy } from "lucide-react";
 import { DiffSummary, fencedPatch, PatchSummary } from "./DiffSummary";
 import { ThreadTip } from "./ThreadTip";
 import { parseCard, type Checklist } from "../../../../source/shared/chart";
 
+export const OpenLink = createContext<((url: string) => void) | undefined>(undefined);
+export const SourceActivity = createContext<readonly ActivityItem[]>([]);
+
+// Enable inline citations only for URLs actually returned in this turn.
+// Leave thumbnails, document validation, images and arbitrary HTML disabled.
+const citations = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable("image");
+citations.renderer.rules.link_open = (tokens, i, _options, env: { urls: Set<string> }) => {
+  const href = tokens[i].attrGet("href");
+  if (!href || !env.urls.has(href) || !/^https?:\/\//.test(href)) return "<a>";
+  const url = citations.utils.escapeHtml(href);
+  return '<a class="actCitation" href="' + url + '" title="' + url + '" rel="noopener noreferrer">';
+};
 function ChecklistCard({data}: {data:Checklist}) {
   const [done,setDone] = useState<number[]>([]);
   return <section className="nwGenerated">
@@ -54,9 +69,12 @@ function CodeBlock({ text, language, streaming }: { text: string; language: stri
 }
 
 const Markdown = memo(function Markdown({source, streaming}: {source:string; streaming:boolean}) {
-  const env = {};
-  const tokens = renderer.parse(source, env);
-  const render = (from:number, to:number) => renderer.renderer.render(tokens.slice(from, to), renderer.options, env);
+  const activity = useContext(SourceActivity);
+  const urls = new Set(activity.flatMap(item => item.sources?.map(s => s.url) ?? []));
+  const markdown = urls.size ? citations : renderer;
+  const env = { urls };
+  const tokens = markdown.parse(source, env);
+  const render = (from:number, to:number) => markdown.renderer.render(tokens.slice(from, to), markdown.options, env);
   const parts: ReactNode[] = [];
   let start = 0;
   let lines: string[] | undefined;
@@ -88,7 +106,13 @@ const Markdown = memo(function Markdown({source, streaming}: {source:string; str
 });
 
 export function RichText({text, turnId, streaming = false}: {text:string; turnId?:string; streaming?:boolean}) {
-  return <div className="responseText">{(streaming ? [text] : blocks(text)).map((part,i) => {
+  const open = useContext(OpenLink);
+  return <div className="responseText" onClick={event => {
+    const link = (event.target as Element).closest<HTMLAnchorElement>("a.actCitation[href]");
+    if (!link) return;
+    event.preventDefault();
+    open?.(link.href);
+  }}>{(streaming ? [text] : blocks(text)).map((part,i) => {
     if (!part) return null;
     if (i % 2) {
       const block = blockText(part);

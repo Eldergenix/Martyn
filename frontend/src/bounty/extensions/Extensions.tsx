@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, FileText, Globe, Loader2, Package, Paperclip,
   PenLine, Plug, Plus, RefreshCw, Search, ShieldCheck, Upload, X,
 } from "lucide-react";
 import { citationLine } from "../chat/literatureReview";
 import { turnLimit, type JournalIndex, type SourceExcerpt, type NullwrightBridge } from "../../../../source/shared/nullwright";
-import type { Resource } from "../../../../source/shared/extensions";
+import type { LocalMcpServer, McpAccount, McpAccountChange, Resource } from "../../../../source/shared/extensions";
 import { message } from "../reports";
 import { commandName, packId, parsePlugin, parseSkill, standalone, updatePack, useLibrary, type Pack } from "./skills";
 import { SkillSearch } from "./SkillSearch";
@@ -178,7 +178,7 @@ function addressForDisplay(value: unknown) {
     return url.href;
 }
 
-function savedAddresses(): string[] {
+export function savedAddresses(): string[] {
   // Older builds stored one address. Revalidate before displaying any local value.
   try {
     const raw = localStorage.getItem(serverKey);
@@ -229,10 +229,22 @@ function Connectors({ bridge, attach }: Pick<Props, "bridge" | "attach">) {
   const [journal, setJournal] = useState<JournalIndex>();
   const indexes = (["Crossref","OpenAlex"] as const);
   const [saved, setSaved] = useState(savedAddresses);
+  const [accounts, setAccounts] = useState<McpAccount[]>([]);
+  const [local, setLocal] = useState<LocalMcpServer[]>([]);
   const [endpoint, setEndpoint] = useState<string>();
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const filtered = saved.filter(address => matches(query, address));
+  useEffect(() => {
+    let active = true;
+    void bridge.mcpAccounts().then(list => { if (active) setAccounts(list); })
+      .catch(err => { if (active) setError(message(err)); });
+    void bridge.localMcpServers().then(list => { if (active) setLocal(list); })
+      .catch(err => { if (active) setError(message(err)); });
+    return () => { active = false; };
+  }, [bridge]);
+  const addresses = [...new Set([...accounts.filter(a => a.method !== "environment").map(a => a.endpoint), ...saved])];
+  const missing = accounts.filter(a => a.method === "environment" && !local.some(s => s.endpoint === a.endpoint));
+  const filtered = addresses.filter(address => matches(query, address));
 
   function remember(address: string, add: boolean) {
     const next = saved.filter(item => item !== address);
@@ -244,6 +256,7 @@ function Connectors({ bridge, attach }: Pick<Props, "bridge" | "attach">) {
 
   if (journal) return <JournalSearch bridge={bridge} attach={attach} index={journal} back={() => setJournal(undefined)}/>;
   if (endpoint !== undefined) return <ConnectorDetail bridge={bridge} attach={attach} initial={endpoint}
+    accounts={accounts} setAccounts={setAccounts} remembered={saved.includes(endpoint)}
     remember={address => remember(address, true)} back={() => { setEndpoint(undefined); setError(""); setQuery(""); }}/>;
 
   return <div className="extensionSettings">
@@ -251,7 +264,7 @@ function Connectors({ bridge, attach }: Pick<Props, "bridge" | "attach">) {
       <h1>Connectors</h1>
       <button className="primary" onClick={() => setEndpoint("")}><Plus/>Add connector</button>
     </header>
-    <p>Browse publication indexes and public MCP resources. Choose which text to attach to your draft.</p>
+    <p>Connect MCP servers for chat, or browse resources and attach selected text to a draft.</p>
     {error && <p role="alert">{error}</p>}
     <div className="ext-tools"><DirectorySearch label="Search connectors" value={query} change={setQuery}/></div>
     <div className="group">
@@ -267,17 +280,20 @@ function Connectors({ bridge, attach }: Pick<Props, "bridge" | "attach">) {
       {!indexes.some(index => matches(query, index, "journal publications research")) && <p>No matching indexes.</p>}
     </div>
     <h2>MCP servers</h2>
-    {saved.length > 0 ? <>
+    {addresses.length > 0 ? <>
       <div className="group">
         {!filtered.length && <p className="ext-caption">No matching servers.</p>}
         {filtered.map(address => <div key={address} className="ext-entry row">
           <button className="grow ext-title" onClick={() => setEndpoint(address)}>
             <span className="ext-mark"><Globe/></span>
             <span className="grow"><strong>{new URL(address).hostname}</strong><small>{address}</small></span>
-            <small>Read only</small><ChevronRight/>
+            <small>{accounts.some(a => a.endpoint === address) ? "Access saved" : "Public"}</small><ChevronRight/>
           </button>
-          <button className="subtle" aria-label={"Forget " + address} onClick={() => {
-            try { remember(address, false); setError(""); }
+          <button className="subtle" aria-label={"Forget " + address + " and remove saved access"} onClick={async () => {
+            try {
+              if (accounts.some(a => a.endpoint === address)) setAccounts(await bridge.mcpAccounts({ action: "remove", endpoint: address }));
+              remember(address, false); setError("");
+            }
             catch (err) { setError(message(err)); }
           }}>Forget</button>
         </div>)}
@@ -286,31 +302,103 @@ function Connectors({ bridge, attach }: Pick<Props, "bridge" | "attach">) {
       <button className="ext-title ext-add" onClick={() => setEndpoint("")}>
         <span className="ext-mark"><Plug/></span>
         <span className="grow"><strong>External MCP server</strong><small>Connect with a public HTTPS address.</small></span>
-        <small>Read only</small><ChevronRight/>
+        <ChevronRight/>
       </button>
     </div>}
-    <p className="ext-caption">Saved addresses stay on this device. A server receives a request only when you list or preview resources.</p>
+    <p className="ext-caption">Access is saved on this device for the exact server address. Forget removes the local credential. Chat asks before each tool call.</p>
+    {(local.length > 0 || missing.length > 0) && <>
+      <h2>Local MCP servers</h2>
+      {local.filter(s => matches(query, s.label)).map(server =>
+        <LocalAccess key={server.endpoint} server={server} bridge={bridge} update={setAccounts}
+          account={accounts.find(a => a.endpoint === server.endpoint)}/>)}
+      {missing.map(a => <div key={a.endpoint} className="actions">
+        <small className="grow">Unavailable package · {a.header}</small>
+        <button className="subtle" onClick={() => void bridge.mcpAccounts({ endpoint: a.endpoint, action: "remove" })
+          .then(setAccounts).catch(err => setError(message(err)))}>Remove access</button>
+      </div>)}
+    </>}
+  </div>;
+}
+
+function LocalAccess({ server, account, bridge, update }: {
+  server: LocalMcpServer; account: McpAccount | undefined; bridge: NullwrightBridge; update: (list: McpAccount[]) => void;
+}) {
+  const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { endpoint, label } = server;
+  async function change(form?: HTMLFormElement) {
+    const data = form && new FormData(form);
+    form?.reset();
+    setBusy(true); setError("");
+    try {
+      update(await bridge.mcpAccounts(data ? { endpoint, action: "save", method: "environment",
+        header: String(data.get("variable")).trim(), secret: String(data.get("key")).trim() } : { endpoint, action: "remove" }));
+      setEdit(false);
+    } catch (err) { setError(message(err)); }
+    finally { setBusy(false); }
+  }
+  return <div className="group">
+    <div className="row ext-entry">
+      <Package/><div className="grow"><strong>{label}</strong><p>{account ? "Saved access · " + account.header : "No credential saved"}</p></div>
+      {account && <button className="subtle" disabled={busy} onClick={() => void change()}>Remove access</button>}
+      <button className="secondary" disabled={busy} onClick={() => { setEdit(!edit); setError(""); }}>
+        {edit ? "Cancel" : account ? "Replace key" : "Add key"}
+      </button>
+    </div>
+    {edit && <form className="ext-editor" onSubmit={event => { event.preventDefault(); void change(event.currentTarget); }}>
+      <label>Environment variable<input autoFocus required name="variable" autoComplete="off" spellCheck={false}
+        placeholder="SERVICE_API_KEY" defaultValue={account?.header} maxLength={70}/></label>
+      <label>Credential<input name="key" type="password" required maxLength={16384} autoComplete="new-password"/></label>
+      <small>Only this installed executable gets the key when you approve startup. A new build needs its own key.</small>
+      <div className="actions"><span className="spacer"/><button className="primary" disabled={busy}>Save access</button></div>
+    </form>}
+    {error && <p role="alert">{error}</p>}
   </div>;
 }
 
 type ConnectorProps = Pick<Props, "bridge" | "attach"> & {
-  initial: string; remember: (address: string) => void; back: () => void;
+  initial: string; remembered: boolean; remember: (address: string) => void; back: () => void;
+  accounts: McpAccount[]; setAccounts: (list: McpAccount[]) => void;
 };
 
-function ConnectorDetail({ bridge, attach, initial, remember, back }: ConnectorProps) {
+function ConnectorDetail({ bridge, attach, initial, remembered, accounts, setAccounts, remember, back }: ConnectorProps) {
   const [endpoint, setEndpoint] = useState(initial);
   const [save, setSave] = useState(false);
-  const [saved, setSaved] = useState(!!initial);
+  const [saved, setSaved] = useState(remembered);
   const [rows, setRows] = useState<Resource[]>();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<{ uri?: string }>();
+  const [busy, setBusy] = useState<{ uri?: string; auth?: boolean }>();
+  const [method, setMethod] = useState<Exclude<McpAccount["method"], "environment"> | "">("");
+  const [header, setHeader] = useState("X-API-Key");
+  const [client, setClient] = useState("");
+  const keyInput = useRef<HTMLInputElement>(null);
+  const address = addressForDisplay(endpoint.trim());
+  const account = accounts.find(a => a.endpoint === address);
   const [preview, setPreview] = useState<{ resource: Resource; text: string }>();
   const [last, setLast] = useState("");
   const panel = useRef<HTMLDivElement>(null);
   const filtered = rows?.filter(r => (!type || r.mimeType === type) && matches(query, r.name, r.uri, r.description, r.mimeType));
   const types = [...new Set(rows?.map(r => r.mimeType).filter(Boolean))].sort();
+
+  async function access(remove = false) {
+    if (busy) return;
+    if (!address) { setError("Enter a public HTTPS server address first."); return; }
+    const secret = keyInput.current?.value.trim() ?? "";
+    if (keyInput.current) keyInput.current.value = "";
+    const change: McpAccountChange = remove ? { endpoint: address, action: "remove" }
+      : method === "oauth" ? { endpoint: address, action: "signIn", ...(client.trim() && { clientId: client.trim() }) }
+      : method === "header" ? { endpoint: address, action: "save", method, header: header.trim(), secret }
+      : { endpoint: address, action: "save", method: "bearer", secret };
+    setError(""); setBusy({ auth: true });
+    try {
+      setAccounts(await bridge.mcpAccounts(change));
+      setMethod(""); setClient(""); setEndpoint(address); setRows(undefined);
+    } catch (err) { setError(message(err)); }
+    finally { setBusy(undefined); }
+  }
 
   async function connect() {
     if (busy) return;
@@ -339,35 +427,73 @@ function ConnectorDetail({ bridge, attach, initial, remember, back }: ConnectorP
   }
 
   function goBack() {
+    if (busy?.auth) return;
     if (preview) setPreview(undefined);
     else back();
   }
   return <div className="extensionSettings" ref={panel} onKeyDown={e => {
     if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); goBack(); }
   }}>
-    <button className="subtle ext-back" onClick={back} autoFocus={!!initial}><ArrowLeft/>Connectors</button>
+    <button className="subtle ext-back" onClick={back} disabled={busy?.auth} autoFocus={!!initial}><ArrowLeft/>Connectors</button>
     <header className="ext-identity">
       <span className="ext-mark"><Globe/></span>
       <div className="grow">
         <h1>{rows || initial ? new URL(endpoint).hostname : "Add connector"}</h1>
         <p>External MCP server{(rows || initial) && " · " + endpoint}</p>
       </div>
-      <small className="ext-permission"><ShieldCheck/>Read only</small>
+      <small className="ext-permission"><ShieldCheck/>Approval required for tools</small>
     </header>
     {preview ? <ResourcePreview {...preview} attach={attach} back={goBack}/> : <>
-      <form className="group ext-editor" onSubmit={e => { e.preventDefault(); void connect(); }}>
+      <form className="group ext-editor" onSubmit={e => { e.preventDefault(); if (method) void access(); else void connect(); }}>
         {!rows && !initial && <label>Streamable HTTP server
           <input type="url" value={endpoint} disabled={!!busy} autoComplete="off" spellCheck={false} required autoFocus
-            maxLength={1024} placeholder="https://example.org/mcp" onChange={e => { setEndpoint(e.target.value); setError(""); }}/>
-          Use a public HTTPS address without keys or sign-in.
+            maxLength={1024} placeholder="https://example.org/mcp" onChange={e => {
+              setEndpoint(e.target.value); setError(""); setClient("");
+              if (keyInput.current) keyInput.current.value = "";
+            }}/>
+          Keep keys and tokens out of the URL.
         </label>}
+        {!rows && <>
+          {account && <div className="actions">
+            <small role="status" className="grow">Saved access · {account.method === "oauth" ? "Browser sign-in" : account.header ?? "Bearer token"}</small>
+            <button type="button" className="subtle" disabled={!!busy} onClick={() => void access(true)}>Remove access</button>
+          </div>}
+          <label>Authentication
+            <select value={method} disabled={!!busy} onChange={e => { setMethod(e.target.value as typeof method); setError(""); }}>
+              <option value="">{account ? "Use saved access" : "None"}</option>
+              <option value="oauth">Sign in with browser</option>
+              <option value="bearer">Bearer token</option>
+              <option value="header">API key header</option>
+            </select>
+          </label>
+          {method === "oauth" && <label>Public client ID (optional)
+            <input value={client} disabled={!!busy} onChange={e => setClient(e.target.value)} autoComplete="off"
+              spellCheck={false} maxLength={1024} placeholder="Register automatically"/>
+          </label>}
+          {method === "header" && <label>Header name
+            <input value={header} required disabled={!!busy} autoComplete="off" spellCheck={false} maxLength={64}
+              onChange={e => setHeader(e.target.value)}/>
+          </label>}
+          {(method === "bearer" || method === "header") && <label>{method === "bearer" ? "Access token" : "API key"}
+            <input key={method} ref={keyInput} type="password" required disabled={!!busy} maxLength={16384}
+              autoComplete="new-password" spellCheck={false} placeholder={method === "bearer" ? "Token without the Bearer prefix" : "API key"}/>
+          </label>}
+          {method && <small>Martyn encrypts credentials on this device. Only this server address can use them. Saving access also remembers the address.</small>}
+        </>}
         <div className="ext-access">
           <h2>Permissions</h2>
-          <p><Check/>List resources and preview selected text</p>
-          <p><X/>No tool calls, writes or access to your chats</p>
+          <p><Check/>List and preview resources here</p>
+          <p><Check/>Approve individual tool calls in chat</p>
         </div>
-        <div className="actions">
-          {saved ? <small>Saved on this device</small> : !rows && <label className="ext-check">
+        {method ? <div className="actions">
+          <span className="spacer"/>
+          {busy?.auth && method === "oauth" && address && <button type="button" className="subtle"
+            onClick={() => void bridge.mcpAccounts({ action: "cancel", endpoint: address }).catch(err => setError(message(err)))}>Cancel sign-in</button>}
+          <button className="primary" disabled={!!busy || !endpoint.trim()}>
+            {busy?.auth && <Loader2 className="spin"/>}{method === "oauth" ? "Sign in" : "Save access"}
+          </button>
+        </div> : <div className="actions">
+          {saved || account ? <small>Saved on this device</small> : !rows && <label className="ext-check">
             <input type="checkbox" checked={save} disabled={!!busy} onChange={e => setSave(e.target.checked)}/>
             Remember address
           </label>}
@@ -379,7 +505,7 @@ function ConnectorDetail({ bridge, attach, initial, remember, back }: ConnectorP
           <button className={rows ? "secondary" : "primary"} disabled={!!busy || !endpoint.trim()}>
             {busy && !busy.uri ? <Loader2 className="spin"/> : rows && <RefreshCw/>}{rows ? "Refresh" : "List resources"}
           </button>
-        </div>
+        </div>}
       </form>
       {error && <p role="alert">{error}</p>}
       {filtered && rows && <>

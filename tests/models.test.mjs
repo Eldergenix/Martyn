@@ -21,6 +21,7 @@ const bundle = await build({
       builder.onResolve({ filter: /^node:child_process$/ }, () => ({ path: "mock", namespace: "offline" }));
       builder.onLoad({ filter: /.*/, namespace: "offline" }, () => ({ contents: `
         export const requests = [];
+        export function spawn() { throw new Error("Model discovery must not launch a local worker"); }
         export function execFile(provider, args, options, callback) {
           return { stdin: { on() { return this }, end(input) {
             requests.push({ provider, args, input });
@@ -167,6 +168,9 @@ test("current subscription families and free gateway visibility follow the live 
   for (const id of ["gpt-6.1-terra", "openai/gpt-6.1-sol:free", "gpt-6.2-astra", "GPT 6.1 Terra", "GPT-6.1 Sol"]) {
     assert.equal(currentModel(row("openrouter", id)), false, id);
     assert.equal(currentModel({ ...row("custom", "proxy"), aliases: [id] }), false, id);
+    assert.equal(currentModel(row("openrouter", id), true), true, id);
+    assert.equal(currentModel(row("codex", id), true), true, id);
+    assert.equal(currentModel({ ...row("custom", "proxy"), aliases: [id] }, true), true, id);
   }
   assert.equal(currentModel({ ...row("codex", "default"), modelId: "gpt-6.1", label: "GPT-6.1 Sol" }), false);
   const free = { ...row("openrouter","organization/chat:free"), source:"router", features:["Free"] };

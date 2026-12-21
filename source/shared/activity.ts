@@ -1,14 +1,18 @@
 // A reply's work, step by step: what the model thought and said between tool calls, each call with its target
 // and result, its goal and its sub-agents. Streamed to the chat while the reply runs and kept with the turn after.
 
-export type ActivityKind = "read" | "edit" | "write" | "run" | "search" | "web" | "fetch" | "desktop" | "tool";
+export type ActivityKind = "read" | "edit" | "write" | "run" | "search" | "web" | "fetch" | "desktop" | "tool" | "skill" | "mcp" | "task" | "question" | "approval";
 export type ActivityStatus = "running" | "done" | "failed";
 export type ActivitySource = { title: string; url: string };
 export type ActivityDiff = { path: string; added: number; removed: number; lines: string[] };
 
 export type ActivityItem = {
   id: string;
-  type: "thinking" | "text" | "tool" | "agent" | "goal";
+  type: "thinking" | "text" | "tool" | "agent" | "goal" | "tasks" | "decision";
+  tasks?: import("./agentRun.js").AgentTask[];
+  /** A one-shot live control. The history retains its disposition only. */
+  request?: import("./interaction.js").Interaction | undefined;
+  outcome?: "approved" | "denied" | "answered" | "skipped" | "stopped";
   /** The sub-agent this step belongs to. */
   parent?: string;
   status?: ActivityStatus;
@@ -56,9 +60,14 @@ export const unmetGoal = "The reply ended before this goal was met.";
 
 /** Applies one event, returning a new list. Events for unknown items are ignored. */
 export function applyActivity(items: readonly ActivityItem[], event: ActivityEvent): ActivityItem[] {
-  if (event.op === "add") return items.length >= activityLimits.items ? [...items] : [...items, event.item];
+  if (event.op === "add") {
+    // Even a very long run must still be able to ask before it acts.
+    if (items.length >= activityLimits.items && !event.item.request) return [...items];
+    return [...items, event.item];
+  }
   const at = items.findIndex(item => item.id === event.id);
   if (at < 0) return [...items];
+  if (at >= activityLimits.items && event.op === "update" && !event.patch.request) return items.slice(0, at);
   const next = [...items];
   const item = next[at]!;
   next[at] = event.op === "append"
@@ -75,6 +84,7 @@ export function settleActivity(items: readonly ActivityItem[], failed = false, n
   return items.slice(0, activityLimits.items).map(item => ({
     ...item,
     ...(item.status === "running" && { status: failed || item.type === "goal" ? "failed" : "done", endedAt: item.endedAt ?? now }),
+    ...(item.request && { request: undefined, status: "failed" as const, outcome: "stopped" as const }),
     ...(item.status === "running" && item.type === "goal" && !item.output && { output: unmetGoal }),
     ...(item.diff && { diff: { ...item.diff, lines: clipDiffLines(item.diff.lines) } }),
     ...(item.text && { text: clip(item.text, activityLimits.text) }),

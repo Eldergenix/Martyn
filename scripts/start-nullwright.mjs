@@ -1,7 +1,7 @@
 import { buildDictation } from "./build-nullwright-dictation.mjs";
 import { spawn } from "node:child_process";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { build as buildRenderer } from "vite";
@@ -13,6 +13,13 @@ const research = process.argv.includes("--research");
 // Release builds (--research) include every integration. They only skip .env.local
 // developer keys, start from an empty folder and can target the other Mac architecture.
 const define = {};
+// A machine-specific install can explicitly bind an approved local runtime.
+// Standard builds never search outside this checkout for executable helpers.
+const localBuild = process.env.MARTYN_LOCAL_BUILD;
+if (localBuild) {
+  if (!isAbsolute(localBuild) || basename(localBuild) !== ".build") throw new Error("Expected an absolute local .build path.");
+  define.__MARTYN_LOCAL_BUILD__ = JSON.stringify(localBuild);
+}
 const app = join(root, research ? ".build/martyn" : ".build/nullwright");
 if (research) {
   // Never reuse files from the development tree, including local helpers and credentials.
@@ -25,7 +32,7 @@ const dist = join(app, "dist");
 await mkdir(dist, { recursive: true });
 await cp(join(root, "src/app/assets/nullwright"), join(dist, "icons"), { recursive: true });
 await mkdir(join(dist, "training"), { recursive: true });
-for (const worker of ["glimmer.py", "speed.py", "worker.py", "gguf_worker.py", "gguf_llama.py", "glimmer_layers.py", "glimmer_pte.py"])
+for (const worker of ["glimmer.py", "speed.py", "worker.py", "gguf_worker.py", "gguf_llama.py", "glimmer_layers.py", "glimmer_pte.py", "glimmer_chat.py"])
   await cp(join(root, "training", worker), join(dist, "training", worker));
 // The standalone benchmark and desktop use identical prompts, sandbox checks
 // and generation settings. The shipped copy has no runtime compiler dependency.

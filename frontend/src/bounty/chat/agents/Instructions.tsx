@@ -42,7 +42,7 @@ export function Instructions({ bridge, scope, catalog, busy, install, selected, 
         </div>)}
       </details>
       <p>Ask in chat to use a skill, CLI tool or MCP server by name or URL. Review the source before installing.
-        Skills share text and references with the model. They never start scripts, hooks or servers.</p>
+        Approve each skill script separately to run it offline in Docker. Manage MCP sign-in in Settings → Connectors.</p>
     </div>
     <div key={group + query} className="avResults">
       {group === "plugins" ? packages.slice(0, limit).map((row, i) =>
@@ -68,7 +68,8 @@ export function Instructions({ bridge, scope, catalog, busy, install, selected, 
                 {enabled ? "Selected" : "Add"}
               </Button>
             </div>
-            <p>{item.kind} · {item.source} {item.revision.slice(0, 8)}{item.references.length > 0 && " · " + item.references.length + " references"}</p>
+            <p>{item.kind} · {item.source} {item.revision.slice(0, 8)}{item.references.length > 0 && " · " + item.references.length + " references"}
+              {!!item.scripts?.length && " · " + item.scripts.length + (item.scripts.length === 1 ? " script" : " scripts")}</p>
             <p dir="auto">{item.description}</p>
             {open && <Preview bridge={bridge} scope={scope} item={item}/>}
           </section>;

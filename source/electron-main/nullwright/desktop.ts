@@ -11,6 +11,7 @@ import { clouds, managedGlimmer, type ChatLine } from "../../shared/nullwright.j
 import { openLocalGlimmer } from "./agentGlimmer.js";
 import { activatedKinds } from "./glimmerActivation.js";
 import { createPanelWindows } from "./panelWindows.js";
+import { hostedChat, cloudBilling, updateCloudProfile, cloudAccount, cloudPair, linkCloud, openCloudWorkspace, signOutCloud } from "./cloudWorkspace.js";
 import { createViewer, exportArtifact } from "./viewer.js";
 import { importVault } from "./vault.js";
 import { LocalLearning } from "./learning.js";
@@ -18,7 +19,10 @@ import { GlimmerTuning } from "./glimmerTuning.js";
 import type { LearningAction, LearningTask } from "../../shared/learning.js";
 import { pullRequest, pullRequestURL, pullChanges } from "./pullRequest.js";
 import { listResources, readResource } from "./extensions.js";
+import { approveInChat, Interactions } from "./interaction.js";
+import { McpCredentials } from "./mcpCredentials.js";
 import { extensionTools } from "./extensionTools.js";
+import { ExtensionStore } from "./extensionPackages.js";
 import { literature } from "./literature.js";
 import { renderChart } from "./ChartCard.js";
 import { createDictation } from "./dictation.js";
@@ -33,9 +37,11 @@ import { localSystem } from "./localModels.js";
 import { providerLogin } from "./login.js";
 import { AgentService } from "./agentService.js";
 import { AgentRuntime } from "./agentRuntime.js";
-import type { AgentAction, AgentOptions } from "../../shared/agentRun.js";
+import type { NightAction } from "../../shared/agentNight.js";
+import type { AgentAction, AgentOptions, ReviewEvent } from "../../shared/agentRun.js";
 import type { LibrarySource } from "../../shared/agentLibrary.js";
 import { Providers } from "./providers.js";
+import type { ProjectRun } from "./projectTools.js";
 import { combine, serialized } from "./agentTools.js";
 import { desktopExecutable, desktopTools } from "./desktopControl.js";
 import { ApprovalGrants, gatedConfirm } from "./approvals.js";
@@ -70,9 +76,13 @@ export function startNullwright(dist: string) {
   const dictation = createDictation(dist);
   const rendererURL = pathToFileURL(html).href;
   let win: BrowserWindow | undefined;
+  let projectPage = new AbortController();
+  let reviewSessions: AgentRuntime["reviews"] | undefined;
   let panels: ReturnType<typeof createPanelWindows> | undefined;
   const viewer = createViewer(() => win, id => panels?.get(id));
   let login: ReturnType<typeof providerLogin>;
+  const interactions = new Interactions();
+  let mcp: McpCredentials;
   function open() {
     if (win) { win.restore(); win.focus(); return; }
     win = new BrowserWindow({
@@ -90,6 +100,14 @@ export function startNullwright(dist: string) {
       },
     });
     const page = win.webContents;
+    const interruptReviews = () => {
+      projectPage.abort();
+      projectPage = new AbortController();
+      reviewSessions?.interrupt();
+    };
+    page.on("render-process-gone", interruptReviews);
+    page.on("did-start-loading", interruptReviews);
+    win.on("closed", interruptReviews);
     // Microphone capture belongs to the local composer. Remote views use a
     // separate session with all device permissions denied.
     page.session.setPermissionCheckHandler((contents, permission, _origin, details) =>
@@ -102,11 +120,11 @@ export function startNullwright(dist: string) {
         (permission === "media" && dictation.available && "mediaTypes" in details &&
          details.mediaTypes?.length === 1 && details.mediaTypes[0] === "audio")));
     });
-    page.on("render-process-gone", () => { login.cancel(); dictation.cancel(); });
-    page.on("did-start-loading", () => { login.cancel(); dictation.cancel(); });
+    page.on("render-process-gone", () => { login.cancel(); mcp.cancel(); interactions.cancel(); dictation.cancel(); });
+    page.on("did-start-loading", () => { login.cancel(); mcp.cancel(); interactions.cancel(); dictation.cancel(); });
     panels = createPanelWindows(win, rendererURL, viewer.transfer);
     win.webContents.on("will-navigate", event => event.preventDefault());
-    win.on("closed", () => { login.cancel(); dictation.cancel(); win = undefined; });
+    win.on("closed", () => { login.cancel(); mcp.cancel(); interactions.cancel(); dictation.cancel(); win = undefined; });
     void win.loadFile(html);
   }
   void app.whenReady().then(() => {
@@ -123,6 +141,14 @@ export function startNullwright(dist: string) {
         return action(...args as T);
       });
     }
+    handle("openCloudWorkspace", openCloudWorkspace);
+    handle("cloudAccount", cloudAccount);
+    handle("hostedChat", hostedChat);
+    handle("cloudBilling", cloudBilling);
+    handle("updateCloudProfile", updateCloudProfile);
+    handle("linkCloud", linkCloud);
+    handle("cloudPair", cloudPair);
+    handle("signOutCloud", signOutCloud);
     const installer = installerFor(process.platform, process.arch, !!process.env.APPIMAGE);
     const updates = app.isPackaged && installer ? desktopUpdates({
       current: app.getVersion(), name: installer, downloads: app.getPath("downloads"),
@@ -155,6 +181,8 @@ export function startNullwright(dist: string) {
         ? "\n\nAlways allow skips this question for “" + approval.scope.title + "” in every chat, for every model. " +
           "You can revoke it in Settings → Permissions."
         : "";
+      const inline = approveInChat(approval, always);
+      if (inline) return inline;
       const buttons = ["Don't allow", ...offerAlways ? ["Always allow"] : [], ...approval.session ? [approval.session.label] : [], approval.label];
       const result = await dialog.showMessageBox(owner, {
         type: "warning", message: approval.message, detail: approval.detail + always,
@@ -164,6 +192,10 @@ export function startNullwright(dist: string) {
       const chosen = buttons[result.response];
       return chosen === "Always allow" ? "always" : approval.session && chosen === approval.session.label ? "session" : result.response > 0 ? "once" : "deny";
     }));
+    mcp = new McpCredentials(app.getPath("userData"), safeStorage, url => shell.openExternal(url), confirmAgent);
+    handle("answerInteraction", interactions.answer.bind(interactions));
+    handle("mcpAccounts", mcp.accounts.bind(mcp));
+    handle("localMcpServers", () => new ExtensionStore(app.getPath("userData")).localServers());
     handle("approvalGrants", () => grants.list());
     handle("revokeApproval", (id?: string) => grants.revoke(typeof id === "string" ? id : undefined));
     handle("sandboxKeys", sandboxKeySettings(app.getPath("userData"), safeStorage));
@@ -391,7 +423,7 @@ export function startNullwright(dist: string) {
         await artexAgentTools(artex),
       ]), {
         async extensions(scope, signal) {
-          return extensionTools(app.getPath("userData"), await agents.library(scope), confirmAgent, signal);
+          return extensionTools(app.getPath("userData"), await agents.library(scope), confirmAgent, signal, mcp);
         },
         // Files and a shell in the chat's own folder.
         async localTools(scope, agent, tainted, sandboxes, mode, taint) {
@@ -524,10 +556,22 @@ export function startNullwright(dist: string) {
       return shell.openExternal("https://endpoints.huggingface.co/new?repository=" + encodeURIComponent(id));
     });
     const agents = new AgentRuntime(app.getPath("userData"), folders.path, confirmAgent, request => store.agentModel(request),
-      app.isPackaged ? undefined : join(dist, "..", "..", "agent-assets"));
+      app.isPackaged ? undefined : join(dist, "..", "..", "agent-assets"), mcp);
     const night = new AgentService(app.getPath("userData"), folders, () => store.nightModels());
-    handle("agentNight", night.state.bind(night));
+    const requireAgents = () => {
+      if (store.chatSettings.get().privateMode) throw new Error("Turn off Private mode before starting an agent.");
+    };
+    handle("agentNight", (scope: string, thread: string, action?: NightAction) => {
+      if (action && !["cancel", "remove", "disable"].includes(action.type)) requireAgents();
+      return night.state(scope, thread, action);
+    });
+    reviewSessions = agents.reviews;
+    handle("agentReview", (id: string, event: ReviewEvent) => {
+      if (store.chatSettings.get().privateMode && event?.type === "start") return false;
+      return agents.reviews.record(id, event);
+    });
     handle("agentState", async (scope: string, thread: string, action?: AgentAction) => {
+      if (action) requireAgents();
       const active = night.active(thread);
       if (active && action) throw new Error("Wait for the background job or cancel it in Overnight.");
       const state = await agents.state(scope, thread, action);
@@ -535,16 +579,17 @@ export function startNullwright(dist: string) {
       if (run) run.status = "running";
       return state;
     });
-    handle("agentForget", async (thread: string, stage?: "schedule") => {
+    handle("agentForget", async (thread: string | string[], stage?: "schedule") => {
       night.forget(thread, stage === "schedule");
-      if (stage !== "schedule") await agents.forget(thread);
+      if (stage !== "schedule" && typeof thread === "string") await agents.forget(thread);
     });
     handle("agentLibrary", async (scope: string, source?: LibrarySource, plugin?: string) => {
+      if (source) requireAgents();
       const library = await agents.library(scope);
       return source ? library.install(source, plugin) : library.list();
     });
     handle("agentRead", async (scope: string, id: string, reference?: string) => (await agents.library(scope)).read(id, reference));
-    app.on("before-quit", () => { agents.shutdown(); hubModels.cancelSearch(); hubModels.cancel(); store.stopAll(); store.localModels.stopStarted(); });
+    app.on("before-quit", () => { hubModels.cancelSearch(); hubModels.cancel(); mcp.cancel(); interactions.cancel(); agents.shutdown(); store.stopAll(); store.localModels.stopStarted(); });
     handle("dictationLanguages", dictation.languages);
     handle("transcribeAudio", dictation.transcribe);
     handle("cancelDictation", dictation.cancel);
@@ -600,8 +645,8 @@ export function startNullwright(dist: string) {
       throw new Error("No supported terminal was found.");
     });
     handle("openPullRequest", (url: string) => shell.openExternal(pullRequestURL(url).url));
-    handle("listResources", listResources);
-    handle("readResource", readResource);
+    handle("listResources", (endpoint: string) => listResources(endpoint, mcp));
+    handle("readResource", (endpoint: string, uri: string) => readResource(endpoint, uri, mcp));
     handle("viewer", viewer.dispatch);
     handle("panelWindow", (id: string, action: "focus" | "release") => panels?.control(id, action));
     handle("exportArtifact", (title: string, content: string, format: string) => exportArtifact(win, title, content, format));
@@ -615,9 +660,22 @@ export function startNullwright(dist: string) {
     login = providerLogin(store, url => shell.openExternal(url),
       code => win?.webContents.send("nullwright:deviceCode", code));
     handle("signIn", login.signIn);
+    handle("reopenClaude", login.reopenClaude);
+    handle("projectNotification", (coordinator: boolean, attention: boolean) => {
+      if (typeof coordinator !== "boolean" || typeof attention !== "boolean" || !win ||
+          win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
+      // Keep project names, prompts and answers off the lock screen.
+      const note = new Notification({
+        title: coordinator ? "Martyn · Project coordinator" : "Martyn · Project thread",
+        body: attention ? "A conversation needs your attention." : "A reply is ready.",
+      });
+      note.on("click", () => { if (win && !win.isDestroyed()) { win.restore(); win.show(); win.focus(); } });
+      note.show();
+    });
     handle("cancelSignIn", login.cancel);
     app.on("before-quit", () => login.cancel());
-    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), store.refresh("local"), ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id)), store.refresh(managedGlimmer)]));
+    handle("connections", () => Promise.all([store.refresh("claude"), store.refresh("codex"), store.refresh("local"),
+      ...[...store.customAccounts(), ...clouds].map(id => store.refresh(id)), store.refresh(managedGlimmer)]));
     handle("refresh", store.refresh.bind(store));
     handle("startLocalModel", store.startLocalModel.bind(store));
     handle("testLocalModel", store.testLocalModel.bind(store));
@@ -640,22 +698,55 @@ export function startNullwright(dist: string) {
     });
     handle("configure", store.configure.bind(store));
     handle("disconnect", store.disconnect.bind(store));
-    handle("chat", async (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean, meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string, activity?: boolean, recall?: boolean, options?: AgentOptions) => {
+    // The workspace owns project history. Correlate concurrent calls independently and
+    // discard late results from cancelled requests or a previous page.
+    const projectCalls = new Map<string, (value?: unknown) => void>();
+    handle("projectResult", (token: string, value: unknown) => projectCalls.get(token)?.(value));
+    handle("chat", async (id: string, model: string, messages: ChatLine[], notes: string, effort?: string, preview?: boolean,
+      meter?: boolean, mode?: "journal", scope?: string, permission?: Mode, thread?: string, activity?: boolean,
+      recall?: boolean, options?: AgentOptions, cleanSlate?: boolean,
+      channel?: Pick<ProjectRun, "context" | "coordinator" | "hasFiles" | "autoMemory"> & { steps: boolean }) => {
       const owner = win;
+      const page = projectPage.signal;
       const emit = (name: string, value: unknown) => {
-        if (owner && owner === win && !owner.isDestroyed() && owner.webContents.getURL() === rendererURL)
-          owner.webContents.send("nullwright:" + name, id, value);
+        if (page.aborted || !owner || owner !== win || owner.isDestroyed() || owner.webContents.getURL() !== rendererURL) return false;
+        owner.webContents.send("nullwright:" + name, id, value);
+        return true;
       };
+      const project: ProjectRun | undefined = channel && !cleanSlate ? {
+        context: channel.context, coordinator: channel.coordinator, hasFiles: channel.hasFiles !== false,
+        autoMemory: channel.autoMemory === true,
+        call: (name, args, signal) => new Promise<string>((resolve, reject) => {
+          const token = randomUUID();
+          const lifetime = AbortSignal.any([signal, page]);
+          const cancel = () => complete();
+          const complete = (value?: unknown) => {
+            projectCalls.delete(token);
+            lifetime.removeEventListener("abort", cancel);
+            if (typeof value === "string") resolve(value);
+            else reject(new Error("Project operation interrupted."));
+          };
+          if (lifetime.aborted) return cancel();
+          projectCalls.set(token, complete);
+          lifetime.addEventListener("abort", cancel, { once: true });
+          try { if (!emit("projectTool", { token, name, args })) cancel(); }
+          catch { cancel(); }
+        }),
+      } : undefined;
+      if (project && !activity && channel?.steps === true) project.activity = (...event) => emit("projectActivity", event);
+      if (cleanSlate && options) throw new Error("Agent runs need project memory.");
       let sources: string[] | undefined;
-      const answer = await store.chat(id, model, messages, notes, effort,
+      const run = () => store.chat(id, model, messages, notes, effort,
         preview === true ? delta => emit("replyText", delta) : undefined,
         meter === true ? entry => emit("replyCost", entry) : undefined, mode, scope, permission, thread,
         activity === true ? event => emit("replyActivity", event) : undefined,
-        recall === true ? { memory, used: labels => { sources = labels; } } : undefined,
-        options && { runtime: agents, options });
+        recall === true && !options ? { memory, used: labels => { sources = labels; } } : undefined,
+        options && { runtime: agents, options }, cleanSlate === true ? undefined : agents, project);
+      const answer = activity === true && thread && scope && !mode
+        ? await interactions.run(id, event => emit("replyActivity", event), run) : await run();
       return sources ? { answer, sources } : answer;
     });
-    handle("stop", store.stop.bind(store));
+    handle("stop", (id: string) => { if (typeof id === "string") { interactions.cancel(id); store.stop(id); } });
     handle("toolProgress", (requestId: string, model: string) => store.checkpoints.count(requestId, model));
     handle("proofread", store.proofread.bind(store));
     handle("export", async (filename: string, content: string) => {

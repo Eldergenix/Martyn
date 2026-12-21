@@ -1,3 +1,4 @@
+import { useInteraction } from "./replyActivity";
 import { CheckCircle2, CircleAlert, Cloud, CodeXml, GitFork, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, LoaderCircle, Pin, XCircle } from "lucide-react";
 import { clouds, names, type PullRequest } from "../../../../source/shared/nullwright";
 import type { Thread } from "./history";
@@ -23,6 +24,11 @@ export function PullMark({ pr }: { pr: PullRequest }) {
 
 export function ThreadMark({ thread }: { thread: Thread }) {
   const last = thread.turns.at(-1);
+  const request = useInteraction(last?.status === "pending" ? last.id : "");
+  if (request) {
+    const label = request.kind === "question" ? "Awaiting your input" : "Needs permission";
+    return <ThreadTip label={label}><span className="threadSignal" data-state="review" role="img" aria-label={label}/></ThreadTip>;
+  }
   const { pr, archived, unread } = thread;
   const state = archived ? "idle" : last?.status === "pending" ? "running" :
     last?.status === "failed" ? "error" : last?.status === "review" ? "review" : unread ? "ready" : "idle";

@@ -309,9 +309,16 @@ export async function openPackageBox(manager: "npm" | "pypi", network: boolean, 
       async execute(command: string[], input: string) {
         return result(await run("docker", box.exec(...command), { signal, input, timeout: 120000 }));
       },
-      startServer(command: string[]) {
+      startServer(command: string[], credential?: { header: string; secret: string }) {
         signal.throwIfAborted();
-        return spawn("docker", box.exec(...command), { env, windowsHide: true });
+        // Pass the approved key over stdin, never Docker arguments, container
+        // configuration or the host environment. The remaining stream is MCP.
+        const launch = credential ? ["/bin/sh", "-c",
+          'IFS= read -r value || exit 1; export "$1=$value"; unset value; shift; exec "$@"',
+          "martyn", credential.header, ...command] : command;
+        const child = spawn("docker", box.exec(...launch), { env, windowsHide: true });
+        if (credential) child.stdin.write(credential.secret + "\n");
+        return child;
       },
     };
   } catch (error) { await box.close(); throw error; }
@@ -547,7 +554,11 @@ export async function openIsolatedSandbox(root: string, signal: AbortSignal, ope
             const code = text(record(input).code);
             output = await ordered(turn => repl.run(code, turn), call);
           } else return "Tool unavailable.";
-          return untrusted("the offline sandbox", name, typeof output === "string" ? output : JSON.stringify(output));
+          // Glimmer's chat template inserts spaces in raw media and control tags.
+          // JSON escapes preserve their exact source bytes through that pass.
+          const result = typeof output === "string" ? output :
+            JSON.stringify(output).replace(/<(?=\||image>|video>)/g, "\\u003c");
+          return untrusted("the offline sandbox", name, result);
         } catch (error) {
           return untrusted("the offline sandbox", name, error instanceof Error ? error.message : "Sandbox failed.");
         }

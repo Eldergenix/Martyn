@@ -49,7 +49,20 @@ export function describeCall(name: string, raw: unknown): Pick<ActivityItem, "ki
     case "glob": return { ...base, kind: "search", title: "Found files", target: text(args.pattern) };
     case "grep": return { ...base, kind: "search", title: "Searched", target: text(args.pattern) };
     case "bash": return { ...base, kind: "run", title: "Ran", target: text(args.command) };
-    case "web_search": return { ...base, kind: "web", title: "Searched the web", target: text(args.query) || text(args.q) };
+    case "use_skill": case "skill_reference": case "skill_run":
+      return { ...base, kind: "skill", title: name === "skill_reference" ? "Read skill" : "Ran skill",
+        target: "/" + (text(args.skill) || text(args.source).split("/").filter(Boolean).at(-1) || text(args.name) || text(args.reference) || "skill") };
+    case "run_skill_script": return { ...base, kind: "skill", title: "Ran skill script", target: text(args.script) };
+    case "run_tool": return { ...base, kind: "run", title: args.install_only ? "Installed" : "Ran",
+      target: [text(args.executable) || text(args.source), ...(Array.isArray(args.args) ? args.args.map(text) : [])].join(" ") };
+    case "use_mcp": return { ...base, kind: "mcp", title: args.install_only ? "Installed MCP server" :
+      args.arguments ? "Called" : args.tool ? "Inspected" : "Connected to", target: [text(args.tool), text(args.source)].filter(Boolean).join(" · ") };
+    case "ask_user_question": return { kind: "question", title: "Asked a question", target: "" };
+    case "TaskCreate": case "TaskUpdate": case "TaskGet": case "TaskList":
+      return { ...base, kind: "task", title: name === "TaskCreate" ? "Created task" :
+        name === "TaskUpdate" ? args.status === "completed" ? "Completed task" : args.status === "in_progress" ? "Started task" : "Updated task" :
+        name === "TaskList" ? "Listed tasks" : "Read task", target: text(args.subject) || (args.id ? "#" + text(args.id) : "") };
+    case "find_papers": case "web_search": return { ...base, kind: "web", title: "Searched the web", target: text(args.query) || text(args.q) };
     case "web_read": return { ...base, kind: "fetch", title: "Read", target: text(args.url) };
   }
   if (name.startsWith("desktop_")) return { ...base, kind: "desktop", title: words(name),
@@ -59,7 +72,12 @@ export function describeCall(name: string, raw: unknown): Pick<ActivityItem, "ki
   return { ...base, kind: "tool", title: words(name), target: text(first) };
 }
 
-const normal = (url: string) => { try { return new URL(url).href; } catch { return undefined; } };
+function normal(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (url.length <= 2048 && !parsed.username && !parsed.password && /^https?:$/.test(parsed.protocol)) return parsed.href;
+  } catch { /* Ignore malformed links in outside data. */ }
+}
 
 /** Web pages named in a search result, at most a dozen, each once. */
 export function sourcesIn(output: string): ActivitySource[] {
@@ -75,6 +93,13 @@ export function sourcesIn(output: string): ActivitySource[] {
     Object.values(entry).forEach(child => { if (child && typeof child === "object") visit(child); });
   };
   visit(parsed);
+  // Exa separates results into titled sections. Ignore links quoted in a page excerpt.
+  for (const match of output.matchAll(/^Title: ([^\n]*)\r?\nURL: (https?:\/\/\S+)/gm)) {
+    if (found.size >= activityLimits.sources) break;
+    const url = normal(match[2]!);
+    if (url) found.set(url, { url, title: clip(match[1]!.trim() || new URL(url).hostname, 250) });
+  }
+  if (found.size) return [...found.values()];
   for (const match of output.matchAll(/https?:\/\/[^\s"'<>)\]]+/g)) {
     if (found.size >= activityLimits.sources) break;
     // A sentence's closing punctuation isn't part of its link.
@@ -93,7 +118,12 @@ const commandStatus = /\[(exit code (-?\d+)|ended by [^\]]+|the command [^\]]+|c
 
 /** Whether a call's output says it did not do its work. */
 export function callFailed(name: string, output: string) {
-  if (failure.test(output)) return true;
+  if (name.startsWith("Task") && /^(Unknown task|This run already has|Invalid subject|A task cannot|Complete the blocking|Expected text)/.test(output)) return true;
+  if (failure.test(output) || /^(?:The MCP tool reported an error|Invalid questions|The user dismissed|The call was refused|User declined|MCP call outcome uncertain)/i.test(output)) return true;
+  if (name === "run_tool" || name === "run_skill_script") {
+    try { const result = record(JSON.parse(output)); return typeof result.exitCode === "number" && result.exitCode !== 0; }
+    catch { /* human-readable errors handled above */ }
+  }
   const success = succeeded[name];
   if (success) return !success.test(output);
   if (name === "bash") {
@@ -117,6 +147,9 @@ export class ReplyActivity {
   private goalId: string | undefined;
   constructor(private readonly emit: ActivitySink, private readonly parent?: string) {}
 
+  readonly decisions: ActivitySink = event => this.emit(event.op === "add" && this.parent
+    ? { op: "add", item: { ...event.item, parent: this.parent } } : event);
+
   private next() { return (this.parent ? this.parent + "." : "a") + ++this.count; }
   private add(item: Omit<ActivityItem, "id" | "startedAt" | "parent">) {
     const id = this.next();
@@ -138,16 +171,24 @@ export class ReplyActivity {
     else this.textId = this.add({ type: "text", status: "running", text: delta });
   }
 
-  private endThinking() {
+  thinkingState(active: boolean) {
+    if (!active) this.endThinking();
+    else if (!this.thinkingId) {
+      if (this.textId) this.settle();
+      this.thinkingId = this.add({ type: "thinking", status: "running" });
+    }
+  }
+
+  private endThinking(failed = false) {
     if (!this.thinkingId) return;
-    this.emit({ op: "update", id: this.thinkingId, patch: { status: "done", endedAt: Date.now() } });
+    this.emit({ op: "update", id: this.thinkingId, patch: { status: failed ? "failed" : "done", endedAt: Date.now() } });
     this.thinkingId = undefined;
   }
 
   /** Ends the round's thinking and text, so the next round starts new ones. */
-  settle() {
-    this.endThinking();
-    if (this.textId) this.emit({ op: "update", id: this.textId, patch: { status: "done", endedAt: Date.now() } });
+  settle(failed = false) {
+    this.endThinking(failed);
+    if (this.textId) this.emit({ op: "update", id: this.textId, patch: { status: failed ? "failed" : "done", endedAt: Date.now() } });
     this.textId = undefined;
   }
 
@@ -166,11 +207,30 @@ export class ReplyActivity {
   /** A call ended. A write or edit that read its file before and after shows that change rather than its arguments. */
   finish(id: string, name: string, raw: string, change?: FileChange) {
     // Untrusted output arrives fenced for the model. The chat shows it as plain text.
-    const output = raw.replace(/<\/?tool_output\b[^>]*>\n?/g, "").trim();
+    const output = raw.replace(/<\/?tool_output\b[^>]*>\n?/g, "")
+      .replace(/^Outside data from [^\n]+\n/, "").trim();
     const failed = callFailed(name, output);
-    const sources = name === "web_search" ? sourcesIn(output) : [];
+    const declined = /^(?:Error: )?(?:(?:The )?user (?:declined|denied)|Permission denied|Denied\b)/i.test(output);
+    let result = output, target: string | undefined;
+    if (!failed && name === "use_skill") {
+      try {
+        const skill = record(JSON.parse(output.slice(output.indexOf("{"))));
+        if (text(skill.name)) target = "/" + text(skill.name);
+        result = text(skill.text) || output;
+      } catch { /* Keep the bounded original if the page is incomplete. */ }
+    } else if (name === "run_tool" || name === "run_skill_script") {
+      try {
+        const run = record(JSON.parse(output));
+        if (typeof run.exitCode === "number") result = [text(run.stdout).trimEnd(), text(run.stderr).trimEnd(),
+          "Exit code " + run.exitCode + (run.truncated ? " · Output truncated" : "")].filter(Boolean).join("\n");
+      } catch { /* Installation notices are plain text. */ }
+    }
+    const sources = name === "web_search" || name === "find_papers" || name === "web_read" ||
+      (name === "use_mcp" && /"url"\s*:/.test(output)) ? sourcesIn(output) : [];
     this.emit({ op: "update", id, patch: {
-      status: failed ? "failed" : "done", endedAt: Date.now(), output: clip(output, activityLimits.preview),
+      status: failed ? "failed" : "done", endedAt: Date.now(), output: clip(result, activityLimits.preview),
+      ...(target && { target }), ...(declined && { outcome: "denied" }),
+      ...(name === "ask_user_question" && output.startsWith("The user dismissed") && { outcome: "stopped" }),
       ...(sources.length && { sources }),
       ...(change && !failed && { diff: lineDiff(change.path, change.before, change.after) }),
     } });

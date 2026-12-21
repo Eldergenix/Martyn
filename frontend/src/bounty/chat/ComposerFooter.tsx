@@ -1,3 +1,5 @@
+import type { ProjectView } from "../projects/ProjectMessages";
+import { projectTranscript } from "../projects/projectRuntime";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Bug, Check, ChevronDown, ChevronRight, FileText, Folder, FolderOpen, FolderPlus, GitBranch, Paperclip, Pencil, Search, Unlink } from "lucide-react";
@@ -18,6 +20,7 @@ import "./footer.css";
 type FooterProps = {
   reports: Report[]; openFinding(id: string, title: string): void;
   chats: Chats; bridge: NullwrightBridge; model: Model | undefined; request: RequestOptions;
+  projectView?: ProjectView;
   addFiles(): void; attach(files: File[]): Promise<void>; newProject(): void; editProject(): void;
   children: ReactNode;
 };
@@ -190,13 +193,13 @@ function FindingMeter({ chats, reports, openFinding }: Pick<FooterProps, "chats"
   </FooterMenu>;
 }
 
-function ContextMeter({ chats, request, model }: Pick<FooterProps, "chats" | "request" | "model">) {
+function ContextMeter({ projectView, chats, request, model }: Pick<FooterProps, "chats" | "request" | "model" | "projectView">) {
   const { thread, draft, project } = chats;
   const text = draft.trim();
   let prompt = text;
   let truncated = false;
   try { prompt = requestText(text, request); } catch { truncated = true; }
-  const lines = thread ? transcript(thread, prompt) : [];
+  const lines = !thread ? [] : projectView ? projectTranscript(thread, prompt, model?.context, thread.cleanSlate ? undefined : project).messages : transcript(thread, prompt);
   const history = lines.slice(0, -1).reduce((n, line) => n + line.content.length, 0);
   const memory = project?.notes.length ?? 0;
   const used = history + prompt.length;
@@ -236,7 +239,7 @@ function ContextMeter({ chats, request, model }: Pick<FooterProps, "chats" | "re
   </FooterMenu>;
 }
 
-export function ComposerFooter({ chats, bridge, model, request, reports, openFinding, attach, addFiles, newProject, editProject, children }: FooterProps) {
+export function ComposerFooter({ projectView, chats, bridge, model, request, reports, openFinding, attach, addFiles, newProject, editProject, children }: FooterProps) {
   const { t } = useI18n();
   const { project, projectId, currentId } = chats;
   const scope = projectId ? "project-" + projectId : "thread-" + currentId;
@@ -264,11 +267,16 @@ export function ComposerFooter({ chats, bridge, model, request, reports, openFin
       <FooterMenu label={"Project · " + name} detail={folder?.path ?? "Select a project or folder"} caption={name} icon={<Folder/>}>
         {close => <>
           <h3>Project</h3>
-          <button role="menuitemradio" aria-checked={!projectId} onClick={() => { close(); chats.chooseProject(""); }}>
-            <Folder/><span>{t("chat.noProject")}</span>{!projectId && <Check/>}</button>
-          {chats.projects.map(p => <button role="menuitemradio" key={p.id} aria-checked={p.id === projectId}
-            onClick={() => { close(); chats.chooseProject(p.id); }}><Folder/><span>{p.name}</span>{p.id === projectId && <Check/>}</button>)}
-          <button role="menuitem" onClick={() => { close(); newProject(); }}><FolderPlus/>{t("nav.newProject")}</button>
+          {projectView ? <>
+            <button role="menuitem" onClick={() => { close(); projectView.settings("General"); }}><Folder/>{name}</button>
+            <button role="menuitem" onClick={() => { close(); projectView.settings("Usage"); }}>Usage</button>
+          </> : <>
+            <button role="menuitemradio" aria-checked={!projectId} onClick={() => { close(); chats.chooseProject(""); }}>
+              <Folder/><span>{t("chat.noProject")}</span>{!projectId && <Check/>}</button>
+            {chats.projects.map(p => <button role="menuitemradio" key={p.id} aria-checked={p.id === projectId}
+              onClick={() => { close(); chats.chooseProject(p.id); }}><Folder/><span>{p.name}</span>{p.id === projectId && <Check/>}</button>)}
+            <button role="menuitem" onClick={() => { close(); newProject(); }}><FolderPlus/>{t("nav.newProject")}</button>
+          </>}
           {project && <button role="menuitem" onClick={() => { close(); editProject(); }}><Pencil/>{t("chat.editMemory")}</button>}
           <hr/><h3>{project ? "Project folder" : "Conversation folder"}</h3>
           {folder && <p dir="auto">{folder.path}</p>}
@@ -309,7 +317,7 @@ export function ComposerFooter({ chats, bridge, model, request, reports, openFin
       </FooterMenu>
       {children}
       <FindingMeter chats={chats} reports={reports} openFinding={openFinding}/>
-      <ContextMeter chats={chats} request={request} model={model}/>
+      <ContextMeter projectView={projectView} chats={chats} request={request} model={model}/>
     </div>
     {history && <GitReview source={history} bridge={bridge} close={() => setHistory(undefined)}/>}
     {error && <p role="alert">{error}</p>}

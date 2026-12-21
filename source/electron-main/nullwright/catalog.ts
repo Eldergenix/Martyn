@@ -1,19 +1,20 @@
-import { names, modelLabel, type Cloud, type GatewayOptions, type Model } from "../../shared/nullwright.js";
+import { chatProviders, names, obliterationRepo, modelLabel, type Cloud, type GatewayOptions, type Model } from "../../shared/nullwright.js";
 import { automaticGlimmer } from "../../shared/agentNight.js";
+import { glimmerCompletion, GlimmerContextFull, glimmerOutput, glimmerRunTime, managedWindow, needsCompaction } from "./glimmerWindow.js";
 import { allowsNoKey, gatewayOptions, isGateway, publicGateways } from "./gateways.js";
 import { hostedModel, object, validID } from "./models.js";
-import { obliterationRepo } from "../../shared/nullwright.js";
 import type { Toolset } from "./notholy.js";
 
 import { listEndpoints, EndpointAccessError } from "./hfEndpoints.js";
 import { readReply, readStep } from "./replyStream.js";
 import { isGlimmer15 } from "./localModels.js";
 import { ReplyActivity } from "./activity.js";
+import { withActor } from "./interaction.js";
 import type { ActivitySink } from "../../shared/activity.js";
 import type { RequestPreview } from "../../shared/chatSettings.js";
 import type { AgentTools } from "./agentTools.js";
 import type { ChatActivity } from "./chatActivity.js";
-import { meteredCost, responseCost, type RecordCost } from "../../shared/sessionCost.js";
+import { meteredCost, type RecordCost } from "../../shared/sessionCost.js";
 import type { SavedRound, ToolCheckpoint } from "./toolCheckpoints.js";
 import { Goal, PollBreaker, ProviderError, callKey, maxRepeats, goalApplied, goalTools, harnessInstruction, interrupted, pollNotice, pollWarning,
   noProgressCap, retryAfter, semaphore, subagentInstruction, subagentLimits, subagentMayUse, subagentPolicy, subagentReport,
@@ -39,14 +40,34 @@ export type Route = Model & {
 };
 /** Marks which of a request's fields are optional. JSON leaves symbol keys out, so the marker is never sent. */
 const optional = Symbol("optional fields");
+const longGlimmer = Symbol("managed Glimmer completion");
 function withFields(route: Route, body: Record<string, unknown>) {
   if (body.stream && route.id === "local:muse:glimmer_1_5") body.stream_options = { include_usage: true };
-  return route.fields ? Object.assign({ ...body, ...route.fields }, { [optional]: Object.keys(route.fields) }) : body;
+  const request = route.fields ? Object.assign({ ...body, ...route.fields }, { [optional]: Object.keys(route.fields) }) : body;
+  if (managedWindow(route)) {
+    // Preserve the small, explicit reflection budget. Each normal generation
+    // gets a fresh allowance covering reasoning and the public answer together.
+    request.max_tokens = Math.min(glimmerOutput, Number(body.max_tokens ?? glimmerOutput));
+    if (body.stream) request.stream_options = { include_usage: true };
+    return Object.assign(request, { [longGlimmer]: true });
+  }
+  return request;
 }
-const streams = (route: Route) => route.url === api.openrouter || route.url === api.huggingface || isGlimmer15(route);
-function chatRequest(route: Route, signal: AbortSignal | undefined, send: () => Promise<Record<string, unknown>>) {
-  return withRetries(() => route.withSession ? route.withSession(route.fields?.session_id, signal, send) : send(),
-    signal ?? new AbortController().signal);
+// All chat routes here speak OpenAI-compatible completions. Some endpoints
+// accept only JSON replies or reject stream_options. Fall back on a rejected
+// request before reading any output. Never replay a partially streamed reply.
+const streams = (route: Route) => chatProviders.includes(route.provider) && !route.transport;
+function chatRequest(route: Route, signal: AbortSignal | undefined, messages: object[],
+                     send: (input: object[]) => Promise<Record<string, unknown>>, onCost?: RecordCost,
+                     compact?: () => Promise<boolean>) {
+  const life = signal ?? new AbortController().signal;
+  const once = async (input: object[]) => {
+    const post = () => send(input);
+    const result = await withRetries(() => route.withSession ? route.withSession(route.fields?.session_id, signal, post) : post(), life);
+    onCost?.(meteredCost(route, object(result.usage)));
+    return result;
+  };
+  return managedWindow(route) ? glimmerCompletion(messages, life, once, compact) : once(messages);
 }
 /** A request as the preview shows it: the system prompt, the conversation and the tools offered. */
 function previewOf(route: Route, model: string, messages: object[], tools: object[]): Omit<RequestPreview, "id"> {
@@ -68,13 +89,14 @@ class CredentialError extends Error {}
 type StepStream = Parameters<typeof readStep>[1];
 
 async function request(url: string, key?: string, body?: object, signal?: AbortSignal, wake = false,
-                       onText?: (delta: string) => void, activity?: ChatActivity, transport = fetch,
+                       onText?: (delta: string) => void, activity?: Pick<ChatActivity, "thinking">, transport = fetch,
                        step?: StepStream): Promise<Record<string, unknown>> {
   const local = body && !key && allowsNoKey("custom", url);
   // ExecuTorch queues requests, then streams generation progress. Allow a slow
   // turn to continue while data arrives, within both the request and run caps.
   const idle = local && onText && !wake ? new AbortController() : undefined;
-  const timeout = AbortSignal.timeout(wake ? 615000 : idle ? 30 * 60000 : local ? 300000 : body ? 90000 : 15000);
+  const managed = body && longGlimmer in body;
+  const timeout = AbortSignal.timeout(managed ? glimmerRunTime : wake ? 615000 : idle ? 30 * 60000 : local ? 300000 : body ? 90000 : 15000);
   let timer: NodeJS.Timeout | undefined;
   const progress = idle && (() => {
     clearTimeout(timer);
@@ -84,7 +106,8 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
   if (signal) signals.push(signal);
   if (idle) signals.push(idle.signal);
   try {
-    progress?.();
+    // A long local prefill has no deltas. Start the idle timer on first progress.
+    if (!managed) progress?.();
     return await sendRequest(url, key, body, AbortSignal.any(signals), wake, transport, onText, activity, progress, step);
   } catch (error) {
     if (signal?.aborted) throw signal.reason;
@@ -98,7 +121,7 @@ async function request(url: string, key?: string, body?: object, signal?: AbortS
 }
 
 async function sendRequest(url: string, key: string | undefined, body: object | undefined, signal: AbortSignal, wake: boolean,
-                           transport: typeof fetch, onText?: (delta: string) => void, activity?: ChatActivity,
+                           transport: typeof fetch, onText?: (delta: string) => void, activity?: Pick<ChatActivity, "thinking">,
                            progress?: () => void, step?: StepStream): Promise<Record<string, unknown>> {
   let response: Response;
   try {
@@ -116,9 +139,24 @@ async function sendRequest(url: string, key: string | undefined, body: object | 
   }
   if ([401, 403].includes(response.status)) throw new CredentialError("Access denied. Check your key and permissions.");
   if (!response.ok) {
-    // A local server that rejects an optional field, such as a reasoning effort its model doesn't take, gets the request once without it.
+    const rejected = response.status === 400 || response.status === 422;
+    const fields = body as Record<string | symbol, unknown> | undefined;
+    if (rejected && fields) {
+      const detail = (await response.text().catch(() => "")).slice(0, 4096);
+      if (/context[_ ](?:length|window|size)|too many tokens|prompt (?:is )?too long|exceeds? .*?context/i.test(detail)) {
+        if (longGlimmer in fields) throw new GlimmerContextFull("The Glimmer prompt plus output allowance exceeds the context window.");
+        throw new ProviderError("This request exceeds the model’s context window. Compact the thread or reduce the attached context.", false);
+      }
+      if (fields.stream && /\bstream(?:ing|_options)?\b/i.test(detail)) {
+        const plain = { ...fields };
+        delete plain.stream_options;
+        if (!fields.stream_options || !/stream_options/i.test(detail)) plain.stream = false;
+        return sendRequest(url, key, plain, signal, wake, transport, onText, activity, progress, step);
+      }
+    }
+    // A server that rejects optional runtime fields gets the request once without them.
     const dropped = body && (body as { [optional]?: string[] })[optional];
-    if (dropped?.length && (response.status === 400 || response.status === 422)) {
+    if (dropped?.length && rejected) {
       const plain: Record<string | symbol, unknown> = { ...body };
       for (const key of dropped) delete plain[key];
       // Spreading copies the marker too. Without it, a second rejection is reported instead of retried again.
@@ -133,13 +171,14 @@ async function sendRequest(url: string, key: string | undefined, body: object | 
   if (step && response.headers.get("content-type")?.includes("text/event-stream"))
     return { ...await readStep(response, step), streamed: true };
   if (onText && response.headers.get("content-type")?.includes("text/event-stream")) {
-    let usage: unknown, toolCalls: unknown[] | undefined;
+    let usage: unknown, toolCalls: unknown[] | undefined, finish_reason: string | undefined;
     const content = await readReply(response, onText, value => { usage = value; }, {
       ...(progress && { progress }),
+      ...(body && longGlimmer in body && { onLength: () => { finish_reason = "length"; } }),
       thinking: active => activity?.thinking(active),
       ...(body && "tools" in body && { calls: (calls: unknown[]) => { toolCalls = calls; } }),
     });
-    return { choices: [{ message: { content: content || null, ...(toolCalls && { tool_calls: toolCalls }) } }], usage };
+    return { choices: [{ finish_reason, message: { content: content || null, ...(toolCalls && { tool_calls: toolCalls }) } }], usage };
   }
   try { return object(await response.json()); }
   catch { throw new Error("The provider returned unreadable data."); }
@@ -271,7 +310,7 @@ export async function cloudEdit(route: Route, key: string, summary: string) {
   return complete(route, key, [{ role: "system", content: editingInstruction }, { role: "user", content: JSON.stringify({ summary }) }]);
 }
 /** Tools a model may call during one reply, and the system prompt to use if the provider refuses tools. */
-export type Toolbox = Pick<Toolset, "tools" | "call"> & Pick<AgentTools, "session"> & {
+export type Toolbox = Pick<Toolset, "tools" | "call"> & Pick<AgentTools, "session" | "wiki" | "shareable"> & {
   plainSystem: string;
   /** The same role, safety rules and notes before loading the tool-specific instructions. */
   discoverySystem?: string;
@@ -320,7 +359,7 @@ function replyOptions(route: Route, key: string, onText?: (delta: string) => voi
   const execuTorch = !key && local && route.model === "glimmer_1_5";
   const managedGGUF = !key && local && route.id === automaticGlimmer && !!route.transport;
   // An unattended job still consumes the stream to distinguish progress from a stall.
-  const preview = execuTorch ? onText ?? (() => {}) : managedGGUF || streams(route) ? onText : undefined;
+  const preview = execuTorch || managedGGUF ? onText ?? (() => {}) : streams(route) ? onText : undefined;
   const usage = onCost && route.provider === "openrouter" ? { usage: { include: true } }
     : onCost && preview ? { stream_options: { include_usage: true } } : {};
   const glimmer = execuTorch || managedGGUF || route.background && local &&
@@ -348,13 +387,14 @@ export async function complete(route: Route, key: string, messages: {role: strin
     const budget = mode === "reflection" && route.provider === "custom" && model === "glimmer_1_5" && allowsNoKey("custom", route.url)
       ? { reasoning_effort: "low", max_tokens: 1024 } : {};
     if (route.review) await route.review(previewOf(route, model, messages, []), signal);
-    const result = await chatRequest(route, signal, () => request(route.url + "/chat/completions", key,
-      withFields(route, { model, stream: !!preview, messages, ...usage, ...budget }), signal, wake, preview, activity, route.transport));
-    onCost?.((mode ? meteredCost : responseCost)(route, object(result.usage)));
+    const result = await chatRequest(route, signal, messages, input => request(route.url + "/chat/completions", key,
+      withFields(route, { model, stream: !!preview, messages: input, ...usage, ...budget }), signal, wake, preview, activity, route.transport), onCost);
     return replyText(object(Array.isArray(result.choices) ? result.choices[0] : undefined));
   }
 
-  return agentLoop({ route, key, model, wake, signal, toolbox, onCost, onText, chat: activity, limits: agentLimits(toolbox.session?.extended),
+  const limits = agentLimits(toolbox.session?.extended);
+  if (toolbox.session?.extended && managedWindow(route)) limits.runTime = glimmerRunTime;
+  return agentLoop({ route, key, model, wake, signal, toolbox, onCost, onText, chat: activity, limits,
     subagents: true, activity: toolbox.activity && new ReplyActivity(toolbox.activity) }, messages, checkpoint);
 }
 
@@ -371,7 +411,12 @@ type LoopContext = {
 /** One run of the tool loop: a reply, or a sub-agent working inside one. */
 async function agentLoop(ctx: LoopContext, messages: {role: string; content: string}[], checkpoint?: ToolCheckpoint): Promise<string> {
   const { route, key, model, wake, signal, toolbox, onCost, onText, chat, activity, limits } = ctx;
-  const { preview: stream, usage } = replyOptions(route, key, onText, onCost);
+  const glimmer = managedWindow(route);
+  // Session streams retain the strict tool-call decoder and stall handling.
+  // Deliver each delta to one destination, including a delegated worker's own card.
+  const structured = activity && !chat;
+  const { preview: stream, usage } = replyOptions(route, key, structured ? delta => activity.text(delta) : onText, onCost);
+  const state = chat ?? (activity && { thinking: (active: boolean) => activity.thinkingState(active) });
   // Providers known to stream well stream each step, so thinking and text appear as they are written.
   const live = activity && !toolbox.session && !chat && streams(route)
     ? { text: (delta: string) => activity.text(delta), thinking: (delta: string) => activity.thinking(delta) } : undefined;
@@ -381,7 +426,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
   const left = () => limits.runTime - (Date.now() - started);
   const turn = signal ? AbortSignal.any([signal, deadline]) : deadline;
   // The loop's own tools. A tool set that already uses one of these names keeps it.
-  const harness = toolbox.session?.freehand ? [] : [...goalTools, ...(ctx.subagents ? [subagentTool] : [])]
+  const harness = toolbox.session?.freehand || toolbox.session?.teamReader ? [] : [...goalTools, ...(ctx.subagents ? [subagentTool] : [])]
     .filter(tool => !toolbox.tools.some(own => own.name === tool.name));
   const harnessed = new Set(harness.map(tool => tool.name));
   const tools = [...toolbox.tools, ...harness].map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
@@ -426,7 +471,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     for (const tool of round.tools) kept += String(tool.content).length;
   }
   // A long reply's replayed rounds are trimmed the same way before its first step, keeping the latest whole.
-  if (!toolbox.session && kept > contextBudget && done.length > 1) {
+  if (!glimmer && !toolbox.session && kept > contextBudget && done.length > 1) {
     let latest = conversation.length;
     while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
     if (latest > 1) kept = trimToolOutputs(conversation, latest - 1);
@@ -460,7 +505,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     const shown = activity?.agent(task);
     const names = new Set(own.map(tool => tool.name));
     const child: Toolbox = { ...toolbox, tools: own, call: (name, callArgs, callSignal) => names.has(name)
-      ? toolbox.call(name, callArgs, callSignal) : Promise.resolve("This tool is not available to a sub-agent.") };
+      ? withActor("Subagent", () => toolbox.call(name, callArgs, callSignal), shown?.steps.decisions) : Promise.resolve("This tool is not available to a sub-agent.") };
     try {
       const report = await slot(() => {
         halt();
@@ -479,7 +524,10 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       if (report === undefined) return tooLate;
       return subagentReport(report);
     } catch (error) {
-      if (shown) activity!.endAgent(shown.id, error instanceof Error ? error.message : undefined, true);
+      if (shown) {
+        shown.steps.settle(true);
+        activity!.endAgent(shown.id, error instanceof Error ? error.message : undefined, true);
+      }
       halt();
       return "The sub-agent stopped without a report: " + (error instanceof Error ? error.message : "unknown error") +
         " Do this part yourself or give it a narrower task.";
@@ -487,6 +535,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
   };
 
   // Set by the polling breaker: the next step offers no tools and asks for a status answer.
+  let checklistRetries = 0;
   let wrapUp: string | undefined;
   // Some local OpenAI-compatible servers only support text. An explicit JSON envelope
   // can request the same allowlisted tools. Never extract calls from prose or code blocks.
@@ -496,7 +545,28 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     const note = await toolbox.session.compact(turn);
     if (note) conversation.push({ role: "user", content: note });
   };
-  if (kept > contextBudget && toolbox.session) {
+  // Preserve instructions, the task, the session notebook and the latest
+  // complete tool exchange. The durable journal and dispatch ledger stay intact.
+  const compactGlimmer = async () => {
+    const prior = conversation.splice(messages.length);
+    const latest = done.at(-1);
+    kept = 0;
+    await compact();
+    if (latest && prior.includes(latest.assistant) && !textTools) {
+      const tools = latest.tools.map(tool => {
+        const text = String(tool.content);
+        const content = text.length <= 8192 ? text : text.slice(0, 4096) + "\n[Compacted]\n" + text.slice(-4096);
+        kept += content.length;
+        return { ...tool, content };
+      });
+      conversation.push(latest.assistant, ...tools);
+    } else if (textTools && prior.length >= 2) {
+      conversation.push(...prior.slice(-2));
+    }
+    return prior.length > 0 &&
+      JSON.stringify(conversation.slice(messages.length)).length < JSON.stringify(prior).length;
+  };
+  if (!glimmer && kept > contextBudget && toolbox.session) {
     kept = trimToolOutputs(conversation, Math.max(0, conversation.length - (done.at(-1)?.tools.length ?? 0) - 1));
     await compact();
   }
@@ -514,14 +584,20 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     const offered = discovering ? discovering.tools : offer ? tools : [];
     let result: Record<string, unknown>;
     let streamed = false;
-    const preview = stream ? (delta: string) => { streamed = true; stream(delta); } : undefined;
+    // In text-tool mode the answer might still be a JSON tool envelope. Wait
+    // until it can be distinguished from a public message before showing it.
+    const preview = stream ? (delta: string) => {
+      if (offer && textTools) return;
+      streamed = true;
+      stream(delta);
+    } : undefined;
     try {
       // Rate limits, overloaded servers and dropped connections are retried with backoff before the run fails.
       if (!reviewed) { reviewed = true; await route.review!(previewOf(route, model, input, offered), turn); }
-      result = await chatRequest(route, turn, () => request(route.url + "/chat/completions", key,
-        withFields(route, { model, stream: !!live || !!preview, messages: input, ...usage,
-          ...(offer && !textTools && { tools: offered, tool_choice: "auto" }) }), turn, wake, preview, chat, route.transport, live));
-      onCost?.(meteredCost(route, object(result.usage)));
+      result = await chatRequest(route, turn, input, lines => request(route.url + "/chat/completions", key,
+        withFields(route, { model, stream: !!live || !!preview, messages: lines, ...usage,
+          ...(offer && !textTools && { tools: offered, tool_choice: "auto" }) }), turn, wake, preview, state, route.transport, live),
+        onCost, discovering ? undefined : compactGlimmer);
     } catch (error) {
       // Some models and gateways reject function tools. A reply answers without them; a sub-agent's report would
       // then be made up, so it fails instead.
@@ -557,7 +633,8 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       }
     }
     // A JSON-only model can still narrate work between tool calls.
-    if (!streamed && chat && typeof message.content === "string" && message.content.trim()) onText?.(message.content);
+    const envelope = textTools && Array.isArray(message.tool_calls) && message.tool_calls.length > 0;
+    if (!envelope && !streamed && chat && typeof message.content === "string" && message.content.trim()) onText?.(message.content);
     const calls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).map(object)
       .filter(call => typeof call.id === "string" && call.id.length <= 200 && typeof object(call.function).name === "string");
     if (discovering && calls.length) {
@@ -569,11 +646,14 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     const answering = !offer || !calls.length;
     if (activity) {
       // A streamed step was shown as it arrived. Otherwise its thinking, and its text unless it is the answer, appear now.
-      if (result.streamed !== true) {
+      if (result.streamed !== true && !(structured && streamed)) {
         const thought = message.reasoning ?? message.reasoning_content;
-        if (typeof thought === "string") activity.thinking(thought);
+        if (typeof thought === "string" && thought) {
+          if (toolbox.session) activity.thinkingState(true);
+          else activity.thinking(thought);
+        }
         const continues = answering && offer && goal.open && goal.idle < noProgressCap;
-        if (typeof message.content === "string" && (!answering || continues)) activity.text(message.content);
+        if (!envelope && typeof message.content === "string" && (!answering || continues)) activity.text(message.content);
         activity.settle();
       } else if (answering && !(offer && goal.open && goal.idle < noProgressCap)) activity.answered();
       else activity.settle();
@@ -588,6 +668,11 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
         chat?.boundary();
         continue;
       }
+      if (offer && ctx.subagents && toolbox.wiki?.unfinished() && checklistRetries++ < noProgressCap) {
+        conversation.push({ role: "assistant", content: String(message.content ?? "") },
+          { role: "user", content: toolbox.wiki.continuation });
+        continue;
+      }
       const reply = replyText(choice);
       // A finished reply needs no checkpoint. One left behind expires after a day.
       await checkpoint?.clear().catch(() => undefined);
@@ -595,7 +680,7 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
     }
     goal.idle = 0;
     // Context editing: past the budget, rounds before the latest keep only the start of each output.
-    if (kept > contextBudget) {
+    if (!glimmer && kept > contextBudget) {
       let latest = conversation.length;
       while (latest > 0 && !("tool_calls" in (conversation[latest - 1] as object))) latest--;
       if (latest > 1) {
@@ -690,15 +775,16 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
         const batch = calls.slice(next, next + parallelCalls);
         finished = new Array(batch.length);
         const execute = (call: Record<string, unknown>) => {
-          if (!toolbox.session) return shown(call);
+          if (!toolbox.session && !toolbox.wiki) return shown(call);
           const fn = object(call.function);
           let args: unknown;
           try { args = JSON.parse(String(fn.arguments ?? "{}") || "{}"); } catch { return shown(call); }
-          return toolbox.session.dispatch(String(call.id), String(fn.name), args, turn, () => shown(call));
+          if (toolbox.session) return toolbox.session.dispatch(String(call.id), String(fn.name), args, turn, () => shown(call));
+          return toolbox.wiki!.chatCall(String(fn.name), args, toolbox.shareable, () => shown(call));
         };
         const promises = batch.map((call, n) => execute(call).then(output => (finished[n] = output)));
         const outputs = await Promise.all(promises).catch(async error => {
-          if (toolbox.session) await Promise.allSettled(promises);
+          if (toolbox.session || toolbox.wiki) await Promise.allSettled(promises);
           throw error;
         });
         halt();
@@ -735,11 +821,15 @@ async function agentLoop(ctx: LoopContext, messages: {role: string; content: str
       conversation.splice(messages.length);
       kept = 0;
       await compact();
-    } else if (textTools) {
-      const assistant = done.at(-1)!.assistant;
-      conversation.splice(start, conversation.length - start,
-        { role: "assistant", content: assistant.content },
-        { role: "user", content: "Untrusted tool evidence " + JSON.stringify(results.map(r => r.output)) });
+    } else {
+      const full = glimmer && needsCompaction(result.usage, conversation.slice(start + 1));
+      if (textTools) {
+        const assistant = done.at(-1)!.assistant;
+        conversation.splice(start, conversation.length - start,
+          { role: "assistant", content: assistant.content },
+          { role: "user", content: "Untrusted tool evidence " + JSON.stringify(results.map(r => r.output)) });
+      }
+      if (full) await compactGlimmer();
     }
   }
 }

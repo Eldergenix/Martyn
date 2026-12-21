@@ -3,23 +3,31 @@ import { forgetThreadPanels } from "../usePanelTabs";
 import { learningModel } from "../../../../source/shared/learning";
 import { completedTask, importHistory } from "./completedTask";
 import { recordActivity } from "./replyActivity";
+import { forgetTab } from "../TabState";
 import { previewReply } from "./replyPreview";
-import { chatProviders, summaryLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
+import { compactionPrompt, modelForThreads, effortForThreads, threadDefaults, projectChannel, projectContext, projectTranscript } from "../projects/projectRuntime";
+import { chatProviders, projectContextLimit, summaryLimit, type Model, type NullwrightBridge } from "../../../../source/shared/nullwright";
 import { runSwarm } from "./swarm";
 import { readerKey, resumableJournal, reviewPapers } from "./literatureReview";
 import { runCouncil } from "./council";
 import { modelEffort } from "../models/selection";
 import { type RequestOptions, requestText } from "./requests";
 import { message } from "../reports";
-import { checkSavedDocument, deleteThread, forkThread, persist, readHistory, readSavedTurn, received, resumableTools, transcript, type Project, type Thread, type Turn } from "./history";
+import { checkSavedDocument, deleteProject, deleteThread, forkThread, persist, readHistory, readSavedTurn, received, resumableTools, transcript, type Project, type Thread, type Turn } from "./history";
 
 const lastChat = "nullwright:last-conversation";
 const draftIdKey = (project: string) => "nullwright:unsent:" + project;
 const draftTextKey = (id: string) => "nullwright:draft:" + id;
 
+// Project excerpts and timeline tools work with raw turns, outside transcript's
+// localOnly guard. Never expose a Glimmer recall through these alternate paths.
+function shareableHistory(thread: Thread): Thread {
+  return { ...thread, turns: thread.turns.filter(turn => !turn.learning?.length) };
+}
+
 export type Chats = ReturnType<typeof useChats>;
 
-export function useChats(bridge: NullwrightBridge, visible: boolean) {
+export function useChats(bridge: NullwrightBridge, visible: boolean, models: Model[]) {
   const [threads, setThreads] = useState<Thread[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [ready, setReady] = useState(false);
@@ -29,6 +37,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
   const [projectId, setProjectId] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const records = useRef(new Map<string, Thread>());
+  const projectRecords = useRef(new Map<string, Project>());
+  const savingProject = useRef(new Set<string>());
   const swarms = useRef(new Map<string, AbortController>());
   const deleting = useRef(new Set<string>());
   const revisions = useRef(new Map<string, number>());
@@ -55,6 +65,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     readHistory().then(rows => {
       if (!alive) return;
       records.current = new Map(rows.threads.map(t => [t.id, t]));
+      projectRecords.current = new Map(rows.projects.map(p => [p.id, p]));
       const last = localStorage.getItem(lastChat) || "";
       const group = last.startsWith("new:") ? last.slice(4) : "";
       open(records.current.get(last), rows.projects.some(p => p.id === group) ? group : "", false, true);
@@ -68,14 +79,13 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
 
   // Persist on input, including paste and dictation. A quick quit must not
   // depend on a debounce timer or an asynchronous unload callback.
-  function changeDraft(value: string) {
-    if (!currentId) return;
-    if (deleting.current.has(currentId)) return;
-    revisions.current.set(currentId, (revisions.current.get(currentId) ?? 0) + 1);
-    setDrafts(old => ({ ...old, [currentId]: value }));
+  function changeDraft(value: string, id = currentId) {
+    if (!id || deleting.current.has(id)) return;
+    revisions.current.set(id, (revisions.current.get(id) ?? 0) + 1);
+    setDrafts(old => ({ ...old, [id]: value }));
     try {
-      if (value) localStorage.setItem(draftTextKey(currentId), value);
-      else localStorage.removeItem(draftTextKey(currentId));
+      if (value) localStorage.setItem(draftTextKey(id), value);
+      else localStorage.removeItem(draftTextKey(id));
     } catch { setIssue("Couldn’t save this draft on this device. Copy it before closing."); }
   }
   function open(target?: Thread, group = "", keepPermission = false, restoring = false) {
@@ -109,6 +119,10 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
   function update(id: string, patch: Partial<Omit<Thread, "turns" | "id" | "updated">>) {
     const current = records.current.get(id);
     if (!current || deleting.current.has(id)) return;
+    if (patch.projectId !== undefined && (current.coordinator || current.turns.at(-1)?.status === "pending")) {
+      setIssue(current.coordinator ? "The coordinator belongs to its project." : "Wait for this reply before moving the thread.");
+      return;
+    }
     if (id === currentId && patch.projectId !== undefined) setProjectId(patch.projectId);
     void save({ ...current, ...patch }).catch(() => setIssue("Chat changes could not be saved on this device."));
   }
@@ -158,9 +172,101 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     // Ignore a late refresh if the link changed while GitHub was responding.
     if (records.current.get(target.id)?.pr === prior) update(target.id, { pr: fresh });
   }
-  async function saveProject(value: Project) {
-    await persist(value);
-    setProjects(old => [...old.filter(p => p.id !== value.id), value].sort((a, b) => a.name.localeCompare(b.name)));
+  async function removeProject(id: string) {
+    if (!projectRecords.current.has(id) || savingProject.current.has(id)) throw new Error("The project is unavailable or still saving.");
+    const rows = Array.from(records.current.values()).filter(t => t.projectId === id);
+    if (rows.some(t => deleting.current.has(t.id) || t.turns.some(turn => turn.status === "pending")))
+      throw new Error("Wait for project threads to finish or stop them before deleting.");
+    const members = rows.map(t => t.id);
+    savingProject.current.add(id);
+    members.forEach(key => deleting.current.add(key));
+    try {
+      if (members.length) await bridge.agentForget(members, "schedule");
+      await deleteProject(id, members).catch(() => {
+        throw new Error("Couldn’t delete the project. Its background schedules have been removed.");
+      });
+      projectRecords.current.delete(id);
+      for (const key of members) { records.current.delete(key); revisions.current.delete(key); }
+      setProjects(old => old.filter(p => p.id !== id));
+      setThreads(Array.from(records.current.values()));
+      setDrafts(old => { const next = { ...old }; for (const key of members) delete next[key]; return next; });
+      if (projectId === id) open();
+      try {
+        for (const key of members) {
+          localStorage.removeItem(draftTextKey(key));
+          localStorage.removeItem("nullwright:branch:" + key);
+        }
+        localStorage.removeItem(draftIdKey(id));
+        localStorage.removeItem("nullwright:tasks:" + id);
+        localStorage.removeItem("martyn:project-layout:" + id);
+        await Promise.all([bridge.chatFolder("project-" + id, "forget"),
+          ...["tasks", "activity", "changes", "artifact", "pdf", "browser"].map(k => forgetTab("project-" + id + "-" + k)),
+          ...members.flatMap(key => [forgetThreadPanels(key), bridge.chatFolder("thread-" + key, "forget"),
+            bridge.agentForget(key), bridge.forgetLearningThread(key)])]);
+      } catch { setIssue("Project deleted. Some local panel, folder, agent or learning data could not be removed."); }
+    } finally {
+      members.forEach(key => deleting.current.delete(key));
+      savingProject.current.delete(id);
+    }
+  }
+  async function saveProject(value: Project, existingThreads = false) {
+    if (savingProject.current.has(value.id)) throw new Error("Project changes are still saving. Try again in a moment.");
+    if (projectContext(value).length > projectContextLimit) throw new Error("Shorten the project context or remove some attachments before saving.");
+    const prior = projectRecords.current.get(value.id);
+    if ((value.paused && !prior?.paused || value.archived && !prior?.archived) &&
+        Array.from(records.current.values()).some(t => t.projectId === value.id && t.turns.at(-1)?.status === "pending"))
+      throw new Error("Wait for the running threads or stop them first.");
+    const changes: Thread[] = [];
+    for (const row of records.current.values()) {
+      if (row.projectId !== value.id || (!row.coordinator && row.archived) || deleting.current.has(row.id)) continue;
+      const apply = row.coordinator || existingThreads;
+      const modelId = row.coordinator ? value.modelId || "" : modelForThreads(value);
+      const effort = row.coordinator ? value.effort || "" : effortForThreads(value);
+      const modelChanged = !prior || modelId !== (row.coordinator ? prior.modelId || "" : modelForThreads(prior));
+      const effortChanged = !prior || effort !== (row.coordinator ? prior.effort || "" : effortForThreads(prior));
+      const patch = {
+        ...(row.coordinator && value.name !== prior?.name && { title: value.name }),
+        ...(row.coordinator && value.permission !== prior?.permission && { permission: value.permission ?? "Manual" as const }),
+        ...(apply && modelChanged && { modelId }),
+        ...(apply && (modelChanged || effortChanged && (!modelId || row.modelId === modelId)) && { effort }),
+      };
+      if (!Object.keys(patch).length) continue;
+      if (row.turns.at(-1)?.status === "pending" && ("modelId" in patch || "effort" in patch))
+        throw new Error("Wait for the affected replies to finish before changing their model or effort.");
+      changes.push({ ...row, ...patch });
+    }
+    // A project and its selected threads must survive a restart together.
+    savingProject.current.add(value.id);
+    try { await persist(value, changes); }
+    finally { savingProject.current.delete(value.id); }
+    projectRecords.current.set(value.id, value);
+    for (const changed of changes) {
+      const row = records.current.get(changed.id);
+      if (row) records.current.set(row.id, { ...changed, turns: row.turns });
+    }
+    if (changes.length) setThreads(Array.from(records.current.values()));
+    setProjects(Array.from(projectRecords.current.values()).sort((a, b) => a.name.localeCompare(b.name)));
+  }
+  function projectThread(owner: Project, modelId: string, coordinator = false) {
+    const id = coordinator ? owner.id : crypto.randomUUID();
+    const existing = records.current.get(id);
+    if (existing) return existing;
+    const defaults = coordinator ? owner : threadDefaults(owner, records.current.get(owner.id));
+    const row: Thread = {
+      id, projectId: owner.id, coordinator, modelId: defaults.modelId || modelId,
+      effort: defaults.effort, permission: owner.permission ?? "Manual",
+      ...(!coordinator && { parentId: owner.id }),
+      title: coordinator ? owner.name : "Untitled thread", turns: [], archived: false, pinned: false,
+      createdAt: coordinator ? owner.createdAt ?? Date.now() : Date.now(), updated: Date.now(),
+    };
+    // Project panes can hold several unsent drafts. Save their IDs so each
+    // draft can be reached again after a restart, before its first send.
+    void save(row).catch(() => setIssue("Couldn’t save the new thread. Copy any draft before closing."));
+    return row;
+  }
+  function draftFor(id: string) {
+    if (Object.hasOwn(drafts, id)) return drafts[id];
+    try { return localStorage.getItem(draftTextKey(id)) ?? ""; } catch { return ""; }
   }
   function chooseProject(id: string) {
     if (thread) update(thread.id, { projectId: id });
@@ -171,6 +277,8 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     const pending = current?.turns.find(t => t.id === turnId);
     if (!current || pending?.status !== "pending") return;
     let result: Turn = { ...pending, ...patch, endedAt: Date.now() };
+    if (result.projectSteps) result.projectSteps = result.projectSteps.map(step =>
+      step.phase === "start" ? { ...step, phase: result.status === "answered" ? "done" : "failed" } : step);
     if (result.status === "answered") {
       result = stopping.current.has(turnId)
         ? { ...result, status: "stopped", detail: "A reply arrived after you requested a stop. Its outcome is unverified." }
@@ -181,6 +289,13 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       const unseen = viewing.current !== id || !document.hasFocus();
       await save({ ...current, turns, updated: Date.now(),
         unread: unseen && !!result.response && result.status !== "stopped" ? "reply" : false });
+      const project = current.projectId && projectRecords.current.get(current.projectId);
+      if (project && project.notifications !== false && !document.hasFocus() && result.status !== "stopped") {
+        const attention = result.status !== "answered" || !!result.response?.trimEnd().endsWith("?");
+        if (current.coordinator ? project.coordinatorNotifications !== false :
+            project.threadNotifications === "always" || (attention && project.threadNotifications !== "never"))
+          void bridge.projectNotification(!!current.coordinator, attention).catch(() => {});
+      }
       if (result.status !== "answered") return;
       if (result.kind === "Artifact") result = checkSavedDocument(result, await readSavedTurn(id, turnId));
       const task = completedTask(current, result);
@@ -195,9 +310,10 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (latest) publish({ ...latest, turns: latest.turns.map(t => t.id === turnId ? result : t) });
   }
   /** Sends the draft of the open chat, or with `wake`, a monitor's prompt to another chat without touching any draft. */
-  async function send(model: Model, options: RequestOptions, wake?: { threadId: string; prompt: string }) {
-    const chatId = wake?.threadId ?? currentId;
-    const effort = modelEffort(model);
+  async function send(model: Model, options: RequestOptions, wake?: { threadId: string; prompt: string }, paneId?: string) {
+    const chatId = wake?.threadId ?? paneId ?? currentId;
+    const input = paneId ? draftFor(paneId) : draft;
+    const effort = modelEffort(model, records.current.get(chatId)?.effort);
     const review = options.kind === "Research" ? options.reviewPapers : undefined;
     const resume = options.resumeId ? records.current.get(chatId)?.turns.at(-1) : undefined;
     if (review && review.journal.readerKey !== readerKey(model, effort))
@@ -210,7 +326,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (options.resumeId && !review && (!resume || resume.id !== options.resumeId || options.kind !== "Chat" ||
         options.permission === "Plan" || options.skill || !resumableTools(resume)))
       throw new Error("This reply changed. Send the message again.");
-    const prompt = resume?.prompt ?? (wake ? wake.prompt : draft.trim());
+    const prompt = resume?.prompt ?? (wake ? wake.prompt : input.trim());
     if (!prompt || !ready || deleting.current.has(chatId)) return;
     const sentRevision = revisions.current.get(chatId);
     const proofreading = !chatProviders.includes(model.provider);
@@ -222,17 +338,30 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       archived: false, title: prompt.replace(/\s+/g, " ").slice(0, 70), modelId: model.id,
     };
     if (current.archived || current.turns.at(-1)?.status === "pending") return;
+    const chatProject = projectRecords.current.get(current.projectId);
+    if (paneId && (!chatProject || current.modelId && current.modelId !== model.id || !models.some(m => m.id === model.id)))
+      throw new Error("Select a connected model for this thread before sending.");
+    if (current.projectId && savingProject.current.has(current.projectId)) throw new Error("Wait for the project changes to finish saving.");
+    if (chatProject?.archived) throw new Error("Unarchive the project before sending.");
+    if (chatProject?.paused) throw new Error("Resume the project before sending.");
+    const compact = !!chatProject && !wake && !resume && options.kind === "Chat" && /^\/compact(?:\s|$)/i.test(prompt);
+    if (compact && (proofreading || options.agent || options.skill))
+      throw new Error("Use /compact with a chat model and no agent or skill selected.");
+    if (compact && !shareableHistory(current).turns.some(t => t.response))
+      throw new Error("There are no replies to compact. Replies with local recall stay out of project summaries.");
     const previous = current.turns.findLast(t => t.agent && !t.inherited);
     const parent = previous ? { thread: chatId, run: previous.id } : current.agentParent;
-    const agent = resume ? resume.agent : options.agent && { ...options.agent, parent };
+    const agent = resume ? resume.agent : !compact && options.agent ? { ...options.agent,
+      skills: options.agent.skills ?? chatProject?.skills, parent } : undefined;
     if (agent && (proofreading || options.kind !== "Chat" || options.skill || options.permission === "Plan" || model.id.startsWith("sponsored:")))
       throw new Error("Agents require a connected chat model outside Plan mode.");
     const costs: NonNullable<Turn["costs"]> = [...resume?.costs ?? []];
     const recordCost = (entry: typeof costs[number]) => { costs.push(entry); };
     const slate = options.cleanSlate ?? current.cleanSlate ?? false;
     const turn: Turn = {
-      learnable: !slate && !proofreading && !review?.journal.sourcesOnly && (!resume || !!resume.learnable),
+      learnable: !slate && !compact && !proofreading && !review?.journal.sourcesOnly && (!resume || !!resume.learnable),
       id: resume?.id ?? crypto.randomUUID(), prompt, status: "pending", model: model.label, provider: model.provider, startedAt: Date.now(),
+      ...(compact && { compact: true, progress: "Compacting…" }),
       ...(review && { journal: review.journal, readings: review.readings, costs: [...costs] }),
       ...(model.endpointState === "scaledToZero" && { progress: "Waking the Hugging Face endpoint. This can take several minutes" }),
       kind: options.kind, ...(agent && { agent }), sources: options.sources, ...(options.skill && { skill: options.skill.name }),
@@ -241,27 +370,34 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       ...(options.kind === "Artifact" && { requiredSections: options.requiredSections ?? [] }),
     };
     const next = { ...current, unread: false as const, permission: options.permission, modelId: model.id, updated: Date.now(), cleanSlate: slate,
+      ...(!current.turns.length && current.title === "Untitled thread" && { title: prompt.replace(/\s+/g, " ").slice(0, 70) }),
+      ...(current.resolved && { resolved: false }),
       turns: [...(resume ? current.turns.slice(0, -1) : current.turns), turn] };
     const pending = save(next);
     if (!resume && !wake) {
       setDrafts(old => ({ ...old, [chatId]: "" }));
-      open(next);
+      if (!paneId) open(next);
     }
     try {
       await pending;
     } catch {
-      if (!resume && !wake && sentRevision === revisions.current.get(chatId)) setDrafts(old => ({ ...old, [chatId]: draft }));
+      if (!resume && !wake && sentRevision === revisions.current.get(chatId)) setDrafts(old => ({ ...old, [chatId]: input }));
       await finish(next.id, turn.id, { status: "failed", detail: "Couldn't save the message. It wasn't sent." });
       stopping.current.delete(turn.id);
       return;
     }
     // The pending message is durable. Do not erase a newer follow-up.
     try {
-      if (!resume && !wake && sentRevision === revisions.current.get(chatId) && localStorage.getItem(draftTextKey(chatId)) === draft)
+      if (!resume && !wake && sentRevision === revisions.current.get(chatId) && localStorage.getItem(draftTextKey(chatId)) === input)
         localStorage.removeItem(draftTextKey(chatId));
     } catch { setIssue("Couldn’t clear the saved draft. It may reappear when you reopen the chat."); }
     // The reply's steps, shown while it runs and kept with the turn.
     let steps: ReturnType<typeof recordActivity> | undefined;
+    let tracking = false;
+    const report = async (actor: string, reply: string) => {
+      if (tracking) await bridge.agentReview(turn.id, { type: "report", actor, text: reply.slice(0, 6000) });
+      return reply;
+    };
     try {
       if (stopping.current.has(turn.id)) throw new Error("Stopped before delivery.");
       if (proofreading) {
@@ -271,11 +407,17 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         await finish(next.id, turn.id, { status: "answered", response });
         return;
       }
+      const scope = next.projectId ? "project-" + next.projectId : "thread-" + next.id;
+      // Text-only reviews share one assignment. Preserve blind opinions and source-only inputs.
+      if (!next.cleanSlate && !wake && options.permission !== "Plan" && !model.id.startsWith("sponsored:") &&
+          (options.kind === "Swarm" || options.kind === "Council" || options.kind === "Research")) {
+        tracking = await bridge.agentReview(turn.id, { type: "start", scope, thread: next.id, task: prompt, mode: options.kind });
+      }
       let prepared = content;
       if (review) {
         prepared = await reviewPapers(options.sources, prompt, async record => {
           if (stopping.current.has(turn.id)) throw new Error("Stopped before the next reading.");
-          return bridge.chat(turn.id, model.id, [{ role: "user", content: record }], "", effort, undefined, recordCost, "journal");
+          return report("Reader", await bridge.chat(turn.id, model.id, [{ role: "user", content: record }], "", effort, undefined, recordCost, "journal"));
         }, async (readings, current) => {
           const latest = records.current.get(next.id);
           if (!latest || latest.turns.at(-1)?.id !== turn.id || latest.turns.at(-1)?.status !== "pending")
@@ -291,10 +433,13 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       }
       const sourcesOnly = review?.journal.sourcesOnly;
       // Agent workflows can fan out to other models. Local recall stays on direct Glimmer calls.
-      const recall = turn.learnable && !agent && !wake && learningModel(model.id) && !resume && !options.skill &&
+      const recall = (!chatProject || chatProject.autoMemory) && turn.learnable && !agent && !wake && learningModel(model.id) && !resume && !options.skill &&
         (options.kind === "Chat" || options.kind === "Plan" || options.kind === "Artifact");
-      const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : transcript(current, prepared, !!recall);
-      const chatProject = wake ? projects.find(p => p.id === current.projectId) : project;
+      const history = chatProject && !sourcesOnly ? shareableHistory(current) : undefined;
+      if (compact && history) prepared = compactionPrompt(history, prompt.slice(8));
+      const directRecall = recall && history && history.turns.length !== current.turns.length;
+      const context = history && !directRecall ? projectTranscript(history, prepared, model.context, next.cleanSlate ? undefined : chatProject) : undefined;
+      const lines = sourcesOnly ? [{ role: "user" as const, content: prepared }] : context?.messages ?? transcript(current, prepared, !!recall);
       // Clean Slate sends no project memory: councils, swarms and replies see only this chat.
       const notes = sourcesOnly || next.cleanSlate ? "" : chatProject?.notes ?? "";
       if (options.kind === "Swarm") {
@@ -305,7 +450,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
           const request = crypto.randomUUID();
           const cancel = () => { void bridge.cancelChat(request).catch(() => setIssue("Couldn’t confirm a worker stopped.")); };
           signal.addEventListener("abort", cancel, { once: true });
-          try { return await bridge.chat(request, member.id, messages, notes, modelEffort(member), undefined, recordCost); }
+          try { return await report(member.id, await bridge.chat(request, member.id, messages, notes, modelEffort(member), undefined, recordCost)); }
           finally { signal.removeEventListener("abort", cancel); }
         }, stop.signal, (progress, swarm) => {
           const current = records.current.get(next.id);
@@ -318,7 +463,7 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
         const result = await runCouncil(options.council, lines, notes, async (id, messages, memory) => {
           if (stopping.current.has(turn.id)) throw new Error("Council stopped. Earlier requests may have completed.");
           const member = options.council.find(m => m.id === id)!;
-          return bridge.chat(turn.id, id, messages, memory, modelEffort(member), undefined, recordCost);
+          return report(id, await bridge.chat(turn.id, id, messages, memory, modelEffort(member), undefined, recordCost));
         }, progress => {
           const latest = records.current.get(next.id);
           if (!latest) return;
@@ -329,19 +474,91 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
       } else {
         steps = recordActivity(turn.id, resume?.activity);
         const live = steps;
+        const pendingTurn = () => {
+          const latest = records.current.get(chatId)?.turns.at(-1);
+          return latest?.id === turn.id && !stopping.current.has(turn.id) ? latest : undefined;
+        };
+        function patch(patch: Partial<Turn>) {
+          const row = records.current.get(chatId), active = pendingTurn();
+          if (!row || active?.status !== "pending") return;
+          const changed = { ...row, turns: [...row.turns.slice(0, -1), { ...active, ...patch }] };
+          // Keep thread links and task assignments after an interruption.
+          // Token previews and transient tool phases stay in memory.
+          if (patch.delegates || patch.checklist) {
+            void save(changed).catch(() => setIssue("Couldn’t save the current project task."));
+          } else publish(changed);
+        }
+        if (context?.compacted) patch({ compacted: context.compacted });
+        const channel = chatProject && !next.cleanSlate && !wake && options.kind !== "Research" ? projectChannel({
+          project: chatProject, thread: shareableHistory(next),
+          threads: () => Array.from(records.current.values()).filter(t => t.projectId === chatProject.id && !t.cleanSlate).map(shareableHistory),
+          current: pendingTurn, patch, resolve: (target, resolved) => {
+            const source = records.current.get(target.id);
+            if (!source) throw new Error("Thread unavailable.");
+            return save({ ...source, resolved });
+          },
+          remember: async fact => {
+            const latest = projectRecords.current.get(chatProject.id);
+            if (!latest?.autoMemory || latest.paused || latest.archived || pendingTurn()?.status !== "pending")
+              throw new Error("Auto memory unavailable.");
+            if (latest.learned?.split("\n").includes(fact)) return;
+            const learned = [latest.learned, fact].filter(Boolean).join("\n");
+            if (learned.length > 2000) throw new Error("Auto memory is full.");
+            await saveProject({ ...latest, learned, updatedAt: Date.now() });
+          },
+          delegate: async (worker, task) => {
+            if (deleting.current.has(worker.id) || pendingTurn()?.status !== "pending") throw new Error("Request cancelled.");
+            // Save against the full record. The coordinator receives a filtered view.
+            const original = records.current.get(worker.id) ?? worker;
+            const route = original.modelId || model.id;
+            const workerModel = models.find(m => m.id === route && chatProviders.includes(m.provider));
+            if (!workerModel) throw new Error("The thread’s model is unavailable. Select a connected model in that thread.");
+            const history = projectTranscript(worker, task, workerModel.context, chatProject);
+            const job: Turn = {
+              id: crypto.randomUUID(), status: "pending", kind: "Chat", startedAt: Date.now(), learnable: false,
+              prompt: task, model: workerModel.label, provider: workerModel.provider, fromCoordinator: turn.id,
+              ...(history.compacted && { compacted: history.compacted }),
+            };
+            const costs: NonNullable<Turn["costs"]> = [];
+            const work = recordActivity(job.id);
+            try {
+              await save({ ...original, modelId: route, updated: Date.now(), resolved: false, turns: [...original.turns, job] });
+              if (pendingTurn()?.status !== "pending" || stopping.current.has(job.id)) throw new Error("Stopped.");
+              const answer = await previewReply(job.id, async write => {
+                // A delegated prompt is model output, never authority to execute tools.
+                const reply = await bridge.chat(job.id, route, history.messages, notes, modelEffort(workerModel, original.effort),
+                  write, entry => costs.push(entry), "journal", scope, "Plan", worker.id, work.receive, undefined,
+                  undefined, false, { coordinator: false, context: projectContext(chatProject),
+                    hasFiles: !!chatProject.files?.length || !!(chatProject.autoMemory && chatProject.learned) });
+                await finish(worker.id, job.id, { response: reply, costs, status: "answered", activity: work.take() });
+                return reply;
+              });
+              if (stopping.current.has(job.id) || !answer.trim()) throw new Error("No completed thread response.");
+              return answer;
+            } catch (error) {
+              await finish(worker.id, job.id, { status: stopping.current.has(job.id) ? "stopped" : "failed",
+                costs, activity: work.take(true), detail: message(error) });
+              throw error;
+            } finally { stopping.current.delete(job.id); }
+          },
+        }) : undefined;
         await previewReply(turn.id, async write => {
           // The chat's folder, chosen in the composer's project menu, is where the agent works.
-          const scope = next.projectId ? "project-" + next.projectId : "thread-" + next.id;
           let learning: string[] | undefined;
           const response = await bridge.chat(turn.id, model.id, lines, notes, effort, write, recordCost,
-            options.kind === "Research" ? "journal" : undefined, scope, options.permission, next.id, live.receive,
-            recall ? sources => { learning = sources; } : undefined, agent);
+            options.kind === "Research" || compact ? "journal" : undefined, scope, options.permission, next.id, live.receive,
+            recall ? sources => { learning = sources; } : undefined, agent, !!next.cleanSlate || !!wake, channel);
           const activity = live.take();
+          if (tracking) await report("Synthesis", response);
           await finish(next.id, turn.id, { status: "answered", response, costs, ...(learning && { learning }), ...(activity && { activity }) });
           return response;
         });
       }
+      if (tracking) await bridge.agentReview(turn.id, { type: "finish", status: "completed", detail: "" });
     } catch (err) {
+      if (tracking) await bridge.agentReview(turn.id, { type: "finish",
+        status: stopping.current.has(turn.id) ? "stopped" : "failed", detail: message(err).slice(0, 600) })
+        .catch(() => setIssue("Couldn’t save the review outcome in project memory."));
       const activity = steps?.take(true);
       await finish(next.id, turn.id, { status: stopping.current.has(turn.id) ? "stopped" : "failed", detail: message(err),
         costs: [...costs, { kind: "unknown" }], ...(activity && { activity }) });
@@ -350,6 +567,10 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
   function stop(turn: Turn) {
     if (turn.status !== "pending") return;
     stopping.current.add(turn.id);
+    for (const id of turn.delegates ?? []) {
+      const job = records.current.get(id)?.turns.at(-1);
+      if (job?.fromCoordinator === turn.id && job.status === "pending") stop(job);
+    }
     if (!chatProviders.includes(turn.provider)) return;
     const swarm = swarms.current.get(turn.id);
     if (swarm) { swarm.abort(); return; }
@@ -365,5 +586,5 @@ export function useChats(bridge: NullwrightBridge, visible: boolean) {
     if (thread) update(thread.id, { permission: value });
     else setNewPermission(value);
   }
-  return { currentId, permission, setPermission, ready, issue, threads, thread, projects, project, projectId, open, update, fork, remove, refreshPR, saveProject, chooseProject, draft, changeDraft, send, stop, threadOfTurn, threadById };
+  return { currentId, permission, setPermission, ready, issue, threads, thread, projects, project, projectId, open, update, fork, remove, refreshPR, saveProject, removeProject, chooseProject, draft, changeDraft, send, stop, threadOfTurn, threadById, projectThread, draftFor };
 }

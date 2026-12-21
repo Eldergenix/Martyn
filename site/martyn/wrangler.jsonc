@@ -1,0 +1,17 @@
+// Deploys martyn-ai.com as one Worker with Static Assets.
+// Build first: node site/martyn/build.mjs. CI deploys with .github/workflows/deploy-site.yml.
+{
+  "name": "martyn-ai",
+  "main": "../../.build/martyn-web/origin.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "martyn-ai.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../../.build/martyn-web/public",
+    "binding": "ASSETS",
+    // The root negotiates language and the tour video answers byte ranges;
+    // every other existing file is served without running the Worker.
+    "run_worker_first": ["/", "/martyn-tour.mp4"]
+  }
+}

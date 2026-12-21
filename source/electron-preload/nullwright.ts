@@ -1,9 +1,17 @@
-import type { NullwrightBridge, TerminalEvent } from "../shared/nullwright.js";
+import type { NullwrightBridge, ProjectChannel, TerminalEvent } from "../shared/nullwright.js";
 
 export function exposeNullwright() {
   const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
   const workspace = {
     platform: process.platform,
+    openCloudWorkspace: mode => ipcRenderer.invoke("nullwright:openCloudWorkspace", mode),
+    hostedChat: (owner, action) => ipcRenderer.invoke("nullwright:hostedChat", owner, action),
+    cloudBilling: (owner, action) => ipcRenderer.invoke("nullwright:cloudBilling", owner, action),
+    updateCloudProfile: (owner, patch) => ipcRenderer.invoke("nullwright:updateCloudProfile", owner, patch),
+    cloudAccount: () => ipcRenderer.invoke("nullwright:cloudAccount"),
+    signOutCloud: () => ipcRenderer.invoke("nullwright:signOutCloud"),
+    linkCloud: provider => ipcRenderer.invoke("nullwright:linkCloud", provider),
+    cloudPair: action => ipcRenderer.invoke("nullwright:cloudPair", action),
     checkUpdate: () => ipcRenderer.invoke("nullwright:checkUpdate"),
     downloadUpdate: version => ipcRenderer.invoke("nullwright:downloadUpdate", version),
     onUpdateProgress: listener => {
@@ -52,6 +60,8 @@ export function exposeNullwright() {
       return () => { ipcRenderer.removeListener("nullwright:terminal", receive); };
     },
     openPullRequest: url => ipcRenderer.invoke("nullwright:openPullRequest", url),
+    mcpAccounts: change => ipcRenderer.invoke("nullwright:mcpAccounts", change),
+    localMcpServers: () => ipcRenderer.invoke("nullwright:localMcpServers"),
     listResources: endpoint => ipcRenderer.invoke("nullwright:listResources", endpoint),
     readResource: (endpoint, uri) => ipcRenderer.invoke("nullwright:readResource", endpoint, uri),
     viewer: action => ipcRenderer.invoke("nullwright:viewer", action),
@@ -62,6 +72,8 @@ export function exposeNullwright() {
       return () => { ipcRenderer.removeListener("nullwright:viewerState", receive); };
     },
     signIn: (provider, options) => ipcRenderer.invoke("nullwright:signIn", provider, options),
+    projectNotification: (coordinator, attention) => ipcRenderer.invoke("nullwright:projectNotification", coordinator, attention),
+    reopenClaude: () => ipcRenderer.invoke("nullwright:reopenClaude"),
     cancelSignIn: provider => ipcRenderer.invoke("nullwright:cancelSignIn", provider),
     onDeviceCode: listener => {
       const show = (_event: Electron.IpcRendererEvent, code: string) => listener(code);
@@ -111,10 +123,11 @@ export function exposeNullwright() {
     answerRequestPreview: (id, send) => ipcRenderer.invoke("nullwright:answerRequestPreview", id, send),
     agentNight: (scope, thread, action) => ipcRenderer.invoke("nullwright:agentNight", scope, thread, action),
     agentState: (scope, thread, action) => ipcRenderer.invoke("nullwright:agentState", scope, thread, action),
+    agentReview: (id, event) => ipcRenderer.invoke("nullwright:agentReview", id, event),
     agentForget: (thread, stage) => ipcRenderer.invoke("nullwright:agentForget", thread, stage),
     agentLibrary: (scope, source, plugin) => ipcRenderer.invoke("nullwright:agentLibrary", scope, source, plugin),
     agentRead: (scope, id, reference) => ipcRenderer.invoke("nullwright:agentRead", scope, id, reference),
-    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread, onActivity, onLearning, agent) => {
+    chat: async (requestId, model, messages, notes, effort, onText, onCost, mode, scope, permission, thread, onActivity, onLearning, agent, cleanSlate, project) => {
       const receive = (_event: Electron.IpcRendererEvent, id: string, delta: string) => {
         if (requestId === id) onText?.(delta);
       };
@@ -124,11 +137,29 @@ export function exposeNullwright() {
       const step = (_event: Electron.IpcRendererEvent, id: string, event: import("../shared/activity.js").ActivityEvent) => {
         if (requestId === id) onActivity?.(event);
       };
+      const activity = (_event: Electron.IpcRendererEvent, id: string, event: Parameters<NonNullable<ProjectChannel["activity"]>>) => {
+        if (requestId === id) project?.activity?.(...event);
+      };
+      const request = async (_event: Electron.IpcRendererEvent, id: string,
+        tool: { token: string; name: string; args: Record<string, unknown> }) => {
+        if (requestId !== id || !project?.call) return;
+        let output: string | undefined;
+        try { output = await project.call(tool.name, tool.args); }
+        catch { /* Never forward renderer exceptions to the model. */ }
+        await ipcRenderer.invoke("nullwright:projectResult", tool.token, output).catch(() => {});
+      };
+      const channel = project && {
+        context: project.context, hasFiles: project.hasFiles !== false, autoMemory: project.autoMemory === true,
+        coordinator: project.coordinator && !!project.call, steps: !!project.activity && !onActivity,
+      };
       if (onText) ipcRenderer.on("nullwright:replyText", receive);
       if (onActivity) ipcRenderer.on("nullwright:replyActivity", step);
       if (onCost) ipcRenderer.on("nullwright:replyCost", record);
+      if (channel?.steps) ipcRenderer.on("nullwright:projectActivity", activity);
+      if (channel?.coordinator) ipcRenderer.on("nullwright:projectTool", request);
       try {
-        const result = await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost, mode, scope, permission, thread, !!onActivity, !!onLearning, agent);
+        const result = await ipcRenderer.invoke("nullwright:chat", requestId, model, messages, notes, effort, !!onText, !!onCost,
+          mode, scope, permission, thread, !!onActivity, !!onLearning, agent, cleanSlate, channel);
         if (typeof result === "string") return result;
         onLearning?.(result.sources);
         return result.answer;
@@ -137,8 +168,11 @@ export function exposeNullwright() {
         if (onText) ipcRenderer.removeListener("nullwright:replyText", receive);
         if (onCost) ipcRenderer.removeListener("nullwright:replyCost", record);
         if (onActivity) ipcRenderer.removeListener("nullwright:replyActivity", step);
+        if (channel?.steps) ipcRenderer.removeListener("nullwright:projectActivity", activity);
+        if (channel?.coordinator) ipcRenderer.removeListener("nullwright:projectTool", request);
       }
     },
+    answerInteraction: (requestId, id, answer) => ipcRenderer.invoke("nullwright:answerInteraction", requestId, id, answer),
     cancelChat: requestId => ipcRenderer.invoke("nullwright:stop", requestId),
     toolProgress: (requestId, model) => ipcRenderer.invoke("nullwright:toolProgress", requestId, model),
     proofread: (id, summary) => ipcRenderer.invoke("nullwright:proofread", id, summary),

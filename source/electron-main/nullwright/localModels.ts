@@ -9,6 +9,7 @@ import type { Model } from "../../shared/nullwright.js";
 import type { LocalEffort } from "../../shared/chatSettings.js";
 import { managedModels } from "./hfLocal.js";
 import { runtimePath } from "./llamaRuntime.js";
+import { glimmerBatches, acquireDevice } from "./glimmerDevice.js";
 import { glimmerRepo } from "../../shared/gguf.js";
 import type { Route } from "./catalog.js";
 import { semaphore } from "./harness.js";
@@ -235,6 +236,21 @@ export class LocalModels {
   tuning: GlimmerTuning | undefined;
   private servingWeights: string | undefined;
   get startingModel() { return this.starting.size > 0; }
+  /** Released before switching from a persistent base model to the private LoRA worker.
+   * Never stop a server this app did not start. The caller guards in-flight replies. */
+  async releaseForGlimmer() {
+    return this.exclusive(() => this.releaseManaged());
+  }
+  private async releaseManaged() {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+    for (const runtime of ["llamacpp", "muse"] as const) {
+      if (this.started.has(runtime)) await this.replace(runtime);
+      if (await this.answers(runtime)) throw new Error("A separate local server is using " + runtimeNames[runtime] +
+        ". Stop it before loading Glimmer so both models do not occupy memory.");
+    }
+    this.warmSession = undefined;
+  }
   async releaseIdleMuse() {
     if (!this.started.has("muse") || this.startingModel) return false;
     this.warmSession = undefined;
@@ -264,39 +280,69 @@ export class LocalModels {
     return { routes: this.routes, runtimes };
   }
 
-  // The standalone Muse server has one slot and doesn't evict idle sessions. Hold the
-  // slot through the stream, but never while waiting for approvals or running tools.
-  private readonly museSlot = semaphore(1);
-  private warmSession: string | undefined;
-  private withMuseSession<T>(session: unknown, signal: AbortSignal | undefined, send: () => Promise<T>): Promise<T> {
-    return abortable(this.museSlot(async () => {
-      signal?.throwIfAborted();
-      if (this.warmSession && this.warmSession !== session) {
-        // Release only our previous inference cache. The chat transcript stays in Martyn.
-        const url = urls.muse + "/sessions/" + encodeURIComponent(this.warmSession);
-        const timeout = AbortSignal.timeout(3000);
-        const release = signal ? AbortSignal.any([signal, timeout]) : timeout;
-        // The last stream can finish just before Muse frees its sole transaction slot.
-        // Retry only the idempotent close on busy/capacity errors. Never replay the chat.
-        for (let attempt = 0; ; attempt++) {
-          const result = await this.env.fetch(url, { method: "DELETE", redirect: "error", signal: release });
-          if (result.ok || result.status === 404) break;
-          if (attempt >= 4 || (result.status !== 409 && result.status !== 429))
-            throw new Error("Muse could not release the previous conversation's cache (HTTP " + result.status + ").");
-          await result.body?.cancel();
-          await delay(30 * 2 ** attempt, undefined, { signal: release });
+  // One managed runtime can replace another. Protect the whole inference
+  // step (including its stream), then release before tool calls and approvals
+  // so a coordinator can wait for a worker using a different local model.
+  private readonly exclusive = semaphore(1);
+  private idleTimer: NodeJS.Timeout | undefined;
+  private deviceSlot<T>(work: () => Promise<T>) {
+    return this.exclusive(async () => {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = undefined;
+      try { return await work(); }
+      finally {
+        // A selection can prewarm a 30B model without ever submitting a turn.
+        // Never unload during a stream or stop a server owned by another app.
+        if (this.started.has("muse") || this.started.has("llamacpp")) {
+          const timer = setTimeout(() => {
+            void this.exclusive(async () => {
+              if (this.idleTimer !== timer) return;
+              this.idleTimer = undefined;
+              for (const runtime of ["muse", "llamacpp"] as const)
+                if (this.started.has(runtime)) await this.stop(runtime);
+            });
+          }, 45_000);
+          this.idleTimer = timer;
+          timer.unref();
         }
-        this.warmSession = undefined;
       }
-      signal?.throwIfAborted();
-      this.warmSession = typeof session === "string" ? session : undefined;
-      return send();
-    }), signal);
+    });
+  }
+  private warmSession: string | undefined;
+  private async withMuseSession<T>(session: unknown, signal: AbortSignal | undefined, send: () => Promise<T>): Promise<T> {
+    signal?.throwIfAborted();
+    if (this.warmSession && this.warmSession !== session) {
+      // Release only our previous inference cache. The chat transcript stays in Martyn.
+      const url = urls.muse + "/sessions/" + encodeURIComponent(this.warmSession);
+      const timeout = AbortSignal.timeout(3000);
+      const release = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      // The last stream can finish just before Muse frees its sole transaction slot.
+      // Retry only the idempotent close on busy/capacity errors. Never replay the chat.
+      for (let attempt = 0; ; attempt++) {
+        const result = await this.env.fetch(url, { method: "DELETE", redirect: "error", signal: release });
+        if (result.ok || result.status === 404) break;
+        if (attempt >= 4 || (result.status !== 409 && result.status !== 429))
+          throw new Error("Muse could not release the previous conversation's cache (HTTP " + result.status + ").");
+        await result.body?.cancel();
+        await delay(30 * 2 ** attempt, undefined, { signal: release });
+      }
+      this.warmSession = undefined;
+    }
+    signal?.throwIfAborted();
+    this.warmSession = typeof session === "string" ? session : undefined;
+    return send();
   }
 
   route(id: string): Route | undefined {
     const route = this.routes.find(route => route.id === id);
-    return route?.id === "local:muse:glimmer_1_5" ? { ...route, withSession: this.withMuseSession.bind(this) } : route;
+    if (!route || !launchable.includes(id.split(":")[1] as LocalRuntime)) return route;
+    return { ...route, withSession: (session, signal, send) => abortable(this.deviceSlot(async () => {
+      signal?.throwIfAborted();
+      // Another thread may have switched servers while this one used tools.
+      await this.ensureReady(route, signal);
+      signal?.throwIfAborted();
+      return route.id === "local:muse:glimmer_1_5" ? this.withMuseSession(session, signal, send) : send();
+    }), signal) };
   }
   models(): Model[] { return this.routes.map(({ url: _url, model: _model, managed: _managed, ...model }) => model); }
 
@@ -348,7 +394,8 @@ export class LocalModels {
       if (!server || !gguf) throw new Error("This llama.cpp model is no longer installed. Refresh Local in Settings.");
       // --jinja applies the model's own chat template, which tool calls need. The alias names the model as Martyn does.
       return this.env.spawn(server, ["-m", gguf.path, "--alias", model, "--host", "127.0.0.1", "--port", "8080", "--jinja",
-        ...("context" in gguf ? ["--ctx-size", String(gguf.context), "--parallel", "1", "--offline", "--no-webui"] : [])], { env });
+        ...("context" in gguf ? ["--ctx-size", String(gguf.context), "--parallel", "1", "--offline", "--no-webui"] : []),
+        ...(model === glimmerRepo && this.env.managedRoot && server === runtimePath(this.env.managedRoot) ? glimmerBatches : [])], { env });
     }
     if (runtime === "mlx") {
       const server = mlxBinary(this.env);
@@ -364,12 +411,19 @@ export class LocalModels {
   /** Makes sure the model's runtime is serving, starting it if needed. Resolves once it answers. */
   async ensure(route: Route, signal?: AbortSignal, onStatus?: (text: string) => void) {
     this.tuning?.interrupt();
+    return abortable(this.deviceSlot(async () => {
+      signal?.throwIfAborted();
+      await this.ensureReady(route, signal, onStatus);
+    }), signal);
+  }
+
+  private async ensureReady(route: Route, signal?: AbortSignal, onStatus?: (text: string) => void) {
     const runtime = route.id.split(":")[1] as LocalRuntime;
     if (!(runtime in urls)) throw new Error("Select an available local model.");
     for (;;) {
       let job = this.starting.get(runtime);
       // Another model is starting on this runtime: let it finish, then check again and switch.
-      if (job && job.model !== route.model) { await abortable(job.done.catch(() => undefined), signal); continue; }
+      if (job && job.model !== route.model) { await job.done.catch(() => undefined); continue; }
       if (!job) {
         if (runtime === "muse" && route.model === "glimmer_1_5" && this.started.has("muse") && this.servingWeights !== this.tuning?.path)
           await this.releaseIdleMuse();
@@ -382,18 +436,18 @@ export class LocalModels {
         }
         // Someone else began a start while this one checked.
         if (this.starting.has(runtime)) continue;
-        const done = this.start(runtime, route.model).catch(async err => {
+        const done = this.start(runtime, route.model, signal, onStatus).catch(async err => {
           // Fail over only while loading our own tuned model, before sending any request.
           if (runtime !== "muse" || !this.servingWeights || this.servingWeights !== this.tuning?.path) throw err;
           await this.replace("muse");
           this.tuning.restore();
-          await this.start(runtime, route.model);
+          await this.start(runtime, route.model, signal, onStatus);
         }).finally(() => { if (this.starting.get(runtime) === job) this.starting.delete(runtime); });
         job = { model: route.model, done };
         this.starting.set(runtime, job);
       }
       onStatus?.("Starting " + route.label + " on this computer…");
-      return abortable(job.done, signal);
+      return job.done;
     }
   }
 
@@ -411,7 +465,7 @@ export class LocalModels {
     for (let tries = 0; tries < 20 && await this.answers(runtime); tries++) await new Promise(resolve => setTimeout(resolve, 500));
   }
 
-  private async start(runtime: LocalRuntime, model: string) {
+  private async start(runtime: LocalRuntime, model: string, signal?: AbortSignal, onStatus?: (text: string) => void) {
     const persistent = runtime !== "lmstudio";
     const name = runtimeNames[runtime];
     let tail = "", exited: number | null | undefined, failed: Error | undefined, child: ChildProcess | undefined;
@@ -423,9 +477,28 @@ export class LocalModels {
       // One local model at a time: two large models at once would crowd the computer's memory.
       // Waits for them to exit, so the new model doesn't load while the old one still holds its memory.
       await Promise.all([...this.started.keys()].filter(other => other !== runtime).map(other => this.stop(other)));
-      const launched = child = this.launch(runtime, model);
+      let waited = false;
+      const device = runtime === "llamacpp" || runtime === "muse" ? await acquireDevice(signal, text => {
+        waited = true;
+        onStatus?.(text);
+      }) : undefined;
+      let launched: ChildProcess;
+      try {
+        signal?.throwIfAborted();
+        if (waited) onStatus?.("Starting " + name + " on this computer…");
+        launched = child = this.launch(runtime, model);
+      }
+      catch (error) { device?.(); throw error; }
+      if (device) launched.once("close", device);
       if (persistent) this.started.set(runtime, launched);
-      launched.stderr?.setEncoding("utf8").on("data", (text: string) => { tail = (tail + text).slice(-2000); });
+      launched.stderr?.setEncoding("utf8").on("data", (text: string) => {
+        tail = (tail + text).slice(-2000);
+        // /models continues to answer even when Metal has permanently failed.
+        // Evict only our failed child. Never replay a request or an agent action.
+        if (runtime === "llamacpp" && this.started.get(runtime) === launched &&
+            /kIOGPUCommandBufferCallbackErrorOutOfMemory|backend is in error state from a previous command buffer failure/.test(tail))
+          void this.stop(runtime);
+      });
       launched.on("error", err => { failed = err; });
       launched.on("exit", code => { exited = code; if (this.started.get(runtime) === launched) this.started.delete(runtime); });
     }
@@ -446,11 +519,12 @@ export class LocalModels {
   private stop(runtime: LocalRuntime): Promise<void> {
     const child = this.started.get(runtime);
     this.started.delete(runtime);
+    if (runtime === "muse") this.warmSession = undefined;
     if (!child || child.exitCode !== null || child.signalCode) return Promise.resolve();
     return new Promise(resolve => {
       const timer = setTimeout(resolve, 8000);
       timer.unref?.();
-      child.once("exit", () => { clearTimeout(timer); resolve(); });
+      child.once("close", () => { clearTimeout(timer); resolve(); });
       child.kill("SIGTERM");
     });
   }
@@ -466,26 +540,29 @@ export class LocalModels {
     const seconds = (from: number) => Math.round((Date.now() - from) / 100) / 10;
     const startSeconds = Math.round((loaded - began) / 100) / 10;
     onStatus?.("Asking " + route.label + " to call a test tool…");
-    let response: Response;
+    let response: { ok: boolean; status: number; body: string };
     const limit = AbortSignal.timeout(5 * 60000);
     // A Stop while a body is still arriving is a Stop, not a failed check.
     const stopped = () => { if (signal?.aborted) throw new Error("Stopped."); };
     try {
-      const send = () => this.env.fetch(route.url + "/chat/completions", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: signal ? AbortSignal.any([signal, limit]) : limit,
-        body: JSON.stringify({
-          model: route.model, stream: false, max_tokens: 400, tool_choice: "auto",
-          ...effortFields(route, "default"),
-          messages: [
-            { role: "system", content: "You are being checked by Martyn. Use the tool you are given when asked." },
-            { role: "user", content: "Call the report_status tool with status set to \"ready\". Don't answer in text." },
-          ],
-          tools: [{ type: "function", function: {
-            name: "report_status", description: "Reports that the model can call tools.",
-            parameters: { type: "object", properties: { status: { type: "string", enum: ["ready"] } }, required: ["status"] },
-          } }],
-        }),
-      });
+      const send = async () => {
+        const result = await this.env.fetch(route.url + "/chat/completions", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: signal ? AbortSignal.any([signal, limit]) : limit,
+          body: JSON.stringify({
+            model: route.model, stream: false, max_tokens: 400, tool_choice: "auto",
+            ...effortFields(route, "default"),
+            messages: [
+              { role: "system", content: "You are being checked by Martyn. Use the tool you are given when asked." },
+              { role: "user", content: "Call the report_status tool with status set to \"ready\". Don't answer in text." },
+            ],
+            tools: [{ type: "function", function: {
+              name: "report_status", description: "Reports that the model can call tools.",
+              parameters: { type: "object", properties: { status: { type: "string", enum: ["ready"] } }, required: ["status"] },
+            } }],
+          }),
+        });
+        return { ok: result.ok, status: result.status, body: await result.text() };
+      };
       response = await (route.withSession ? route.withSession(undefined, signal, send) : send());
     } catch {
       stopped();
@@ -493,14 +570,14 @@ export class LocalModels {
         detail: limit.aborted ? "The model didn't answer within 5 minutes." : "Lost the connection to " + runtimeNames[route.id.split(":")[1] as LocalRuntime] + " while it answered." };
     }
     if (!response.ok) {
-      const text = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+      const text = response.body.replace(/\s+/g, " ").slice(0, 200);
       stopped();
       return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded),
         detail: "The server returned HTTP " + response.status + (text ? ": " + text : ".") };
     }
     let message: { content?: unknown; tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[] } = {};
     try {
-      const data = await response.json() as { choices?: { message?: typeof message }[] };
+      const data = JSON.parse(response.body) as { choices?: { message?: typeof message }[] };
       message = data.choices?.[0]?.message ?? {};
     } catch { stopped(); return { answered: false, tools: false, startSeconds, replySeconds: seconds(loaded), detail: "The server returned unreadable data." }; }
     const call = message.tool_calls?.find(item => item.function?.name === "report_status");
