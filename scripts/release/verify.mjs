@@ -17,15 +17,17 @@ export async function verify(executablePath, version) {
     // Every download includes the full workspace: ARTEX pentests, OBLITERATUS and resumable agent tool runs.
     for (const key of ["artexStatus", "artexSetup", "artexCreateTask", "artexFindings", "artexRetest", "obliterations", "obliterate",
       "toolProgress"]) assert(bridge.includes(key), key);
-    await page.locator("aside .settingsLink").click();
-    await page.locator(".settings .settingsPage h1").first().waitFor();
+    await page.locator("aside").getByRole("button", { name: "Settings", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await settings.locator(".settingsPage h1").first().waitFor();
     await page.getByRole("button", { name: "Sandboxes", exact: true }).click();
     await page.getByRole("button", { name: "Add key for E2B" }).click();
     await page.locator('.settings input[name="secret"][type="password"]').waitFor();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.getByRole("button", { name: "Permissions", exact: true }).click();
     await page.locator(".settings .grantRow, .settings .group .row").first().waitFor();
-    await page.locator(".settings .back").click();
+    await settings.getByRole("button", { name: "Close", exact: true }).click();
+    await settings.waitFor({ state: "hidden" });
     await page.locator('[data-slot="chat-input"]').waitFor();
     console.log("Verified Martyn", meta, "composer, workspace bridge and Settings round trip");
   } finally {
